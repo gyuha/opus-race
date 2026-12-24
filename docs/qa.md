@@ -14,7 +14,7 @@
 |---|---|---|
 | `npm run capture -- --from 130 --to 730 --count 6 --width 1920 --height 1080 --out tests/results/s4` | 코스 거리 등간격 지점의 추격 카메라 화면(HUD 없음)과 `manifest.json` | 1분 안 |
 | `npm run perf -- [--seconds 20] [--vehicle nexo] [--headless]` | 1920×1080 자동 운전. 수직 동기 켠 패스와 끈 패스의 fps, p95·p99, CPU·GPU 시간, 드로우콜, 콘솔 오류 | 약 1분 |
-| `npm run check:race -- [--vehicle nexo] [--timeout 480]` | C2. 키보드 입력 검사와 2랩 완주(두 차종 동시) | 약 4분 30초 |
+| `npm run check:race -- [--vehicle nexo] [--timeout 480]` | C2. 메뉴의 차종·색 선택, 키보드 입력 검사, 2랩 완주(두 차종 동시) | 약 4분 30초 |
 | `npm run check:collision` | C4. 경계 충돌(두 차종)과 건물 침범 | 약 15초 |
 | `npm run check:city` | C3. 중심선, 건물 대조, 랜드마크 가시성(동시 실행) | 약 15초 |
 
@@ -55,6 +55,7 @@ world이 도색을 `marking` 메시가 아닌 셰이더·텍스처로 옮기거�
 | `software` | 브라우저 검사 | SwiftShader로 실행 |
 | `console-error` | 브라우저 검사 | 페이지에서 `console.error` 호출 |
 | `no-keyboard` | check:race | 방향 키 입력을 게임에 닿기 전에 삼킴 |
+| `no-select` | check:race | 메뉴의 차종·색 변경을 게임에 닿기 전에 삼킴 |
 | `weak-walls` | check:collision | 물리에만 3m 바깥의 벽을 줌 |
 | `building` | check:collision | 노면 위에 건물 삼각형 하나를 세움 |
 | `city-shift` | check:city | 중심선을 동쪽으로 15m 옮김 |
@@ -67,10 +68,12 @@ world이 도색을 `marking` 메시가 아닌 셰이더·텍스처로 옮기거�
 
 - `?qa=1`일 때 `window.__qa`: 규격은 `tests/hook.ts`.
 - 화면 표시 요소: 메뉴는 `data-screen="menu"`, 결과 화면은 `data-screen="result"`.
-- 메뉴에서 Enter로 시작한다. 차종은 `?vehicle=`로 정한다.
+- 메뉴에서 Enter로 시작한다. 처음 선택된 차종은 `?vehicle=`로 정한다.
+- 메뉴의 차종과 색은 `input[name="model"]`, `input[name="color"]` 라디오다. 값은 차종 id와 색 문자열이고, 색은 4개 이상이다.
+- 레이스 중 M은 메뉴로 돌아간다(지금은 임시 개발용 조작).
 
 ## 아직 검사하지 않는 것
 
-- 메뉴에서 마우스·키보드로 차종을 고르는 동작(UI가 생기면 추가).
+- 로딩·오류 화면, 대화상자, 화면 배치, 메뉴의 끊김. 점검용 스크립트는 `tests/menu/`에 있고 자동 판정은 일부만 한다.
 - 렌더링하는 노면 메시와 물리 노면 높이의 차이. `check:collision`의 낙하 판정은 중심선 높이 기준이다.
 - C5, C6.

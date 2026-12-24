@@ -5,9 +5,11 @@ import { FixedLoop } from './core/loop';
 import { parseUrlParams } from './core/urlParams';
 import { ChaseCamera, type CameraPose } from './gameplay/chaseCamera';
 import { createDevUi } from './gameplay/devScene';
+import { MENU_SPOT, menuPose } from './gameplay/menuCamera';
 import { createPlayerInput } from './gameplay/playerInput';
 import { createVehicle, Race } from './gameplay/race';
 import { Track } from './physics/track';
+import { createUi, showLoadError } from './ui';
 import { VehicleModel } from './vehicles/vehicleModel';
 import { loadCourse } from './world/city';
 import { createStage } from './world/stage';
@@ -16,8 +18,12 @@ import type { QaHook } from '../tests/hook';
 const params = parseUrlParams(location.search);
 const ui = document.querySelector<HTMLElement>('#ui')!;
 ui.hidden = !params.hud;
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-const course = await loadCourse();
+const course = await loadCourse().catch((error: unknown) => {
+  showLoadError(ui, messageOf(error));
+  throw error;
+});
 const track = new Track(course);
 
 const events = new EventBus<GameEvents>();
@@ -30,12 +36,19 @@ const race = new Race({
   events,
   commands,
   playerInput: params.autopilot ? null : createPlayerInput(commands),
+  menuSlot: MENU_SPOT,
 });
 const { state } = race;
 const player = state.vehicles[state.playerIndex];
 
 // [연결 지점: UI·소리] { state, events, commands }를 넘긴다. 도시를 읽는 동안에도 매 프레임 갱신한다.
-const updateUi = createDevUi({ state, events, commands }, ui);
+const game = { state, events, commands };
+const updateScreens = createUi(game, ui);
+const updateDevUi = createDevUi(game, ui);
+const updateUi = () => {
+  updateScreens();
+  updateDevUi();
+};
 
 const renderer = new THREE.WebGLRenderer({
   canvas: document.querySelector<HTMLCanvasElement>('#view')!,
@@ -77,7 +90,7 @@ const [stage, models] = await Promise.all([
     })),
   ),
 ]).catch((error: unknown) => {
-  state.loadError = error instanceof Error ? error.message : String(error);
+  state.loadError = messageOf(error);
   qaFailed(error);
   throw error;
 });
@@ -129,6 +142,13 @@ const loop = new FixedLoop(() => {
   if (teleported) previous = current;
 });
 
+// 메뉴 자리와 출발 그리드를 오갈 때 옛 자리가 한 프레임도 보이지 않게 한다.
+events.on('phase', ({ phase }) => {
+  if (phase !== 'menu' && phase !== 'countdown') return;
+  chase = new ChaseCamera(player, track);
+  previous = current = snapshot();
+});
+
 state.loadProgress = 1;
 if (params.start) commands.emit('start');
 if (params.time !== null) loop.runTo(params.time);
@@ -137,6 +157,9 @@ const position = new THREE.Vector3();
 const nextPosition = new THREE.Vector3();
 const rotation = new THREE.Quaternion();
 const nextRotation = new THREE.Quaternion();
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+/** viewAt은 메뉴 단계에서도 추격 카메라로 그린다. */
+let menuCamera = true;
 
 function placeModels(alpha: number): void {
   for (const car of state.vehicles) {
@@ -148,12 +171,18 @@ function placeModels(alpha: number): void {
       orientation: rotation.copy(a.orientation).slerp(nextRotation.copy(b.orientation), alpha),
     });
   }
-  if (!params.camera) {
+  if (params.camera) return;
+  if (menuCamera && state.phase === 'menu') {
+    const pose = menuPose(player, MENU_SPOT, camera.aspect, reducedMotion.matches ? 0 : state.time);
+    camera.position.copy(pose.position);
+    camera.lookAt(position.copy(pose.target));
+    camera.fov = pose.fov;
+  } else {
     camera.position.copy(previous.camera.position).lerp(nextPosition.copy(current.camera.position), alpha);
     camera.lookAt(position.copy(previous.camera.target).lerp(nextPosition.copy(current.camera.target), alpha));
     camera.fov = THREE.MathUtils.lerp(previous.camera.fov, current.camera.fov, alpha);
-    camera.updateProjectionMatrix();
   }
+  camera.updateProjectionMatrix();
 }
 
 const timer = new THREE.Timer();
@@ -176,6 +205,7 @@ async function viewAt(s: number): Promise<void> {
   const slot = { position: track.pointAt(s), yaw: Math.atan2(-d.x, -d.z) };
   Object.assign(player, createVehicle(course, track, { model: player.model, color: player.color }, player.index, slot));
   state.time = 0;
+  menuCamera = false;
   chase = new ChaseCamera(player, track);
   previous = current = snapshot();
   placeModels(1);

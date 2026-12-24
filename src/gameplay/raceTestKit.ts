@@ -1,6 +1,6 @@
 /** 레이스 테스트 전용 도구. 게임 코드에서는 쓰지 않는다. */
 import { yawFromQuat } from '../core/conventions';
-import type { CourseData } from '../core/course';
+import type { CourseData, GridSlot } from '../core/course';
 import { EventBus, type GameCommands, type GameEvents } from '../core/events';
 import { NEUTRAL_INPUT, type ControlInput, type InputSource } from '../core/input';
 import type { VehicleState } from '../core/race';
@@ -25,7 +25,7 @@ const EVENT_TYPES: (keyof GameEvents)[] = [
 
 export function createHarness(
   course: CourseData,
-  options: { seed?: number; model?: VehicleModelId; playerInput?: InputSource | null } = {},
+  options: { seed?: number; model?: VehicleModelId; playerInput?: InputSource | null; menuSlot?: GridSlot } = {},
 ): Harness {
   const track = new Track(course);
   const events = new EventBus<GameEvents>();
@@ -37,6 +37,7 @@ export function createHarness(
     seed: options.seed ?? 1,
     selection: { model: options.model ?? 'ioniq5', color: '#c8ccd0' },
     playerInput: options.playerInput ?? null,
+    menuSlot: options.menuSlot,
   });
   return { race, track, commands, events, log };
 }

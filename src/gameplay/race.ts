@@ -66,6 +66,8 @@ export interface RaceOptions {
   commands: EventSource<GameCommands>;
   /** null이면 자동 운전. */
   playerInput: InputSource | null;
+  /** 메뉴에서 플레이어 차를 세워 둘 자리. 없으면 출발 그리드에 둔다. */
+  menuSlot?: GridSlot;
 }
 
 /** 화면에 드러나지 않는 차별 진행 정보. */
@@ -103,13 +105,13 @@ export class Race {
       vehicles: [],
       playerIndex: 0,
     };
-    this.lineUp();
+    this.lineUpForMenu();
 
     const { commands } = options;
     commands.on('selectVehicle', (selection) => {
       if (this.state.phase !== 'menu') return;
       this.state.selection = { ...selection };
-      this.lineUp();
+      this.lineUpForMenu();
     });
     commands.on('start', () => {
       if (this.state.phase === 'menu' && this.state.loadProgress === 1) this.beginCountdown();
@@ -120,7 +122,7 @@ export class Race {
     commands.on('exitToMenu', () => {
       if (this.state.phase === 'menu') return;
       this.setPaused(false);
-      this.lineUp();
+      this.lineUpForMenu();
       this.setPhase('menu');
     });
     commands.on('setPaused', ({ paused }) => {
@@ -184,6 +186,14 @@ export class Race {
       else state.vehicles.push(car);
     });
     this.updateRanks();
+  }
+
+  /** 출발할 때 lineUp이 모두 다시 세우므로 메뉴 자리는 레이스에 영향을 주지 않는다. */
+  private lineUpForMenu(): void {
+    this.lineUp();
+    const { course, track, menuSlot } = this.options;
+    const { vehicles, playerIndex, selection } = this.state;
+    if (menuSlot) Object.assign(vehicles[playerIndex], createVehicle(course, track, selection, playerIndex, menuSlot));
   }
 
   private beginCountdown(): void {

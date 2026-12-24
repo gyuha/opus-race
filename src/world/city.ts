@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { CourseData } from '../core/course';
+import { download } from './download';
 
 /** public/data/city.json. tools/city가 만든다. */
 export interface CityIndex {
@@ -50,22 +51,19 @@ export interface City {
   dispose(): void;
 }
 
-const DATA = `${import.meta.env.BASE_URL}data/`;
-
 export async function loadCourse(): Promise<CourseData> {
-  return fetchJson<CourseData>('course.json');
+  return (await download('data/course.json')).json();
 }
 
-/** 도시 전체를 읽는다. onProgress는 0~1. */
-export async function loadCity(onProgress?: (ratio: number) => void): Promise<City> {
-  const index = await fetchJson<CityIndex>('city.json');
+/** 도시 전체를 읽는다. */
+export async function loadCity(): Promise<City> {
+  const index = (await (await download('data/city.json')).json()) as CityIndex;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const root = new THREE.Group();
   root.name = 'city';
   const materials: City['materials'] = new Map();
-  let done = 0;
   await Promise.all(index.tiles.map(async (tile) => {
-    const { scene } = await loader.loadAsync(`${DATA}city/${tile.file}`);
+    const { scene } = await loader.parseAsync(await (await download(`data/city/${tile.file}`)).arrayBuffer(), '');
     scene.name = tile.file.replace('.glb', '');
     scene.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
@@ -88,7 +86,6 @@ export async function loadCity(onProgress?: (ratio: number) => void): Promise<Ci
       object.updateMatrix();
     });
     root.add(scene);
-    onProgress?.(++done / index.tiles.length);
   }));
   return {
     root,
@@ -102,10 +99,4 @@ export async function loadCity(onProgress?: (ratio: number) => void): Promise<Ci
       root.removeFromParent();
     },
   };
-}
-
-async function fetchJson<T>(name: string): Promise<T> {
-  const response = await fetch(DATA + name);
-  if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
-  return response.json() as Promise<T>;
 }

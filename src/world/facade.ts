@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { City } from './city';
+import { download } from './download';
 import { lightByNight, loadTexture, loadTextureArray } from './night';
 
 /** public/data/buildings.json. 타일 메시의 _feature가 배열 번호다. */
@@ -266,9 +267,10 @@ const FAR_SURFACE = /* glsl */ `
   diffuseColor.rgb = mix(vec3(.12, .12, .14), vec3(.3, .28, .27), vSeed) * (1. - window * .7);
 `;
 
-export async function dressCity(city: City): Promise<void> {
+/** 방 그림은 가게 안을 그리는 데도 쓰도록 돌려준다. */
+export async function dressCity(city: City): Promise<THREE.Texture> {
   const [buildings, rooms, wallColor, wallDetail] = await Promise.all([
-    fetch(`${import.meta.env.BASE_URL}data/buildings.json`).then((r) => r.json() as Promise<Buildings>),
+    download('data/buildings.json').then((r) => r.json() as Promise<Buildings>),
     loadTexture('rooms.webp', { srgb: true }), loadTextureArray('walls_c.webp', true), loadTextureArray('walls_n.webp', false),
   ]);
   const uniforms = { uRooms: { value: rooms }, uWallColor: { value: wallColor }, uWallDetail: { value: wallDetail } };
@@ -312,4 +314,5 @@ export async function dressCity(city: City): Promise<void> {
     for (let i = 0; i < feature.count; i++) data.set(styles[feature.getX(i)], i * 4);
     object.geometry.setAttribute('aStyle', new THREE.BufferAttribute(data, 4));
   });
+  return rooms;
 }

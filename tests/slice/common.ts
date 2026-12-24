@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Page } from 'playwright-core';
 import { launch, openPage, readCourse, requireGpu, ROOT, serve, waitForHook } from '../lib.ts';
 
-export const OUT = join(ROOT, '.cache/preview/slice/qa');
+export const OUT = join(ROOT, '.cache/preview/slice/qa2');
 export const course = readCourse();
 export const FROM = 375;
 export const TO = 985;
@@ -15,7 +15,7 @@ export function dir(name: string): string {
   return path;
 }
 
-export const save = (file: string, data: object) => writeFileSync(join(OUT, file), JSON.stringify(data, null, 2));
+export const save = (file: string, data: object) => { mkdirSync(OUT, { recursive: true }); writeFileSync(join(OUT, file), JSON.stringify(data, null, 2)); };
 
 export interface Drive {
   s: number; progress: number; speed: number; phase: string; x: number; y: number; z: number;

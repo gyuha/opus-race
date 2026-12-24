@@ -58,7 +58,7 @@ async function measure(vehicle: string, uncapped: boolean, scale: number) {
 
 try {
   const runs = [];
-  for (const [vehicle, uncapped, scale] of [['ioniq5', false, 1], ['nexo', false, 1], ['ioniq5', true, 1], ['nexo', true, 1], ['ioniq5', false, 1], ['ioniq5', false, 2], ['ioniq5', true, 2]] as const) {
+  for (const [vehicle, uncapped, scale] of [['ioniq5', false, 1], ['nexo', false, 1], ['ioniq5', false, 2], ['nexo', false, 2]] as const) {
     const r = await measure(vehicle, uncapped, scale);
     runs.push(r);
     console.log(JSON.stringify({ ...r, renderer: undefined, aiAhead100m: r.aiAhead100m.join(''), errors: r.errors.length }));

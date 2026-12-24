@@ -1,4 +1,5 @@
 /** 구간 안에서 벽에 들이받고(좌·우), 후진으로도 벽에 붙여 직후 화면을 저장한다. 실제 키보드만 쓴다. */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dir, keyboard, keysFor, plan, save, session } from './common.ts';
 
@@ -9,6 +10,18 @@ async function run(vehicle: string, width: number, height: number) {
   const { browser, page, errors } = await open(`vehicle=${vehicle}&hud=0`, width, height);
   const out = dir(`walls/${name}`);
   const keys = keyboard(page);
+  // 벽에 붙었다가 빠져나오는 동안의 연속 프레임. 카메라가 덜컥거리는지 본다.
+  const cdp = await page.context().newCDPSession(page);
+  let seq: string | null = null;
+  let count = 0;
+  let times: number[] = [];
+  cdp.on('Page.screencastFrame', ({ data, sessionId, metadata }) => {
+    void cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+    if (!seq) return;
+    times.push(metadata.timestamp!);
+    writeFileSync(join(seq, `${String(count++).padStart(4, '0')}.jpg`), Buffer.from(data, 'base64'));
+  });
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 90, maxWidth: width, maxHeight: height });
   await page.keyboard.press('Enter');
   const shots: object[] = [];
   const shot = async (label: string) => {
@@ -50,10 +63,17 @@ async function run(vehicle: string, width: number, height: number) {
       await driveTo(target);
       await hit(['ArrowUp', key], `s${target}_${key === 'ArrowLeft' ? 'left' : 'right'}`);
       // 벽에서 후진하며 반대로 꺾어 뒤쪽(카메라 쪽) 벽에도 붙여 본다.
+      seq = join(out, `seq_s${target}`);
+      mkdirSync(seq, { recursive: true });
+      count = 0;
+      times = [];
       await keys(['ArrowDown', key]);
       await page.waitForTimeout(2200);
-      await shot(`s${target}_reverse`);
+      await keys(['ArrowUp', key === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft']);
+      await page.waitForTimeout(1800);
       await keys([]);
+      writeFileSync(join(seq, 'times.json'), JSON.stringify(times));
+      seq = null;
     }
   } catch (error) {
     errors.push(String(error));

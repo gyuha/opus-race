@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { download } from './download';
 
 /** 카메라·반사 카메라가 그릴 것을 고르는 레이어. 젖은 노면에 비칠 것은 REFLECTED도 켠다. */
 export const REFLECTED = 1;
@@ -144,10 +145,14 @@ export function lightByNight<T extends THREE.MeshStandardMaterial>(material: T, 
   return material;
 }
 
-const textures = new THREE.TextureLoader().setPath(`${import.meta.env.BASE_URL}textures/`);
+/** 그림을 받아 load에 넘긴다. <img>로 바로 읽으면 받은 양을 알 수 없다. */
+async function loadImage<T>(name: string, load: (url: string) => Promise<T>): Promise<T> {
+  const url = URL.createObjectURL(await (await download(`textures/${name}`)).blob());
+  return load(url).finally(() => URL.revokeObjectURL(url));
+}
 
 export async function loadTexture(name: string, { srgb = false, repeat = false } = {}): Promise<THREE.Texture> {
-  const texture = await textures.loadAsync(name);
+  const texture = await loadImage(name, (url) => new THREE.TextureLoader().loadAsync(url));
   if (srgb) texture.colorSpace = THREE.SRGBColorSpace;
   if (repeat) texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.anisotropy = 8;
@@ -156,7 +161,7 @@ export async function loadTexture(name: string, { srgb = false, repeat = false }
 
 /** 정사각형 그림을 세로로 이어 붙인 이미지를 텍스처 배열로 나눈다. */
 export async function loadTextureArray(name: string, srgb: boolean): Promise<THREE.DataArrayTexture> {
-  const image = await new THREE.ImageLoader().loadAsync(`${import.meta.env.BASE_URL}textures/${name}`);
+  const image = await loadImage(name, (url) => new THREE.ImageLoader().loadAsync(url));
   const size = image.width;
   const canvas = document.createElement('canvas');
   canvas.width = size;

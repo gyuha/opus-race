@@ -1,0 +1,66 @@
+version: '3'
+
+# package.json 스크립트를 감싼다. 명령을 고칠 때는 package.json만 고친다.
+# 인자는 `--` 뒤에 붙인다. 예: task perf -- --vehicle nexo
+
+tasks:
+  default:
+    desc: 작업 목록 표시
+    silent: true
+    cmds:
+      - task --list
+
+  dev:
+    desc: 개발 서버 실행
+    cmds:
+      - npm run dev -- {{.CLI_ARGS}}
+
+  build:
+    desc: 프로덕션 빌드
+    cmds:
+      - npm run build -- {{.CLI_ARGS}}
+
+  typecheck:
+    desc: 타입 검사
+    cmds:
+      - npm run typecheck
+
+  test:
+    desc: 단위 테스트
+    cmds:
+      - npm test -- {{.CLI_ARGS}}
+
+  check:
+    desc: 타입 검사, 테스트, 빌드
+    cmds:
+      - npm run check
+
+  city:verify:
+    desc: 도시 데이터 검증 (uv 필요)
+    cmds:
+      - npm run city:verify
+
+  capture:
+    desc: 코스 등간격 화면 캡처
+    cmds:
+      - npm run capture -- {{.CLI_ARGS}}
+
+  perf:
+    desc: fps 측정
+    cmds:
+      - npm run perf -- {{.CLI_ARGS}}
+
+  check:race:
+    desc: 키보드 입력과 2랩 완주 검사 (약 4분 30초)
+    cmds:
+      - npm run check:race -- {{.CLI_ARGS}}
+
+  check:collision:
+    desc: 경계 충돌과 건물 침범 검사
+    cmds:
+      - npm run check:collision
+
+  check:city:
+    desc: 중심선, 건물, 랜드마크 검사
+    cmds:
+      - npm run check:city

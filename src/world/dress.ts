@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CourseData } from '../core/course';
+import { download } from './download';
 import { BAND, ROOM_GLSL } from './facade';
 import { lightByNight, loadTexture, night, REFLECTED } from './night';
 import { createTrains } from './trains';
@@ -415,15 +416,14 @@ function sidewalkAt(course: CourseData, s: number, offset: number, out: THREE.Ve
   return Math.atan2(dx, dz);
 }
 
-export async function createDress(course: CourseData, lettering: THREE.MeshStandardMaterial, trees: [number, number, number][]): Promise<StreetDress> {
-  const base = import.meta.env.BASE_URL;
-  const loader = new GLTFLoader();
-  const [dress, signMap, screenMap, roomMap, propFile, peopleFile, walkerIndex, walkerData] = await Promise.all([
-    fetch(`${base}data/dress.json`).then((r) => r.json() as Promise<Dress>),
-    loadTexture('signs.webp', { srgb: true }), loadTexture('screens.webp', { srgb: true }), loadTexture('rooms.webp', { srgb: true }),
-    loader.loadAsync(`${base}models/street/props.glb`), loader.loadAsync(`${base}models/street/people.glb`),
-    fetch(`${base}models/street/walkers.json`).then((r) => r.json() as Promise<WalkerIndex>),
-    fetch(`${base}models/street/walkers.bin`).then((r) => r.arrayBuffer()),
+export async function createDress(course: CourseData, lettering: THREE.MeshStandardMaterial, trees: [number, number, number][], roomMap: THREE.Texture): Promise<StreetDress> {
+  const loadModel = async (name: string) => new GLTFLoader().parseAsync(await (await download(`models/street/${name}`)).arrayBuffer(), '');
+  const [dress, signMap, screenMap, propFile, peopleFile, walkerIndex, walkerData] = await Promise.all([
+    download('data/dress.json').then((r) => r.json() as Promise<Dress>),
+    loadTexture('signs.webp', { srgb: true }), loadTexture('screens.webp', { srgb: true }),
+    loadModel('props.glb'), loadModel('people.glb'),
+    download('models/street/walkers.json').then((r) => r.json() as Promise<WalkerIndex>),
+    download('models/street/walkers.bin').then((r) => r.arrayBuffer()),
   ]);
   const root = new THREE.Group();
   root.name = 'dress';

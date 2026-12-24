@@ -1,8 +1,8 @@
 /**
  * C2. 프로덕션 빌드에서 두 차종을 동시에 검사한다.
  *   npm run check:race -- [--vehicle nexo] [--timeout 480]
- * 1) 실제 키보드 이벤트로 가속·조향·제동  2) 메뉴 → 카운트다운 → 2랩 완주 → 결과 화면, 콘솔 오류 0건.
- * 2)의 자동 운전은 게임패드 입력 경로만 쓴다(raceDriver.ts).
+ * 1) 메뉴에서 마우스·키보드로 차종·색 선택  2) 실제 키보드 이벤트로 가속·조향·제동  3) 메뉴 → 카운트다운 → 2랩 완주 → 결과 화면, 콘솔 오류 0건.
+ * 3)의 자동 운전은 게임패드 입력 경로만 쓴다(raceDriver.ts).
  *
  * UI에는 data-screen="menu"와 data-screen="result" 요소가 있어야 한다(docs/qa.md).
  */
@@ -48,10 +48,54 @@ async function open(browser: Browser, url: string, vehicle: string) {
     // 게임보다 먼저 등록한 리스너가 방향 입력을 삼킨다.
     await page.addInitScript(() => addEventListener('keydown', (e) => /^(Arrow|Key[WASD])/.test(e.code) && e.stopImmediatePropagation(), true));
   }
+  if (FAULT === 'no-select') {
+    // 메뉴의 라디오 변경이 게임에 전달되지 않는다.
+    await page.addInitScript(() => addEventListener('change', (e) => e.stopImmediatePropagation(), true));
+  }
   await page.goto(`${url}?qa=1&seed=1&vehicle=${vehicle}`);
   await requireGpu(page);
   await waitForHook(page);
   return { page, errors };
+}
+
+/** 메뉴에서 고른 차종·색이 차에 반영되고, 그대로 출발하고, 메뉴에 돌아와도 남는지 본다. */
+async function selection(page: Page, vehicle: string, check: (name: string, ok: boolean, detail: string) => void): Promise<void> {
+  const other = vehicle === 'ioniq5' ? 'nexo' : 'ioniq5';
+  const menu = page.locator('[data-screen="menu"]');
+  const radio = (name: string, value: string) => menu.locator(`input[name="${name}"][value="${value}"]`);
+  const picked = () =>
+    page.evaluate(() => {
+      const state = window.__qa!.read();
+      const { model, color } = state.vehicles[state.playerIndex];
+      const checked = [...document.querySelectorAll<HTMLInputElement>('[data-screen="menu"] input:checked')].map((i) => i.value);
+      return { phase: state.phase, car: `${model} ${color}`, checked: checked.join(' ') };
+    });
+  const expect = async (name: string, wanted: string, phase = 'menu') => {
+    await page.waitForTimeout(200);
+    const now = await picked();
+    check(name, now.phase === phase && now.car === wanted && (phase !== 'menu' || now.checked === wanted),
+      `차 ${now.car}, 선택 표시 ${now.checked}, phase=${now.phase} (기대 ${wanted})`);
+  };
+  await menu.waitFor({ state: 'visible' });
+  const colors = await menu.locator('input[name="color"]').evaluateAll((all) => all.map((i) => (i as HTMLInputElement).value));
+
+  // 라디오는 견본에 덮여 있으므로 사용자처럼 label을 누른다.
+  const label = (name: string, value: string) => menu.locator(`label:has(input[name="${name}"][value="${value}"])`);
+  await label('model', other).click();
+  await label('color', colors[2]).click();
+  await expect('마우스로 차종·색 선택', `${other} ${colors[2]}`);
+  await radio('model', other).focus();
+  await page.keyboard.press('ArrowRight');
+  await radio('color', colors[2]).focus();
+  await page.keyboard.press('ArrowRight');
+  const chosen = `${vehicle} ${colors[3]}`;
+  await expect('방향키로 차종·색 선택', chosen);
+  await page.keyboard.press('Enter');
+  await waitForPhase(page, 'countdown', 3000);
+  await expect('고른 차로 출발', chosen, 'countdown');
+  await page.keyboard.press('KeyM');
+  await waitForPhase(page, 'menu', 3000);
+  await expect('메뉴 복귀 후 선택 유지', chosen);
 }
 
 /** 키를 누른 동안의 변화를 본다. */
@@ -124,6 +168,11 @@ async function run(url: string, vehicle: string) {
   const errors: string[] = [];
   let summary: object | null = null;
   try {
+    const picks = await open(browser, url, vehicle);
+    await selection(picks.page, vehicle, check);
+    errors.push(...picks.errors);
+    await picks.page.context().close();
+
     const keys = await open(browser, url, vehicle);
     await keyboard(keys.page, check);
     errors.push(...keys.errors);

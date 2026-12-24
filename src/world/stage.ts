@@ -5,6 +5,7 @@ import { Post } from '../effects/post';
 import { GroundReflection } from '../effects/reflection';
 import { createSpray } from '../effects/spray';
 import { loadCity, type CitySurface } from './city';
+import { trackDownloads } from './download';
 import { bakeLightMap, createDress } from './dress';
 import { dressCity } from './facade';
 import { lightByNight, MAX_CARS, night, type Patch, REFLECTED } from './night';
@@ -64,12 +65,16 @@ const CAR_PAINT: Patch = {
   light: /* glsl */ `
     {
       vec3 bounce = normalize(vBody * vec3(.6, 1., .6) - vec3(0., 1.9, 0.) + reflect(normalize(vNightPosition - cameraPosition), nightNormal) * STREET);
-      vec3 base = mix(streetGlow(bounce, .2), streetGlow(bounce, .5), .5);
-      // 어두운 곳은 더 어둡게, 간판이 비친 곳은 더 밝게 해서 굴곡이 드러나게 한다.
-      base *= 1.4 + 2.2 * smoothstep(.04, .6, dot(base, vec3(.3, .5, .2)));
-      reflectedLight.indirectSpecular = base * material.specularColor * nightShade;
+      vec3 base = mix(streetGlow(bounce, .12), streetGlow(bounce, .45), .4);
+      // 바탕 반사는 도장 색으로 물든다. 거리의 빛깔이 도장 색을 덮지 않도록 밝기 위주로 받는다.
+      float glow = dot(base, vec3(.3, .5, .2));
+      // 어두운 곳은 더 어둡게, 간판이 비친 곳은 더 밝게 해서 금속의 굴곡이 드러나게 한다.
+      base = mix(vec3(glow), base, .35) * mix(.5, 2.8, smoothstep(.02, .5, glow));
+      reflectedLight.indirectSpecular = (base + .025) * material.diffuseColor * nightShade;
       #ifdef USE_CLEARCOAT
-        clearcoatSpecularIndirect = streetGlow(bounce, .03) * (.1 + .9 * pow(1. - saturate(dot(nightNormal, normalize(cameraPosition - vNightPosition))), 5.)) * 2.4 * nightShade;
+        // 색이 섞이지 않은 반사는 클리어코트만 낸다. 간판처럼 밝은 것만 또렷하게 비치고 나머지는 도장 색에 묻힌다.
+        vec3 coat = streetGlow(bounce, .03);
+        clearcoatSpecularIndirect = coat * (.04 + .96 * pow(1. - saturate(dot(nightNormal, normalize(cameraPosition - vNightPosition))), 5.)) * mix(1., 4., smoothstep(.15, 1.2, dot(coat, vec3(.3, .5, .2)))) * nightShade;
       #endif
     }`,
 };
@@ -79,10 +84,11 @@ export async function createStage({ renderer, camera, course, state, onProgress 
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.info.autoReset = false;
   const scene = new THREE.Scene();
-  const [city, wet] = await Promise.all([loadCity((ratio) => onProgress(ratio * 0.6)), createWetMaterials()]);
-  await dressCity(city);
-  const dress = await createDress(course, wet.lettering, city.index.trees);
-  onProgress(0.8);
+  trackDownloads((ratio) => onProgress(ratio * 0.9));
+  const [city, wet] = await Promise.all([loadCity(), createWetMaterials()]);
+  const rooms = await dressCity(city);
+  const dress = await createDress(course, wet.lettering, city.index.trees, rooms);
+  onProgress(0.92);
 
   // ── 도시 재질 ──
   const ground: THREE.Object3D[] = [];
