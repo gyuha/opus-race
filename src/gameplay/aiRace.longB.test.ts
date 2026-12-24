@@ -1,0 +1,12 @@
+import { expect, test } from 'vitest';
+import { describeReport, runRace } from './raceTestKit';
+import { createSyntheticCourse } from './syntheticCourse';
+
+const course = createSyntheticCourse({ scale: 3 });
+
+test.each([4, 5, 6])('4km 코스, 시드 %i: 6대가 끼임·관통·복귀 없이 2랩을 완주한다', (seed) => {
+  const report = runRace(course, seed, seed % 2 ? 'ioniq5' : 'nexo');
+  console.log(`4km 코스 시드 ${seed}: ${describeReport(report)}`);
+  expect(report).toMatchObject({ finished: 6, stuck: 0, wallPenetrations: 0, respawns: 0 });
+  expect(report.maxCarOverlap).toBeLessThan(0.011);
+}, 30_000);

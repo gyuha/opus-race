@@ -1,0 +1,9 @@
+{
+ "originLon": 139.70058,
+ "originLat": 35.65948,
+ "metersPerLon": 90549.70479570958,
+ "metersPerLat": 110952.70088794401,
+ "geoidHeight": 36.8768,
+ "originElevation": 15.094,
+ "note": "x = (경도 - originLon) * metersPerLon, z = -(위도 - originLat) * metersPerLat, y = 타원체고 - geoidHeight - originElevation = 표고 - originElevation"
+}

@@ -1,0 +1,31 @@
+{
+  "name": "opus-race",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "city:verify": "PYTHONDONTWRITEBYTECODE=1 uv run -q --with-requirements tools/city/requirements.txt python tools/city/check.py",
+    "check": "npm run typecheck && npm run test && npm run build",
+    "capture": "node tests/capture.ts",
+    "perf": "node tests/perf.ts",
+    "check:race": "node tests/checkRace.ts",
+    "check:collision": "vitest run -c tests/collision/vitest.config.ts",
+    "check:city": "node tests/checkCity.ts"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/three": "^0.188.0",
+    "draco3d": "^1.5.9",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,14 @@
+.forge/*
+!.forge/CONTEXT.md
+!.forge/adr/
+!.forge/retro/
+!.forge/followups.md
+!.forge/rules/
+!.forge/config.json
+!.forge/branch/
+node_modules/
+dist/
+.cache/
+__pycache__/
+tests/results/
+.DS_Store

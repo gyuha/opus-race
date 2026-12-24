@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "goal": "Three.js + vite + typescript로 만드는 3D 레이싱 게임",
+  "orchestrator": {
+    "workspace": "orchestrator",
+    "provider": "claude",
+    "model": "claude-opus-5-6",
+    "effort": "high"
+  },
+  "roles": [
+    {
+      "name": "core",
+      "provider": "claude",
+      "model": "claude-opus-5-6",
+      "effort": "high",
+      "folders": [
+        "src/core",
+        "src/physics",
+        "src/gameplay"
+      ],
+      "instructions": "저장소가 README만 있는 상태이므로 가장 먼저 Vite + TypeScript + Three.js 프로젝트 뼈대(package.json, tsconfig.json, vite.config.ts, index.html, src/main.ts)와 다른 역할이 사용할 공용 타입·이벤트 인터페이스를 src/core에 만든다. 이후 고정 시간 간격 게임 루프, 입력, 차량 물리, 충돌, 추격 카메라, 랩·체크포인트 판정, AI 상대 차량을 구현한다."
+    },
+    {
+      "name": "world",
+      "provider": "claude",
+      "model": "claude-opus-5-6",
+      "effort": "medium",
+      "folders": [
+        "src/world",
+        "src/vehicles",
+        "src/effects",
+        "public/models",
+        "public/textures"
+      ],
+      "instructions": "3D 모델링을 전담한다. 차량은 차체, 유리, 휠, 조향·회전축, 전조등·후미등을 분리된 노드로 구성하고 플레이어와 AI 차량이 실루엣과 색상으로 구분되게 만든다. 트랙 노면, 연석, 가드레일, 관중석, 표지판, 나무, 건물 등 환경 모델도 제작한다. 모델은 Three.js 절차적 지오메트리 또는 public/models의 GLB로 만들고, 1단위=1m 축척, 전방 축, 원점(차량은 바닥 중앙), 노드 이름 규칙을 통일하며 외부 에셋은 라이선스와 출처를 기록한다. 모델별 폴리곤·텍스처 예산을 정하고 LOD, 인스턴싱, 단순화된 충돌용 형상을 함께 제공한다. 재질, 조명, 하늘, 파티클 등 나머지 3D 비주얼도 맡는다. 트랙 중심선·폭·체크포인트 데이터는 core가 정의한 타입으로 내보내고 물리와 게임 규칙 코드는 수정하지 않는다."
+    },
+    {
+      "name": "ui",
+      "provider": "claude",
+      "model": "claude-sonnet-5-6",
+      "effort": "medium",
+      "folders": [
+        "src/ui",
+        "src/styles"
+      ],
+      "instructions": "속도계, 랩 타임, 순위, 미니맵 HUD와 시작 메뉴, 카운트다운, 일시정지, 결과 화면을 반응형 HTML/CSS 오버레이로 구현한다. 게임 상태는 core의 공용 인터페이스로만 읽고 직접 변경하지 않는다."
+    },
+    {
+      "name": "audio",
+      "provider": "claude",
+      "model": "claude-sonnet-5-6",
+      "effort": "medium",
+      "folders": [
+        "src/audio",
+        "public/audio"
+      ],
+      "instructions": "Web Audio API로 회전수에 반응하는 엔진음, 타이어 스키드, 충돌음, 카운트다운 효과음, 배경 음악을 구현한다. 브라우저 자동재생 제한에 맞춰 첫 사용자 입력 후 오디오를 시작하고 볼륨·음소거 제어를 제공한다."
+    },
+    {
+      "name": "qa",
+      "provider": "claude",
+      "model": "claude-sonnet-5-6",
+      "effort": "medium",
+      "folders": [
+        "tests",
+        "docs"
+      ],
+      "instructions": "타입 검사, 프로덕션 빌드, 단위 테스트, 브라우저 스모크 테스트를 실행하고 콘솔 오류와 프레임 저하를 재현 절차와 함께 오케스트레이터에 보고한다. 비주얼 QA도 맡는다. 실제 브라우저에서 시작 메뉴, 카운트다운, 주행, 충돌, 일시정지, 결과 화면을 데스크톱과 모바일 해상도로 캡처하고 이미지를 직접 열어 확인한다. 3D 화면은 모델 누락·관통·공중 부양, 축척과 바퀴 방향, z-fighting, 텍스처 깨짐, 그림자·조명 이상, LOD 전환 튐, 카메라가 지형이나 차량을 뚫는 현상, 플레이어와 AI 차량의 구분을 점검한다. UI는 HUD 겹침·잘림, 글자 대비와 가독성, 반응형 배치를 점검한다. 기준 스크린샷은 tests/visual에 두고 카메라 위치, 시간, 난수 시드를 고정해 회귀를 비교하며, 이를 위한 고정 수단이 게임 코드에 필요하면 오케스트레이터를 통해 core에 요청한다. 기준 이미지는 의도된 변경임을 오케스트레이터가 확인한 뒤에만 갱신한다. 비주얼 결함은 스크린샷, 해상도, 재현 절차, 심각도, 담당 역할(world, ui, core)을 적어 보고하고 수정 후 같은 조건으로 다시 확인한다. 테스트 코드와 실행·조작법 문서를 관리하며 게임 소스는 직접 고치지 않는다."
+    }
+  ]
+}
