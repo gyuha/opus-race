@@ -1,6 +1,7 @@
 /** 고정 카메라로 앞바퀴 조향 방향, 접지, 차종 실루엣, 출발 그리드의 AI 구분을 확인한다. */
 import { join } from 'node:path';
 import { course, dir, save, session } from './common.ts';
+import { VEHICLES } from '../lib.ts';
 
 const { server, open } = await session('wheels', 5480);
 const out = dir('wheels');
@@ -36,8 +37,7 @@ async function run(vehicle: string) {
 }
 
 try {
-  await run('ioniq5');
-  await run('nexo');
+  for (const vehicle of VEHICLES) await run(vehicle);
   save('wheels.json', { errors });
   console.log('바퀴 화면 오류', errors.length);
 } finally {

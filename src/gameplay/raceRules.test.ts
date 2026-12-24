@@ -4,7 +4,7 @@ import { NEUTRAL_INPUT, type ControlInput, type InputSource } from '../core/inpu
 import type { MutableVehicleState } from '../core/race';
 import { LapTracker } from './lapRules';
 import { RESPAWN_HOLD, RESPAWN_SETBACK, RESULT_TIMEOUT } from './race';
-import { carOverlap, createHarness, steps, type Harness } from './raceTestKit';
+import { carOverlap, createHarness, MODELS, steps, type Harness } from './raceTestKit';
 import { createSyntheticCourse } from './syntheticCourse';
 
 const course = createSyntheticCourse();
@@ -77,17 +77,16 @@ test('메뉴 → 카운트다운 3, 2, 1 → 주행 → 결과 순서로 진행�
   expect(countOf(h, 'finish')).toBe(6);
 }, 30_000);
 
-test('출발 차량은 여섯 대이고 두 차종이 섞이며 색이 모두 다르다', () => {
+test('출발 차량은 여섯 대이고 여러 차종이 섞이며 색이 모두 다르다', () => {
   const colors = ['#c8ccd0', '#c0392b', '#1f5fbf', '#23262b'];
-  for (const [model, color] of colors.flatMap((c) => [['nexo', c], ['ioniq5', c]] as const)) {
+  for (const [model, color] of colors.flatMap((c) => MODELS.map((m) => [m, c] as const))) {
     const h = createHarness(course);
     h.commands.emit('selectVehicle', { model, color });
     const { vehicles } = h.race.state;
     expect(vehicles).toHaveLength(6);
     expect(vehicles[0]).toMatchObject({ model, color });
     expect(new Set(vehicles.map((car) => car.color)).size).toBe(6);
-    // 상대는 플레이어와 같은 차종이 더 많다.
-    expect(vehicles.slice(1).filter((car) => car.model === model)).toHaveLength(model === 'nexo' ? 4 : 3);
+    expect(new Set(vehicles.map((car) => car.model)).size).toBeGreaterThanOrEqual(3);
     vehicles.forEach((a, i) => vehicles.slice(i + 1).forEach((b) => expect(carOverlap(a, b)).toBe(0)));
   }
 });

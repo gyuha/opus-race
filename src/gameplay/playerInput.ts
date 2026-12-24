@@ -13,6 +13,13 @@ const DRIVING_KEYS = new Set(Object.values(KEYS).flat());
 const RESPAWN_KEY = 'KeyR';
 const STICK_DEADZONE = 0.12;
 
+/** 초점이 있는 UI 요소가 쓰는 키. 나머지 운전 키는 버튼을 누른 뒤에도 차로 보낸다. */
+function usedByFocus(target: EventTarget | null, code: string): boolean {
+  if (!(target instanceof Element)) return false;
+  if (code === 'Space') return target.closest('button, input, select, a') !== null;
+  return code.startsWith('Arrow') && target.closest('input, select') !== null;
+}
+
 /** 키보드·게임패드·터치를 합친 플레이어 입력. 터치는 UI가 touchInput 명령으로 보낸다. R 키는 코스 복귀를 요청한다. */
 export function createPlayerInput(commands: EventSource<GameCommands> & EventSink<GameCommands>): InputSource {
   const pressed = new Set<string>();
@@ -20,8 +27,7 @@ export function createPlayerInput(commands: EventSource<GameCommands> & EventSin
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.code === RESPAWN_KEY && !event.repeat) commands.emit('respawn');
     if (!DRIVING_KEYS.has(event.code)) return;
-    // 메뉴 버튼 등에 초점이 있으면 Space와 방향키를 그쪽에 맡긴다.
-    if (event.target instanceof Element && event.target.closest('button, input, select, a')) return;
+    if (usedByFocus(event.target, event.code)) return;
     event.preventDefault();
     pressed.add(event.code);
   });
@@ -31,6 +37,12 @@ export function createPlayerInput(commands: EventSource<GameCommands> & EventSin
 
   let touch: Readonly<ControlInput> = NEUTRAL_INPUT;
   commands.on('touchInput', (input) => (touch = input));
+  // 화면이 바뀌면 터치 버튼이 사라져 손을 뗀 것을 놓칠 수 있다. UI는 값이 바뀔 때 전체 상태를 다시 보낸다.
+  const releaseTouch = () => (touch = NEUTRAL_INPUT);
+  commands.on('setPaused', releaseTouch);
+  commands.on('start', releaseTouch);
+  commands.on('restart', releaseTouch);
+  commands.on('exitToMenu', releaseTouch);
 
   return {
     sample: () => mergeInputs([keyboardInput(pressed), gamepadInput(navigator.getGamepads()), touch]),
@@ -62,6 +74,10 @@ export function gamepadInput(pads: readonly (Gamepad | null)[]): ControlInput {
   };
 }
 
+/**
+ * 어느 장치도 다른 장치를 막지 않는다. 가속과 제동은 가장 세게 누른 장치를 따르고,
+ * 조향은 더하므로 반대로 꺾으면 상쇄된다. 핸드브레이크는 하나라도 누르면 걸린다.
+ */
 export function mergeInputs(inputs: Readonly<ControlInput>[]): ControlInput {
   return {
     throttle: Math.max(...inputs.map((i) => i.throttle)),

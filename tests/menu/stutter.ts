@@ -1,5 +1,5 @@
 /** 메뉴 끊김: 60초 관찰 + 차종·색 전환 순간. 단독으로 돌린다. `node tests/menu/stutter.ts` */
-import { launch, machineLoad, serve } from '../lib.ts';
+import { launch, machineLoad, serve, VEHICLES } from '../lib.ts';
 import { save, waitMenu } from './common.ts';
 
 const server = await serve('menu-stutter', 5444);
@@ -41,7 +41,7 @@ try {
       switches.push([label, +max.toFixed(1)]);
     };
     for (const round of [1, 2]) {
-      for (const model of ['nexo', 'ioniq5']) await press(`${round}회 ${model}`, `.models label:has(input[value=${model}])`);
+      for (const model of [...VEHICLES.slice(1), VEHICLES[0]]) await press(`${round}회 ${model}`, `.models label:has(input[value=${model}])`);
       for (const i of [1, 2, 3, 4, 5, 0]) await press(`${round}회 색${i}`, `.colors label >> nth=${i}`);
     }
     result[`dpr${dpr}`] = { load, watch, switches, errors };

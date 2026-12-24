@@ -1,4 +1,7 @@
-export type VehicleModelId = 'ioniq5' | 'nexo';
+export type VehicleModelId = 'creta' | 'elantran' | 'ioniq5n' | 'kona';
+
+/** 전기 또는 엔진. 물리에는 쓰지 않고 소리와 화면 표시에 쓴다. */
+export type Powertrain = 'electric' | 'combustion';
 
 /** 바퀴 배열은 모두 이 순서를 따른다. 값은 GLB 노드 이름과 같다. */
 export const WHEEL_NODES = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'] as const;
@@ -11,6 +14,7 @@ export type VehicleNodeName = (typeof VEHICLE_NODES)[number];
 export interface VehicleSpec {
   id: VehicleModelId;
   displayName: string;
+  powertrain: Powertrain;
   /** 차체 외곽 치수(m). 충돌 상자로도 쓴다. */
   length: number;
   width: number;

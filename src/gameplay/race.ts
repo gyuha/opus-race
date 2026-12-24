@@ -9,11 +9,11 @@ import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import { poseOf, separateCars } from '../physics/carCollision';
 import type { Track } from '../physics/track';
 import { placeOnGround, stepVehicle } from '../physics/vehiclePhysics';
-import { createDriver, type DriverSkill } from './driver';
+import { createDriver } from './driver';
 import { LapTracker } from './lapRules';
+import { AUTOPILOT_SKILL, chooseOpponents, OPPONENT_COUNT, TOTAL_LAPS } from './opponents';
 import { RacingLine } from './racingLine';
 
-const TOTAL_LAPS = 2;
 const COUNTDOWN = 3;
 /** 플레이어 완주 후 남은 AI를 기다리는 시간(초). 넘으면 미완주로 결과를 확정한다. */
 export const RESULT_TIMEOUT = 60;
@@ -30,30 +30,6 @@ const WRONG_WAY_LIMIT = 6;
 export const RESPAWN_SETBACK = 6;
 export const RESPAWN_HOLD = 2;
 
-const AUTOPILOT_SKILL: DriverSkill = { corner: 0.78, brake: 0.68, reaction: 0.2, boldness: 0.6 };
-
-const OPPONENT_COUNT = 5;
-/**
- * 플레이어 차종별 상대. 두 차의 가속 차이가 커서 같은 상대로는 넥쏘가 늘 꼴찌이므로, 제원 대신 구성을 바꾼다.
- * 자동 운전 플레이어의 순위 분포가 두 차종에서 비슷하도록 맞춘 값이다(aiRace.balance.test.ts).
- */
-const OPPONENTS: Record<VehicleSelection['model'], { model: VehicleSelection['model']; skill: DriverSkill }[]> = {
-  // 넥쏘에는 모퉁이가 빠른 운전자를 태워 AI끼리의 차이를 줄인다.
-  ioniq5: [
-    { model: 'ioniq5', skill: { corner: 0.8, brake: 0.7, reaction: 0.15, boldness: 0.9 } },
-    { model: 'nexo', skill: { corner: 0.86, brake: 0.76, reaction: 0.12, boldness: 1 } },
-    { model: 'ioniq5', skill: { corner: 0.72, brake: 0.62, reaction: 0.25, boldness: 0.5 } },
-    { model: 'nexo', skill: { corner: 0.8, brake: 0.7, reaction: 0.2, boldness: 0.7 } },
-    { model: 'ioniq5', skill: { corner: 0.65, brake: 0.55, reaction: 0.32, boldness: 0.2 } },
-  ],
-  nexo: [
-    { model: 'ioniq5', skill: { corner: 0.54, brake: 0.45, reaction: 0.4, boldness: 0.1 } },
-    { model: 'nexo', skill: { corner: 0.68, brake: 0.58, reaction: 0.28, boldness: 0.4 } },
-    { model: 'nexo', skill: { corner: 0.65, brake: 0.55, reaction: 0.32, boldness: 0.2 } },
-    { model: 'nexo', skill: { corner: 0.6, brake: 0.5, reaction: 0.35, boldness: 0.2 } },
-    { model: 'nexo', skill: { corner: 0.55, brake: 0.46, reaction: 0.4, boldness: 0.1 } },
-  ],
-};
 /** 플레이어 색과 가장 비슷한 것부터 빼고 쓴다. */
 const OPPONENT_COLORS = ['#c0392b', '#1f5fbf', '#e0a80d', '#1f8a5b', '#e9ecef', '#23262b', '#7a4fb5'];
 
@@ -160,7 +136,7 @@ export class Race {
     const { state, line } = this;
     const rng = createRng(seed, `grid${this.round}`);
     const colors = opponentColors(state.selection.color);
-    const opponents = OPPONENTS[state.selection.model];
+    const opponents = chooseOpponents(line, state.selection.model, rng);
     const slots = shuffle(opponents.map((_, i) => i), rng);
     const lineup = [
       { selection: state.selection, skill: AUTOPILOT_SKILL, slot: OPPONENT_COUNT },

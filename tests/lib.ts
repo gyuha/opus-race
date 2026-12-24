@@ -5,10 +5,20 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { build, preview } from 'vite';
 import type { CourseData } from '../src/core/course.ts';
+import type { VehicleModelId } from '../src/core/vehicle.ts';
+import { VEHICLE_SPECS } from '../src/core/vehicleSpecs.ts';
 import './hook.ts';
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const RESULTS = join(ROOT, 'tests/results');
+
+/** 게임의 차종 목록. 검사에는 차종 이름을 적지 않는다. */
+export const VEHICLES = Object.keys(VEHICLE_SPECS) as VehicleModelId[];
+
+/** 브라우저를 띄우는 작업을 두 개씩 돌린다. */
+export async function inPairs<T>(items: readonly T[], run: (item: T) => Promise<unknown>): Promise<void> {
+  for (let i = 0; i < items.length; i += 2) await Promise.all(items.slice(i, i + 2).map(run));
+}
 
 /** 일부러 넣는 고장. 검사가 실제로 실패하는지 확인할 때만 쓴다. */
 export const FAULT = process.env.QA_FAULT ?? '';

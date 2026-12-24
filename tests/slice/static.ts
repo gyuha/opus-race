@@ -1,6 +1,7 @@
 /** 12지점 정지 화면(차종 2 × 해상도 2), 미세 이동 연속 화면, 측면 화면. 브라우저는 동시에 2개까지. */
 import { join } from 'node:path';
 import { dir, save, session } from './common.ts';
+import { inPairs, VEHICLES } from '../lib.ts';
 
 const { server, open } = await session('static', 5450);
 const errors: Record<string, string[]> = {};
@@ -15,7 +16,7 @@ async function views(vehicle: string) {
       await page.screenshot({ path: join(out, `s${s}.png`) });
     }
     // z-fighting·LOD 튐 확인용: 20cm씩 앞으로 옮긴 연속 화면.
-    if (vehicle === 'ioniq5' && width === 1920) {
+    if (vehicle === VEHICLES[0] && width === 1920) {
       for (const s of [500, 620, 700, 850]) {
         const seq = dir(`micro/s${s}`);
         for (let i = 0; i < 12; i++) {
@@ -30,7 +31,7 @@ async function views(vehicle: string) {
 }
 
 try {
-  await Promise.all(['ioniq5', 'nexo'].map(views));
+  await inPairs(VEHICLES, views);
   save('static.json', { errors });
   console.log(JSON.stringify(Object.fromEntries(Object.entries(errors).map(([k, v]) => [k, v.length]))));
 } finally {

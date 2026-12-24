@@ -15,7 +15,7 @@ test('추격 카메라는 마구 부딪히며 달려도 벽과 간격을 두고,
   let nearest = Infinity;
   let farthest = 0;
   for (let seed = 0; seed < 8; seed++) {
-    const { race, commands } = createHarness(course, { seed, model: seed % 2 ? 'nexo' : 'ioniq5', playerInput: randomDriver(seed) });
+    const { race, commands } = createHarness(course, { seed, model: seed % 2 ? 'creta' : 'ioniq5n', playerInput: randomDriver(seed) });
     commands.emit('start');
     const car = race.state.vehicles[0];
     const camera = new ChaseCamera(car, track);

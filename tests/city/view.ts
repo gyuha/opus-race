@@ -11,6 +11,11 @@ import { Track } from '../../src/physics/track';
 import { VehicleModel } from '../../src/vehicles/vehicleModel';
 import { loadCourse } from '../../src/world/city';
 import { createStage } from '../../src/world/stage';
+import { VEHICLE_SPECS } from '../../src/core/vehicleSpecs.ts';
+import type { VehicleModelId } from '../../src/core/vehicle.ts';
+
+/** 가시성은 차종과 무관하므로 첫 차종을 쓴다. */
+const CAR = Object.keys(VEHICLE_SPECS)[0] as VehicleModelId;
 
 export interface Regions {
   /** 스크램블 교차로 횡단보도(OSM footway=crossing)의 선. */
@@ -62,18 +67,18 @@ async function init(regions: Regions, occluded: boolean) {
   const track = new Track(course);
   const events = new EventBus<GameEvents>();
   const commands = new EventBus<GameCommands>();
-  const { state } = new Race({ course, track, seed: 1, selection: { model: 'ioniq5', color: '#c8ccd0' }, events, commands, playerInput: null });
+  const { state } = new Race({ course, track, seed: 1, selection: { model: CAR, color: '#c8ccd0' }, events, commands, playerInput: null });
   const player = state.vehicles[state.playerIndex];
   const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector<HTMLCanvasElement>('#view')!, antialias: true });
   const camera = new THREE.PerspectiveCamera(60, WIDTH / HEIGHT, 0.1, 3000);
   const stage = await createStage({ renderer, camera, course, state, onProgress: () => {} });
-  const car = await VehicleModel.load('ioniq5', player.color);
+  const car = await VehicleModel.load(CAR, player.color);
   stage.scene.add(car.object);
   stage.resize(WIDTH, HEIGHT);
 
   function pose(s: number) {
     const d = track.directionAt(s);
-    Object.assign(player, createVehicle(course, track, { model: 'ioniq5', color: player.color }, player.index, { position: track.pointAt(s), yaw: Math.atan2(-d.x, -d.z) }));
+    Object.assign(player, createVehicle(course, track, { model: CAR, color: player.color }, player.index, { position: track.pointAt(s), yaw: Math.atan2(-d.x, -d.z) }));
     player.speed = SPEED;
     player.velocity = { x: d.x * SPEED, y: 0, z: d.z * SPEED };
     const chase = new ChaseCamera(player, track);

@@ -1,6 +1,6 @@
 /** 화면: 해상도별 로딩·오류·메뉴·대화상자, 6색, 카메라 위상. `node tests/menu/screens.ts` */
 import type { Browser, Page } from 'playwright-core';
-import { launch, serve } from '../lib.ts';
+import { launch, serve, VEHICLES } from '../lib.ts';
 import { dir, save, waitMenu } from './common.ts';
 
 const server = await serve('menu-screens', 5443);
@@ -66,7 +66,7 @@ async function size(browser: Browser, w: number, h: number) {
   await page.goto(`${server.url}?qa=1&seed=1`);
   await waitMenu(page);
   await page.waitForTimeout(1200);
-  for (const model of ['ioniq5', 'nexo']) {
+  for (const model of VEHICLES) {
     await page.locator(`.models label:has(input[value=${model}])`).click();
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${out}/menu_${model}.png` });
@@ -95,7 +95,7 @@ async function colors(browser: Browser) {
   const page = await open(browser, 1280, 720);
   await page.goto(`${server.url}?qa=1&seed=1&time=0`);
   await waitMenu(page);
-  for (const model of ['ioniq5', 'nexo']) {
+  for (const model of VEHICLES) {
     await page.locator(`.models label:has(input[value=${model}])`).click();
     for (const [i, label] of (await page.locator('.colors label').all()).entries()) {
       await label.click();

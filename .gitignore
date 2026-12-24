@@ -12,3 +12,5 @@ dist/
 __pycache__/
 tests/results/
 .DS_Store
+# Sketchfab Standard 라이선스: 파일을 내려받을 수 있게 공개하는 것이 금지되어 있다.
+resource/hyundai_ioniq_9_2026.glb

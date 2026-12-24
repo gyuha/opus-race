@@ -1,6 +1,7 @@
 import type { Vec3 } from './conventions';
+import type { CourseData } from './course';
 import type { ControlInput } from './input';
-import type { RacePhase, RaceState, VehicleSelection } from './race';
+import type { DeepReadonly, RacePhase, RaceState, VehicleSelection } from './race';
 
 /** 게임 → UI·오디오·이펙트. vehicle과 other는 RaceState.vehicles의 번호다. */
 export interface GameEvents {
@@ -69,6 +70,17 @@ export class EventBus<Events> implements EventSource<Events>, EventSink<Events> 
 /** UI와 오디오가 받는 게임의 전부. 상태는 읽기만 하고, 변경은 commands로 요청한다. */
 export interface GameView {
   state: RaceState;
+  /** 미니맵과 거리 이름용. 읽기만 한다. */
+  course: DeepReadonly<CourseData>;
   events: EventSource<GameEvents>;
   commands: EventSink<GameCommands>;
+}
+
+/** 소리 설정. audio가 구현하고 ui가 버튼으로 조작한다. */
+export interface AudioControl {
+  readonly muted: boolean;
+  /** 0..1 */
+  readonly volume: number;
+  setMuted(muted: boolean): void;
+  setVolume(volume: number): void;
 }

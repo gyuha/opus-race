@@ -3,12 +3,12 @@ import { describe, expect, test } from 'vitest';
 import type { CourseData } from '../core/course';
 import type { ControlInput } from '../core/input';
 import type { MutableVehicleState } from '../core/race';
-import type { VehicleModelId } from '../core/vehicle';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import { Track } from '../physics/track';
 import { stepVehicle } from '../physics/vehiclePhysics';
 import { CAMERA_CLEARANCE, ChaseCamera, type CameraPose } from './chaseCamera';
 import { createVehicle } from './race';
+import { MODELS } from './raceTestKit';
 import { createSyntheticCourse } from './syntheticCourse';
 
 const files = import.meta.glob<string>('/public/data/course.json', { query: '?raw', import: 'default', eager: true });
@@ -58,7 +58,7 @@ describe.each(courses)('%s', (name, course) => {
   // 결함이 보고된 지점.
   if (name === '실제 코스') places.push(470, 600, 720, 860);
 
-  test.each(['ioniq5', 'nexo'] as VehicleModelId[])('%s: 양쪽 벽에 부딪히고 후진으로 뒤를 붙여도 차 전체가 화면 안에 있다', (model) => {
+  test.each(MODELS)('%s: 양쪽 벽에 부딪히고 후진으로 뒤를 붙여도 차 전체가 화면 안에 있다', (model) => {
     const spec = VEHICLE_SPECS[model];
     let settled = 0;
     let where = '';
@@ -129,7 +129,7 @@ function viewAngle(a: CameraPose, b: CameraPose): number {
 test('뒤가 트여 있으면 평소 구도 그대로다', () => {
   const [, course] = courses.at(-1)!;
   const track = new Track(course);
-  for (const model of ['ioniq5', 'nexo'] as VehicleModelId[]) {
+  for (const model of MODELS) {
     for (let s = 0; s < course.length; s += 20) {
       const d = track.directionAt(s);
       const car = createVehicle(course, track, { model, color: '#c8ccd0' }, 0, { position: track.pointAt(s), yaw: Math.atan2(-d.x, -d.z) });

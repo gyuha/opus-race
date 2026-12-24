@@ -43,7 +43,7 @@ test('두 차를 온갖 각도와 속력으로 부딪혀도 관통하거나 튀�
   let maxGain = 0;
   let maxSpin = 0;
   for (let i = 0; i < runs; i++) {
-    const cars = [newCar('ioniq5'), newCar(i % 2 ? 'nexo' : 'ioniq5')];
+    const cars = [newCar('ioniq5n'), newCar(i % 2 ? 'creta' : 'ioniq5n')];
     cars[1].index = 1;
     // 두 차가 한 점으로 모이도록 출발시킨다. 상대 속력은 최대 약 140 m/s.
     const meet = 0.15 + rng() * 0.3;
@@ -88,9 +88,9 @@ test('옆구리로 밀어 벽과 차 사이에 끼워도 벽과 차를 뚫지 �
     for (const angle of [20, 45, 70, 90]) {
       for (const lead of [-2, 0, 2]) {
         // 첫 직선의 왼쪽 벽(x = −5)에 붙어 선 차를 다른 차가 비스듬히 들이받고 계속 민다.
-        const victim = newCar('nexo');
-        placeCar(victim, -5 + VEHICLE_SPECS.nexo.width / 2 + 0.02, 0, 0, 0);
-        const pusher = newCar('ioniq5');
+        const victim = newCar('creta');
+        placeCar(victim, -5 + VEHICLE_SPECS.creta.width / 2 + 0.02, 0, 0, 0);
+        const pusher = newCar('ioniq5n');
         pusher.index = 1;
         const yaw = (angle * Math.PI) / 180;
         placeCar(pusher, 1.2, lead + 1.5 / Math.tan(yaw), yaw, 0);
@@ -110,7 +110,7 @@ test('옆구리로 밀어 벽과 차 사이에 끼워도 벽과 차를 뚫지 �
         // 미는 차가 물러나면 갇혔던 차가 전진이나 후진으로 빠져나올 수 있어야 한다.
         const from = { ...victim.position };
         let escaped = 0;
-        for (let t = 0; t < 600; t++) {
+        for (let t = 0; t < 900; t++) {
           stepAll(cars, [t < 300 ? { throttle: 1, steer: -1 } : { brake: 1 }, { brake: t < 180 ? 1 : 0 }], track);
           check();
           escaped = Math.max(escaped, Math.hypot(victim.position.x - from.x, victim.position.z - from.z));
@@ -134,7 +134,7 @@ test('여섯 대가 좁은 곳에서 뒤엉켜 서로 밀어도 겹침과 벽 �
     const rng = createRng(round, 'pile');
     const s = rng() * course.length;
     const cars = Array.from({ length: 6 }, (_, i) => {
-      const car = newCar(i % 2 ? 'nexo' : 'ioniq5');
+      const car = newCar(i % 2 ? 'creta' : 'ioniq5n');
       car.index = i;
       const at = track.wrap(s + i * 8);
       const p = track.pointAt(at);

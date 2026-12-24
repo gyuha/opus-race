@@ -1,11 +1,13 @@
 /**
- * 차량 6대 미리보기: npm run dev 후 /tools/vehicles/index.html
- *   ?view=chase|line|front|wheel|far  카메라  &brake=1 제동등  &head=0 전조등 끔  &steer=0.5 조향(rad)  &spin=1 바퀴 회전
+ * 차량 미리보기: npm run dev 후 /tools/vehicles/index.html. 네 차종을 가까이 하나씩, 멀리 두 대를 더 세운다.
+ *   ?car=kona  그 차종만 메뉴의 여섯 색으로 나란히 세운다
+ *     &view=chase|line|front|rear|row|rowrear|wheel|far  카메라  &brake=1 제동등  &head=0 전조등 끔  &steer=0.5 조향(rad)  &spin=1 바퀴 회전
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { quatFromYaw } from '../../src/core/conventions';
 import type { VehicleModelId } from '../../src/core/vehicle';
+import { PLAYER_COLORS } from '../../src/ui/colors';
 import { VehicleModel } from '../../src/vehicles/vehicleModel';
 
 const q = new URLSearchParams(location.search);
@@ -13,6 +15,9 @@ const VIEWS: Record<string, [number[], number[]]> = {
   chase: [[0, 2.4, 7], [0, 0.9, 0]],
   line: [[-8, 5, 14], [2, 0.5, -4]],
   front: [[-4.5, 1.6, -6.5], [0.5, 0.6, 0]],
+  rear: [[3.2, 1.8, 6.5], [0, 0.7, 0]],
+  row: [[-9, 3.2, -10], [0, 0.4, 0]],
+  rowrear: [[8, 3.2, 10], [0, 0.4, 0]],
   wheel: [[-3.2, 0.7, -2.4], [-0.8, 0.4, -1.4]],
   far: [[0, 3, 75], [0, 0.5, 0]],
 };
@@ -65,14 +70,17 @@ const resize = () => {
 addEventListener('resize', resize);
 resize();
 
-const CARS: [VehicleModelId, string, number, number][] = [
-  ['ioniq5', '#c8ccd0', 0, 0],
-  ['nexo', '#8c1a1f', 3.2, -1],
-  ['ioniq5', '#12355b', -3.2, -9],
-  ['nexo', '#d8d4c8', 3.2, -12],
-  ['ioniq5', '#c9a227', 0, -24],
-  ['nexo', '#1d4d3a', -3.2, -60],
-];
+const only = q.get('car') as VehicleModelId | null;
+const CARS: [VehicleModelId, string, number, number][] = only
+  ? PLAYER_COLORS.map(([color], i) => [only, color, (i - 2.5) * 2.6, 0])
+  : [
+      ['ioniq5n', '#c8ccd0', 0, 0],
+      ['creta', '#f26a1b', 3.2, -1],
+      ['elantran', '#6e1423', -3.2, -1],
+      ['kona', '#a8d62a', 6.4, -2],
+      ['elantran', '#19c2c9', 0, -28],
+      ['ioniq5n', '#ee4f8f', -3.2, -70],
+    ];
 const cars = await Promise.all(CARS.map(([model, color]) => VehicleModel.load(model, color)));
 cars.forEach((car) => {
   car.setHeadlights(q.get('head') !== '0');
@@ -94,6 +102,6 @@ renderer.setAnimationLoop((now) => {
   renderer.render(scene, camera);
   const { calls, triangles } = renderer.info.render;
   info.textContent =
-    cars.map((car, i) => `${CARS[i][0].padEnd(7)} ${CARS[i][1]} ${car.object.position.distanceTo(camera.position).toFixed(1).padStart(5)}m LOD${car.object.getCurrentLevel()}`).join('\n') +
+    cars.map((car, i) => `${CARS[i][0].padEnd(8)} ${CARS[i][1]} ${car.object.position.distanceTo(camera.position).toFixed(1).padStart(5)}m LOD${car.object.getCurrentLevel()}`).join('\n') +
     `\n드로우콜 ${calls}  삼각형 ${triangles.toLocaleString()}`;
 });

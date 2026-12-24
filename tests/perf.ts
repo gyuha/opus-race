@@ -1,12 +1,12 @@
 /**
  * 1920×1080 실제 Chrome에서 자동 운전으로 달리며 프레임 성능을 잰다.
- *   npm run perf -- [--seconds 20] [--vehicle nexo] [--headless]
+ *   npm run perf -- [--seconds 20] [--vehicle <id>] [--headless]
  * vsync: 사용자가 보는 그대로. uncapped: 수직 동기와 상한을 꺼 여유를 본다.
  * 종료 코드 1: 소프트웨어 렌더링, 콘솔 오류, 그려지지 않음, 차가 움직이지 않음.
  */
 import { parseArgs } from 'node:util';
 import type { Page } from 'playwright-core';
-import { launch, machineLoad, openPage, requireGpu, serve, waitForHook, writeResult } from './lib.ts';
+import { launch, machineLoad, openPage, requireGpu, serve, waitForHook, writeResult, VEHICLES } from './lib.ts';
 
 const WIDTH = 1920;
 const HEIGHT = 1080;
@@ -16,7 +16,7 @@ const WARMUP = 6000;
 const { values } = parseArgs({
   options: {
     seconds: { type: 'string', default: '20' },
-    vehicle: { type: 'string', default: 'ioniq5' },
+    vehicle: { type: 'string', default: VEHICLES[0] },
     headless: { type: 'boolean', default: false },
   },
 });

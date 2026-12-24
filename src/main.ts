@@ -1,10 +1,10 @@
 import * as THREE from 'three';
+import { createAudio } from './audio';
 import type { Quat, Vec3 } from './core/conventions';
-import { EventBus, type GameCommands, type GameEvents } from './core/events';
+import { EventBus, type GameCommands, type GameEvents, type GameView } from './core/events';
 import { FixedLoop } from './core/loop';
 import { parseUrlParams } from './core/urlParams';
 import { ChaseCamera, type CameraPose } from './gameplay/chaseCamera';
-import { createDevUi } from './gameplay/devScene';
 import { MENU_SPOT, menuPose } from './gameplay/menuCamera';
 import { createPlayerInput } from './gameplay/playerInput';
 import { createVehicle, Race } from './gameplay/race';
@@ -41,13 +41,13 @@ const race = new Race({
 const { state } = race;
 const player = state.vehicles[state.playerIndex];
 
-// [연결 지점: UI·소리] { state, events, commands }를 넘긴다. 도시를 읽는 동안에도 매 프레임 갱신한다.
-const game = { state, events, commands };
-const updateScreens = createUi(game, ui);
-const updateDevUi = createDevUi(game, ui);
+// [연결 지점: UI·소리] 도시를 읽는 동안에도 매 프레임 갱신한다.
+const game: GameView = { state, course, events, commands };
+const audio = createAudio(game);
+const updateScreens = createUi(game, ui, audio);
 const updateUi = () => {
   updateScreens();
-  updateDevUi();
+  audio.update();
 };
 
 const renderer = new THREE.WebGLRenderer({
@@ -188,7 +188,8 @@ function placeModels(alpha: number): void {
 const timer = new THREE.Timer();
 renderer.setAnimationLoop((now) => {
   timer.update(now);
-  const dt = params.time === null ? timer.getDelta() : 0;
+  // 로딩 끝의 긴 작업에 밀린 첫 프레임은 옛 시각을 들고 와 간격이 음수가 된다. 그대로 쌓으면 그만큼 게임이 멈춰 있다.
+  const dt = params.time === null ? Math.max(0, timer.getDelta()) : 0;
   placeModels(params.time === null ? loop.advance(dt) : 1);
   updateUi();
   stage.render(dt);

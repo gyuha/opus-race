@@ -1,6 +1,6 @@
 /**
- * C2. 프로덕션 빌드에서 두 차종을 동시에 검사한다.
- *   npm run check:race -- [--vehicle nexo] [--timeout 480]
+ * C2. 프로덕션 빌드에서 모든 차종을 동시에 검사한다.
+ *   npm run check:race -- [--vehicle <id>] [--timeout 480]
  * 1) 메뉴에서 마우스·키보드로 차종·색 선택  2) 실제 키보드 이벤트로 가속·조향·제동  3) 메뉴 → 카운트다운 → 2랩 완주 → 결과 화면, 콘솔 오류 0건.
  * 3)의 자동 운전은 게임패드 입력 경로만 쓴다(raceDriver.ts).
  *
@@ -8,14 +8,14 @@
  */
 import { parseArgs } from 'node:util';
 import type { Browser, Page } from 'playwright-core';
-import { FAULT, launch, openPage, readCourse, requireGpu, serve, waitForHook, writeResult } from './lib.ts';
+import { FAULT, launch, openPage, readCourse, requireGpu, serve, VEHICLES, waitForHook, writeResult } from './lib.ts';
 import { installPad, type Telemetry } from './raceDriver.ts';
 
 const { values } = parseArgs({
   options: { vehicle: { type: 'string' }, timeout: { type: 'string', default: '480' } },
 });
 const timeout = Number(values.timeout);
-const vehicles = values.vehicle ? [values.vehicle] : ['ioniq5', 'nexo'];
+const vehicles: string[] = values.vehicle ? [values.vehicle] : VEHICLES;
 const course = readCourse();
 
 interface Check { name: string; ok: boolean; detail: string }
@@ -60,7 +60,6 @@ async function open(browser: Browser, url: string, vehicle: string) {
 
 /** 메뉴에서 고른 차종·색이 차에 반영되고, 그대로 출발하고, 메뉴에 돌아와도 남는지 본다. */
 async function selection(page: Page, vehicle: string, check: (name: string, ok: boolean, detail: string) => void): Promise<void> {
-  const other = vehicle === 'ioniq5' ? 'nexo' : 'ioniq5';
   const menu = page.locator('[data-screen="menu"]');
   const radio = (name: string, value: string) => menu.locator(`input[name="${name}"][value="${value}"]`);
   const picked = () =>
@@ -77,7 +76,11 @@ async function selection(page: Page, vehicle: string, check: (name: string, ok: 
       `차 ${now.car}, 선택 표시 ${now.checked}, phase=${now.phase} (기대 ${wanted})`);
   };
   await menu.waitFor({ state: 'visible' });
-  const colors = await menu.locator('input[name="color"]').evaluateAll((all) => all.map((i) => (i as HTMLInputElement).value));
+  const values = (name: string) => menu.locator(`input[name="${name}"]`).evaluateAll((all) => all.map((i) => (i as HTMLInputElement).value));
+  const colors = await values('color');
+  // 라디오 순서에서 검사 차종의 바로 앞. 여기서 오른쪽 방향키를 누르면 검사 차종이 된다.
+  const models = await values('model');
+  const other = models.at(models.indexOf(vehicle) - 1)!;
 
   // 라디오는 견본에 덮여 있으므로 사용자처럼 label을 누른다.
   const label = (name: string, value: string) => menu.locator(`label:has(input[name="${name}"][value="${value}"])`);
@@ -93,7 +96,8 @@ async function selection(page: Page, vehicle: string, check: (name: string, ok: 
   await page.keyboard.press('Enter');
   await waitForPhase(page, 'countdown', 3000);
   await expect('고른 차로 출발', chosen, 'countdown');
-  await page.keyboard.press('KeyM');
+  await page.keyboard.press('KeyP');
+  await page.locator('[data-screen="pause"] [data-do="exit"]').click();
   await waitForPhase(page, 'menu', 3000);
   await expect('메뉴 복귀 후 선택 유지', chosen);
 }

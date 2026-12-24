@@ -5,7 +5,7 @@ import type { RaceState, VehicleState } from '../core/race';
 import type { VehicleSpec } from '../core/vehicle';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import { clamp, type Track } from '../physics/track';
-import { GRAVITY, GRIP, steerForCurvature } from '../physics/vehiclePhysics';
+import { straightAcceleration, GRAVITY, GRIP, steerForCurvature } from '../physics/vehiclePhysics';
 import { curvatureOf, sampleRing, type RacingLine } from './racingLine';
 
 /** 운전 실력. 차의 성능이 아니라 운전자가 접지력과 간격을 얼마나 쓰는지만 정한다. */
@@ -13,6 +13,8 @@ export interface DriverSkill {
   /** 모퉁이와 제동에서 쓰는 접지력 비율. */
   corner: number;
   brake: number;
+  /** 가속 페달을 밟는 최대 깊이 0..1. */
+  throttle: number;
   /** 출발 신호에 반응하는 시간(초). */
   reaction: number;
   /** 앞차에 바짝 붙고 좁은 틈으로 추월하는 정도 0..1. */
@@ -149,8 +151,10 @@ export function createDriver(track: Track, line: RacingLine, spec: VehicleSpec, 
         target = Math.min(target, clear ? Math.max(follow, CREEP_SPEED) : follow);
       }
       const excess = speed - target;
+      // 느릴 때 크게 꺾으면서 끝까지 밟으면 힘센 전륜구동차는 앞바퀴가 헛돌아 돌지 못한다.
+      const pedal = speed < 8 ? skill.throttle * (1 - 0.6 * Math.abs(steer)) : skill.throttle;
       return {
-        throttle: clamp(-excess * 0.6, 0, 1),
+        throttle: clamp(-excess * 0.6, 0, pedal),
         brake: excess > 0.5 ? clamp(excess * 0.4, 0, 1) : 0,
         steer,
         handbrake: false,
@@ -262,4 +266,19 @@ function planSpeeds(line: RacingLine, spec: VehicleSpec, skill: DriverSkill): nu
     speeds[i % n] = Math.min(speeds[i % n], Math.sqrt(next * next + 2 * skill.brake * grip * line.step));
   }
   return speeds;
+}
+
+/** 멈춘 채 출발선에서 출발해 혼자 laps바퀴를 달리는 시간(초) 추정. 목표 속력을 따라가되 가속은 차의 성능과 페달 깊이만큼만 한다. */
+export function estimateRace(line: RacingLine, spec: VehicleSpec, skill: DriverSkill, laps: number): number {
+  const plan = planSpeeds(line, spec, skill);
+  const n = plan.length;
+  let speed = 0;
+  let time = skill.reaction;
+  for (let i = 0; i < laps * n; i++) {
+    const accel = straightAcceleration(spec, speed, skill.throttle);
+    const next = Math.min(plan[(i + 1) % n], Math.sqrt(Math.max(speed * speed + 2 * accel * line.step, 1)));
+    time += (2 * line.step) / (speed + next);
+    speed = next;
+  }
+  return time;
 }

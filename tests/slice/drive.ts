@@ -2,6 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dir, FROM, keyboard, keysFor, plan, save, session, TO } from './common.ts';
+import { inPairs, VEHICLES } from '../lib.ts';
 
 const { server, open } = await session('drive', 5460);
 
@@ -52,7 +53,7 @@ async function run(vehicle: string, width: number, height: number) {
 }
 
 try {
-  for (const size of [[1920, 1080], [844, 390]]) await Promise.all(['ioniq5', 'nexo'].map((v) => run(v, size[0], size[1])));
+  for (const size of [[1920, 1080], [844, 390]]) await inPairs(VEHICLES, (v) => run(v, size[0], size[1]));
 } finally {
   await server.close();
 }

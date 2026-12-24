@@ -13,9 +13,9 @@
 | 명령 | 내용 | 걸리는 시간 |
 |---|---|---|
 | `npm run capture -- --from 130 --to 730 --count 6 --width 1920 --height 1080 --out tests/results/s4` | 코스 거리 등간격 지점의 추격 카메라 화면(HUD 없음)과 `manifest.json` | 1분 안 |
-| `npm run perf -- [--seconds 20] [--vehicle nexo] [--headless]` | 1920×1080 자동 운전. 수직 동기 켠 패스와 끈 패스의 fps, p95·p99, CPU·GPU 시간, 드로우콜, 콘솔 오류 | 약 1분 |
-| `npm run check:race -- [--vehicle nexo] [--timeout 480]` | C2. 메뉴의 차종·색 선택, 키보드 입력 검사, 2랩 완주(두 차종 동시) | 약 4분 30초 |
-| `npm run check:collision` | C4. 경계 충돌(두 차종)과 건물 침범 | 약 15초 |
+| `npm run perf -- [--seconds 20] [--vehicle <id>] [--headless]` | 1920×1080 자동 운전. 수직 동기 켠 패스와 끈 패스의 fps, p95·p99, CPU·GPU 시간, 드로우콜, 콘솔 오류 | 약 1분 |
+| `npm run check:race -- [--vehicle <id>] [--timeout 480]` | C2. 메뉴의 차종·색 선택, 키보드 입력 검사, 2랩 완주(모든 차종 동시) | 약 4분 30초 |
+| `npm run check:collision` | C4. 경계 충돌(모든 차종)과 건물 침범 | 약 15초 |
 | `npm run check:city` | C3. 중심선, 건물 대조, 랜드마크 가시성(동시 실행) | 약 15초 |
 
 ### check:city의 판정 기준
@@ -66,11 +66,12 @@ world이 도색을 `marking` 메시가 아닌 셰이더·텍스처로 옮기거�
 
 ## 게임 코드와의 약속
 
+- 차종 목록은 `src/core/vehicleSpecs.ts`의 `VEHICLE_SPECS`를 읽는다(`tests/lib.ts`의 `VEHICLES`). 검사에 차종 이름을 적지 않는다.
 - `?qa=1`일 때 `window.__qa`: 규격은 `tests/hook.ts`.
-- 화면 표시 요소: 메뉴는 `data-screen="menu"`, 결과 화면은 `data-screen="result"`.
+- 화면 표시 요소: `data-screen`이 `menu`, `countdown`, `hud`, `pause`, `result`인 요소.
 - 메뉴에서 Enter로 시작한다. 처음 선택된 차종은 `?vehicle=`로 정한다.
 - 메뉴의 차종과 색은 `input[name="model"]`, `input[name="color"]` 라디오다. 값은 차종 id와 색 문자열이고, 색은 4개 이상이다.
-- 레이스 중 M은 메뉴로 돌아간다(지금은 임시 개발용 조작).
+- 레이스 중 P·Esc는 일시정지, M은 음소거다. 메뉴로는 일시정지·결과 화면의 `[data-do="exit"]` 버튼으로만 돌아간다.
 
 ## 아직 검사하지 않는 것
 

@@ -2,10 +2,9 @@ import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import { yawFromQuat } from '../core/conventions';
 import type { VehicleState } from '../core/race';
-import type { VehicleModelId } from '../core/vehicle';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import { MENU_SPOT, menuPose, type MenuSpot } from './menuCamera';
-import { createHarness, steps } from './raceTestKit';
+import { createHarness, MODELS, steps } from './raceTestKit';
 import { createSyntheticCourse } from './syntheticCourse';
 
 const course = createSyntheticCourse();
@@ -29,9 +28,9 @@ test('메뉴에서는 플레이어만 메뉴 자리에 서고, 출발하면 그�
   atSpot();
   expect(cars(h).slice(1)).toEqual(cars(grid).slice(1));
 
-  h.commands.emit('selectVehicle', { model: 'nexo', color: '#c0392b' });
-  grid.commands.emit('selectVehicle', { model: 'nexo', color: '#c0392b' });
-  expect(state.vehicles[0]).toMatchObject({ model: 'nexo', color: '#c0392b' });
+  h.commands.emit('selectVehicle', { model: 'creta', color: '#c0392b' });
+  grid.commands.emit('selectVehicle', { model: 'creta', color: '#c0392b' });
+  expect(state.vehicles[0]).toMatchObject({ model: 'creta', color: '#c0392b' });
   atSpot();
 
   h.commands.emit('start');
@@ -79,7 +78,7 @@ function project(car: VehicleState, aspect: number, time: number) {
 const SCREENS: [number, number][] = [[1920, 1080], [1280, 720], [844, 390], [390, 844]];
 
 test.each(SCREENS)('%i×%i 메뉴에서 차가 잘리지 않고 메뉴를 비켜 선다', (w, h) => {
-  for (const model of ['ioniq5', 'nexo'] as VehicleModelId[]) {
+  for (const model of MODELS) {
     const car = createHarness(course, { model, menuSlot: spot }).race.state.vehicles[0];
     for (let time = 0; time < 48; time += 4) {
       const { center, corners } = project(car, w / h, time);

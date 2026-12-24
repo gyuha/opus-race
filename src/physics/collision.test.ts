@@ -40,7 +40,7 @@ test.each([
   let penetrations = 0;
   let below = 0;
   for (let i = 0; i < runs; i++) {
-    const model: VehicleModelId = i % 2 ? 'nexo' : 'ioniq5';
+    const model: VehicleModelId = i % 2 ? 'creta' : 'ioniq5n';
     const car = newCar(model);
     const s = rng() * course.length;
     const start = track.pointAt(s);
@@ -72,7 +72,7 @@ test.each([5, 10, 20])('벽을 %i도로 스치면 멈추지 않고 미끄러져 
   const course = createSyntheticCourse();
   const track = new Track(course);
   for (const side of [1, -1]) {
-    const car = newCar('ioniq5');
+    const car = newCar('ioniq5n');
     // 첫 직선(북쪽 방향)의 출발선에서 벽을 향해 비스듬히 달린다.
     placeCar(car, 0, 0, (degrees * Math.PI * side) / 180, 0);
     car.velocity = { x: -Math.sin((degrees * Math.PI * side) / 180) * 25, y: 0, z: -Math.cos((degrees * Math.PI) / 180) * 25 };
@@ -90,7 +90,7 @@ test.each([5, 10, 20])('벽을 %i도로 스치면 멈추지 않고 미끄러져 
 
 test('벽을 정면으로 들이받은 뒤 후진으로 빠져나올 수 있다', () => {
   const track = new Track(createSyntheticCourse());
-  const car = newCar('nexo');
+  const car = newCar('creta');
   placeCar(car, 0, 0, Math.PI / 2, 0);
   drive(car, { throttle: 1 }, 3, track);
   const stuck = car.position.x;
@@ -104,7 +104,7 @@ test('경사로에서 노면 높이와 기울기를 따른다', () => {
   const track = new Track(course);
   const s = 150;
   const p = track.pointAt(s);
-  const car = newCar('ioniq5');
+  const car = newCar('ioniq5n');
   car.orientation = quatFromYaw(0);
   placeCar(car, p.x, p.z, 0, s);
   drive(car, { throttle: 0.5 }, 0.5, track);

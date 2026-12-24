@@ -68,6 +68,16 @@ export function steerForCurvature(spec: VehicleSpec, speed: number, curvature: n
   return clamp((geometry + slipAngle) / steerLimit(spec, speed), -1, 1);
 }
 
+/** 곧게 달리며 페달을 throttle만큼 밟을 때의 가속도(m/s²) 근삿값. 하중 이동은 무시한다. 자동 운전이 쓴다. */
+export function straightAcceleration(spec: VehicleSpec, speed: number, throttle: number): number {
+  const weight = spec.mass * GRAVITY;
+  const drive = throttle * Math.min(spec.maxDriveForce, (spec.maxPower * DRIVETRAIN_EFFICIENCY) / Math.max(speed, 1));
+  const front = Math.min(drive * spec.frontDriveRatio, weight * spec.frontWeightRatio * GRIP);
+  const rear = Math.min(drive * (1 - spec.frontDriveRatio), weight * (1 - spec.frontWeightRatio) * GRIP * REAR_GRIP);
+  const drag = 0.5 * AIR_DENSITY * spec.dragArea * speed * speed;
+  return (front + rear - drag) / spec.mass - ROLLING_RESISTANCE * GRAVITY;
+}
+
 interface AxleForce {
   forward: number;
   left: number;

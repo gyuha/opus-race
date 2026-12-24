@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { launch, openPage, readCourse, requireGpu, serve, waitForHook, RESULTS } from './lib.ts';
+import { launch, openPage, readCourse, requireGpu, serve, waitForHook, RESULTS, VEHICLES } from './lib.ts';
 
 const course = readCourse();
 const { values } = parseArgs({
@@ -16,7 +16,7 @@ const { values } = parseArgs({
     count: { type: 'string', default: '10' },
     width: { type: 'string', default: '1920' },
     height: { type: 'string', default: '1080' },
-    vehicle: { type: 'string', default: 'ioniq5' },
+    vehicle: { type: 'string', default: VEHICLES[0] },
     out: { type: 'string', default: join(RESULTS, 'capture') },
   },
 });

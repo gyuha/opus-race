@@ -1,5 +1,6 @@
 import type { Vec3 } from './conventions';
 import type { VehicleModelId } from './vehicle';
+import { VEHICLE_SPECS } from './vehicleSpecs';
 
 /**
  * 화면 회귀 비교와 완주 검사를 위한 URL 매개변수.
@@ -9,7 +10,7 @@ import type { VehicleModelId } from './vehicle';
  *   &camera=0,3,10,0,1,0       고정 카메라 위치 x,y,z와 바라볼 지점 x,y,z
  *   &start=1                   메뉴를 건너뛰고 바로 카운트다운
  *   &autopilot=1               플레이어 차량을 자동 운전
- *   &vehicle=nexo              플레이어 차종(ioniq5 또는 nexo, 기본 ioniq5)
+ *   &vehicle=kona              플레이어 차종(VEHICLE_SPECS의 id, 기본 ioniq5n)
  *   &hud=0                     UI 숨김
  *   &qa=1                      검사 도구용 window.__qa 제공(tests/hook.ts)
  *
@@ -58,9 +59,9 @@ export function parseUrlParams(search: string): UrlParams {
     throw new Error(`URL 매개변수 time은 0 이상이어야 합니다: "${time}"`);
   }
 
-  const vehicle = query.get('vehicle') ?? 'ioniq5';
-  if (vehicle !== 'ioniq5' && vehicle !== 'nexo') {
-    throw new Error(`URL 매개변수 vehicle은 ioniq5 또는 nexo여야 합니다: "${vehicle}"`);
+  const vehicle = query.get('vehicle') ?? 'ioniq5n';
+  if (!Object.hasOwn(VEHICLE_SPECS, vehicle)) {
+    throw new Error(`URL 매개변수 vehicle은 ${Object.keys(VEHICLE_SPECS).join(', ')} 중 하나여야 합니다: "${vehicle}"`);
   }
 
   const c = numbers('camera', 6);
@@ -73,7 +74,7 @@ export function parseUrlParams(search: string): UrlParams {
     },
     start: flag('start', false),
     autopilot: flag('autopilot', false),
-    vehicle,
+    vehicle: vehicle as VehicleModelId,
     hud: flag('hud', true),
     qa: flag('qa', false),
   };

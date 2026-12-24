@@ -1,0 +1,530 @@
+/**
+ * 소리 그래프 전체. AudioContext와 OfflineAudioContext에서 똑같이 돈다.
+ * 계속 나는 소리의 노드는 만들 때 한 번만 만들고, frame은 파라미터만 바꾼다.
+ */
+import { BufferGeometry, MeshBasicMaterial } from 'three';
+import { yawFromQuat } from '../core/conventions';
+import type { CourseData } from '../core/course';
+import type { GameEvents } from '../core/events';
+import type { DeepReadonly, RaceState, VehicleState } from '../core/race';
+import type { VehicleModelId } from '../core/vehicle';
+import { createTrains } from '../world/trains';
+import { babble, crossingSignal, railClacks, splashes, underpassImpulse, whiteNoise } from './buffers';
+import { createMusic } from './music';
+import {
+  clamp01,
+  createGearbox,
+  createImpactLimiter,
+  crowdLevel,
+  doppler,
+  engineSound,
+  isElectric,
+  motorHz,
+  motorSound,
+  reverseBeeps,
+  roadSound,
+  spatial,
+  underpass,
+  type CombustionModel,
+  type ElectricModel,
+} from './params';
+
+/**
+ * 차종별 배음. 전기차는 모터 주파수의 배음이다. 엔진차는 rpm/120의 배음이라 4·8·12번째가 점화음이고,
+ * 그 사이의 배음이 거칠게 그르렁거리는 소리를 만든다.
+ */
+const ELECTRIC_WAVES: Record<ElectricModel, { whine: number[]; hum: number[]; other: number[] }> = {
+  ioniq5n: { whine: [1, 0.5, 0.35, 0.25, 0.15], hum: [1, 0.6, 0.45, 0.3, 0.2], other: [1, 0.6, 0.4, 0.25] },
+  kona: { whine: [1, 0.08, 0.12], hum: [1, 0.2], other: [1, 0.15, 0.1] },
+};
+const ENGINE_WAVES: Record<CombustionModel, number[]> = {
+  creta: [0, 0.15, 0, 1, 0, 0.1, 0, 0.75, 0, 0, 0, 0.4, 0, 0, 0, 0.2],
+  elantran: [0, 0.45, 0.2, 1, 0.25, 0.7, 0.15, 0.9, 0.1, 0.45, 0.1, 0.65, 0, 0.3, 0, 0.45, 0, 0.2, 0, 0.3, 0, 0.12, 0, 0.18],
+};
+const MAX_HITS = 6;
+const LOW_RATE = 16_000;
+const SPLASH_RATE = 48_000;
+
+/** 만드는 데 오래 걸리는 음원. context 없이 만들 수 있다. 음원마다, 그리고 웅성임은 도중에도 yield한다. */
+function* makeSamples() {
+  const murmur = yield* babble(LOW_RATE);
+  yield;
+  const signal = crossingSignal(LOW_RATE);
+  yield;
+  return { murmur, signal, splash: splashes(SPLASH_RATE) };
+}
+
+const steps = makeSamples();
+let samples: Exclude<ReturnType<typeof steps.next>['value'], undefined> | undefined;
+
+/** 음원을 한 토막 더 만든다. 다 만들었으면 그것을 돌려준다. */
+export function prepareSamples() {
+  if (!samples) {
+    const step = steps.next();
+    if (step.done) samples = step.value;
+  }
+  return samples;
+}
+
+export function createSoundscape(ctx: BaseAudioContext, course: DeepReadonly<CourseData>) {
+  const rate = ctx.sampleRate;
+  const targets = new Map<AudioParam, number>();
+  /** 값이 눈에 띄게 달라질 때만 예약한다. */
+  const set = (param: AudioParam, value: number, tau = 0.05) => {
+    const last = targets.get(param);
+    if (last !== undefined && Math.abs(last - value) <= Math.abs(last) * 0.003 + 1e-5) return;
+    targets.set(param, value);
+    param.setTargetAtTime(value, ctx.currentTime, tau);
+  };
+  const gainNode = (gain = 0, to?: AudioNode) => {
+    const node = new GainNode(ctx, { gain });
+    if (to) node.connect(to);
+    return node;
+  };
+  const filter = (type: BiquadFilterType, frequency: number, to: AudioNode, Q = 0.7) => {
+    const node = new BiquadFilterNode(ctx, { type, frequency, Q });
+    node.connect(to);
+    return node;
+  };
+  const buffer = (data: Float32Array<ArrayBuffer>, sampleRate = rate) => {
+    const result = new AudioBuffer({ length: data.length, sampleRate });
+    result.copyToChannel(data, 0);
+    return result;
+  };
+  const loop = (source: AudioBuffer, to: AudioNode, offset = 0) => {
+    const node = new AudioBufferSourceNode(ctx, { buffer: source, loop: true });
+    node.connect(to);
+    node.start(0, offset);
+    return node;
+  };
+  const oscillator = (to: AudioNode, type: OscillatorType = 'sine', frequency = 100) => {
+    const node = new OscillatorNode(ctx, { type, frequency });
+    node.connect(to);
+    node.start();
+    return node;
+  };
+  const wave = (harmonics: number[]) =>
+    ctx.createPeriodicWave(new Float32Array(harmonics.length + 1), Float32Array.from([0, ...harmonics]));
+  const electricWaves = {
+    ioniq5n: { whine: wave(ELECTRIC_WAVES.ioniq5n.whine), hum: wave(ELECTRIC_WAVES.ioniq5n.hum), other: wave(ELECTRIC_WAVES.ioniq5n.other) },
+    kona: { whine: wave(ELECTRIC_WAVES.kona.whine), hum: wave(ELECTRIC_WAVES.kona.hum), other: wave(ELECTRIC_WAVES.kona.other) },
+  };
+  const engineWaves = { creta: wave(ENGINE_WAVES.creta), elantran: wave(ENGINE_WAVES.elantran) };
+
+  // 출력: 압축 → 부드러운 잘라내기(0.93을 넘지 않는다) → 음량.
+  const volume = gainNode(0, ctx.destination);
+  const shaper = new WaveShaperNode(ctx, {
+    curve: Float32Array.from({ length: 2049 }, (_, i) => {
+      const x = (i - 1024) / 1024;
+      const a = Math.abs(x);
+      return Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.23 * Math.tanh((a - 0.7) / 0.23));
+    }),
+  });
+  shaper.connect(volume);
+  const compressor = new DynamicsCompressorNode(ctx, { threshold: -8, knee: 6, ratio: 8, attack: 0.004, release: 0.2 });
+  compressor.connect(gainNode(0.68, shaper));
+
+  /** 갈래별 음량. 검사에서 하나씩 끄고 잰다. */
+  const buses = {
+    drive: gainNode(0, compressor),
+    city: gainNode(1, compressor),
+    music: gainNode(0, compressor),
+    cue: gainNode(1, compressor),
+  };
+  const reverb = new ConvolverNode(ctx, { disableNormalization: false });
+  reverb.buffer = buffer(underpassImpulse(rate));
+  reverb.connect(compressor);
+  const reverbSend = gainNode(0, reverb);
+  buses.drive.connect(reverbSend);
+  buses.cue.connect(reverbSend);
+
+  // 로딩 중에 다 만들지 못했으면 여기서 마저 만든다.
+  let made = prepareSamples();
+  while (!made) made = prepareSamples();
+
+  const noise = buffer(whiteNoise(rate, 3, 'noise'));
+  const splash = buffer(made.splash, SPLASH_RATE);
+
+  // 플레이어의 전기 모터와 엔진. 타지 않는 쪽은 음량이 0이다.
+  const motorOut = gainNode(0.85, buses.drive);
+  const motorFilter = filter('lowpass', 900, motorOut);
+  const whineGain = gainNode(0, motorFilter);
+  const secondGain = gainNode(0, motorFilter);
+  const humGain = gainNode(0, motorFilter);
+  const whine = oscillator(whineGain);
+  const second = oscillator(secondGain);
+  const hum = oscillator(humGain);
+  const regenGain = gainNode(0, motorOut);
+  const regen = oscillator(regenGain, 'triangle');
+  const engineGain = gainNode(0, motorOut);
+  const engineFilter = filter('lowpass', 800, engineGain);
+  const resonance = new BiquadFilterNode(ctx, { type: 'peaking', frequency: 300, Q: 2, gain: 7 });
+  resonance.connect(engineFilter);
+  const crank = oscillator(resonance);
+  const roarGain = gainNode(0, motorOut);
+  // 흡배기 잡음은 점화 박자에 맞춰 출렁인다.
+  const pulsed = gainNode(0.6, roarGain);
+  const roarBand = filter('bandpass', 800, pulsed, 1.2);
+  loop(noise, roarBand, 0.7);
+  const firingDepth = new GainNode(ctx, { gain: 0.4 });
+  firingDepth.connect(pulsed.gain);
+  const firing = oscillator(firingDepth);
+  const beepGain = gainNode(0, motorOut);
+  oscillator(beepGain, 'sine', 900);
+  const gearbox = createGearbox();
+  let voiced: VehicleModelId | null = null;
+  /** 변속 직후 구동력이 끊기는 시각까지. */
+  let cutUntil = 0;
+
+  // 타이어와 바람
+  const hissGain = gainNode(0, buses.drive);
+  const hiss = filter('bandpass', 2000, hissGain, 0.6);
+  loop(noise, hiss);
+  const rumbleGain = gainNode(0, buses.drive);
+  loop(noise, filter('lowpass', 190, rumbleGain), 1.1);
+  const splashGain = gainNode(0, buses.drive);
+  const splashSource = loop(splash, splashGain);
+  const windGain = gainNode(0, buses.drive);
+  const windFilter = filter('lowpass', 300, windGain);
+  loop(noise, windFilter, 1.9);
+  const skidGain = gainNode(0, buses.drive);
+  const skidFilter = filter('bandpass', 800, skidGain, 6);
+  loop(noise, skidFilter, 0.3);
+  const scrapeGain = gainNode(0, buses.drive);
+  loop(noise, filter('bandpass', 2200, scrapeGain, 1.5), 0.5);
+  let scrape = 0;
+
+  // 상대 차
+  const others = Array.from({ length: 5 }, (_, i) => {
+    const out = gainNode(0, buses.drive);
+    const pan = new StereoPannerNode(ctx);
+    pan.connect(out);
+    const air = filter('lowpass', 3000, pan);
+    const tone = gainNode(0, air);
+    const tyre = gainNode(0, air);
+    loop(noise, filter('bandpass', 1700, tyre, 0.7), i * 0.53);
+    return { out, pan, air, tone, tyre, osc: oscillator(tone), model: null as VehicleModelId | null, gearbox: createGearbox() };
+  });
+
+  // 도쿄
+  const panned = (to: AudioNode, value = 0) => {
+    const node = new StereoPannerNode(ctx, { pan: value });
+    node.connect(to);
+    return node;
+  };
+  const crowdGain = gainNode(0, buses.city);
+  // 웅성임과 신호음은 높은 대역이 없어 낮은 표본율로 만든다(첫 입력에서 멈칫하는 시간을 줄인다).
+  const murmur = buffer(made.murmur, LOW_RATE);
+  loop(murmur, panned(crowdGain, -0.6));
+  loop(murmur, panned(crowdGain, 0.6), 2.7).playbackRate.value = 0.93;
+  loop(noise, filter('lowpass', 260, gainNode(0.035, buses.city)), 2.2);
+
+  const signal = buffer(made.signal, LOW_RATE);
+  const harajuku = course.streets.find((street) => street.name === '表参道');
+  const crossings = [
+    { x: 0, z: 0 },
+    course.centerline.find((point) => point.s >= (harajuku?.s ?? 0))!,
+  ].map(({ x, z }, i) => {
+    const out = gainNode(0, buses.city);
+    const pan = panned(out);
+    loop(signal, pan, i * 9);
+    return { x, z, out, pan };
+  });
+
+  // 열차 위치는 화면의 열차를 만드는 코드를 그대로 돌려 읽는다.
+  const geometry = new BufferGeometry();
+  const trains = createTrains(geometry, new MeshBasicMaterial());
+  const matrices = trains.mesh.instanceMatrix.array;
+  const cars = trains.mesh.count / 2;
+  const visible = (i: number) => matrices[i * 16 + 5] !== 0;
+  const track: number[] = [];
+  for (let time = 0; time < 34; time += 0.4) {
+    trains.update(time);
+    for (let i = 0; i < trains.mesh.count; i++) if (visible(i)) track.push(matrices[i * 16 + 12], matrices[i * 16 + 14]);
+  }
+  const clacks = buffer(railClacks(rate));
+  const trainVoices = [0, 1].map((k) => {
+    const out = gainNode(0, buses.city);
+    const pan = panned(out);
+    loop(noise, filter('lowpass', 340, gainNode(0.9, pan)), k * 1.3);
+    loop(clacks, gainNode(0.55, pan), k * 0.7);
+    oscillator(gainNode(0.015, pan), 'triangle', 415 + k * 23);
+    return { out, pan };
+  });
+
+  const music = createMusic(ctx, filter('lowpass', 4200, buses.music), noise);
+
+  // 한 번 내고 끝나는 소리
+  const shots = new Set<{ out: GainNode; sources: AudioScheduledSourceNode[] }>();
+  let hits = 0;
+  function shot(to: AudioNode, level: number, done?: () => void) {
+    const item = { out: gainNode(level, to), sources: [] as AudioScheduledSourceNode[] };
+    shots.add(item);
+    let live = 0;
+    const start = (source: AudioScheduledSourceNode, at: number, until: number, chain: AudioNode, offset?: number) => {
+      source.connect(chain);
+      if (source instanceof AudioBufferSourceNode) source.start(at, offset);
+      else source.start(at);
+      source.stop(until);
+      item.sources.push(source);
+      live++;
+      source.onended = () => {
+        source.disconnect();
+        if (--live === 0 && shots.delete(item)) {
+          item.out.disconnect();
+          done?.();
+        }
+      };
+    };
+    const envelope = (at: number, attack: number, decay: number, peak: number) => {
+      const node = gainNode(0, item.out);
+      node.gain.setValueAtTime(0, at);
+      node.gain.linearRampToValueAtTime(peak, at + attack);
+      node.gain.setTargetAtTime(0, at + attack, decay);
+      return node;
+    };
+    return {
+      item,
+      tone(frequency: number, at: number, seconds: number, peak: number, type: OscillatorType = 'sine', to = frequency) {
+        const source = new OscillatorNode(ctx, { type, frequency });
+        source.frequency.setValueAtTime(frequency, at);
+        source.frequency.exponentialRampToValueAtTime(to, at + seconds);
+        start(source, at, at + seconds + 0.2, envelope(at, 0.006, seconds / 3, peak));
+      },
+      burst(type: BiquadFilterType, frequency: number, at: number, seconds: number, peak: number, source = noise) {
+        const chain = filter(type, frequency, envelope(at, 0.003, seconds / 3, peak));
+        start(new AudioBufferSourceNode(ctx, { buffer: source }), at, at + seconds, chain, (at * 7.3) % 1.5);
+      },
+    };
+  }
+
+  function stopShots(): void {
+    const now = ctx.currentTime;
+    for (const { out, sources } of shots) {
+      out.gain.setTargetAtTime(0, now, 0.01);
+      for (const source of sources) source.stop(now + 0.05);
+    }
+    scrape = 0;
+  }
+
+  /** 아반떼 N이 힘주어 단을 올릴 때 배기에서 나는 '팡'. */
+  function pop(): void {
+    const sound = shot(motorOut, 1);
+    const at = ctx.currentTime + 0.01;
+    sound.burst('lowpass', 900, at, 0.09, 0.45);
+    sound.tone(95, at, 0.09, 0.3, 'sine', 45);
+  }
+
+  const limit = createImpactLimiter();
+  function collision(state: RaceState, { vehicle, other, impactSpeed, position }: GameEvents['collision']): void {
+    const player = state.vehicles[state.playerIndex];
+    const own = vehicle === player.index || other === player.index;
+    const heard = spatial(player.position, yawFromQuat(player.orientation), position, 12);
+    const level = own ? 1 : heard.gain * 0.7;
+    if (level < 0.03) return;
+    const { intensity, kind } = limit(ctx.currentTime, `${vehicle}:${other}`, impactSpeed, other === null);
+    if (kind === 'scrape') {
+      scrape = Math.max(scrape, level * (0.35 + 0.6 * intensity));
+      return;
+    }
+    if (kind === 'none' || hits >= MAX_HITS) return;
+    const pan = panned(buses.drive, own ? heard.pan * 0.4 : heard.pan);
+    const sound = shot(pan, level * (0.4 + 0.8 * intensity), () => {
+      hits--;
+      pan.disconnect();
+    });
+    const at = ctx.currentTime + 0.005;
+    hits++;
+    if (kind === 'wall') {
+      // 콘크리트: 낮은 쿵 + 흙먼지 같은 잡음.
+      sound.tone(105, at, 0.3, 0.9, 'sine', 38);
+      sound.burst('lowpass', 500 + 2800 * intensity, at, 0.14 + 0.3 * intensity, 0.8);
+      if (intensity > 0.4) sound.burst('highpass', 1800, at + 0.04, 0.45, 0.6, splash);
+    } else {
+      // 차체: 철판이 울리는 어긋난 배음.
+      sound.tone(150, at, 0.2, 0.6, 'sine', 70);
+      for (const [f, seconds] of [[231, 0.3], [517, 0.22], [883, 0.16], [1409, 0.1]]) {
+        sound.tone(f, at, seconds * (0.6 + intensity), 0.17, 'square', f * 0.97);
+      }
+      sound.burst('bandpass', 2600, at, 0.12 + 0.2 * intensity, 0.9);
+      if (intensity > 0.55) sound.burst('highpass', 4500, at + 0.02, 0.5, 0.5, splash);
+    }
+  }
+
+  function countdown(count: number): void {
+    const sound = shot(buses.cue, 1);
+    const at = ctx.currentTime + 0.01;
+    if (count > 0) sound.tone(660, at, 0.22, 0.35, 'triangle');
+    else {
+      sound.tone(1320, at, 0.8, 0.35, 'triangle');
+      sound.tone(880, at, 0.8, 0.2);
+    }
+  }
+
+  function chime(notes: number[], spacing: number, seconds: number): void {
+    const sound = shot(buses.cue, 1);
+    const at = ctx.currentTime + 0.01;
+    notes.forEach((f, i) => {
+      const last = i === notes.length - 1;
+      sound.tone(f, at + i * spacing, last ? seconds * 3 : seconds, 0.28, 'triangle');
+      sound.tone(f * 2, at + i * spacing, seconds, 0.06);
+    });
+  }
+
+  function respawn(): void {
+    const sound = shot(buses.cue, 1);
+    const at = ctx.currentTime + 0.01;
+    sound.tone(900, at, 0.45, 0.22, 'sine', 260);
+    sound.burst('bandpass', 1100, at, 0.4, 0.25);
+  }
+
+  let before = ctx.currentTime;
+
+  function electric(model: ElectricModel, player: VehicleState): void {
+    const sound = motorSound(model, player);
+    set(whine.frequency, sound.whineHz);
+    set(whineGain.gain, sound.whineGain);
+    set(second.frequency, sound.secondHz);
+    set(secondGain.gain, sound.secondGain);
+    set(hum.frequency, sound.humHz);
+    set(humGain.gain, sound.humGain);
+    set(motorFilter.frequency, sound.cutoff);
+    set(regen.frequency, sound.regenHz);
+    set(regenGain.gain, sound.regenGain);
+  }
+
+  function combustion(model: CombustionModel, player: VehicleState, time: number): void {
+    const revs = gearbox(model, time, player.speed, player.throttle);
+    if (revs.shifted === 1 && player.throttle > 0.3) {
+      cutUntil = time + 0.09;
+      if (model === 'elantran' && player.throttle > 0.7) pop();
+    }
+    const sound = engineSound(model, revs.rpm, player.throttle);
+    const cut = time < cutUntil;
+    set(crank.frequency, sound.cycleHz, 0.035);
+    set(firing.frequency, sound.cycleHz * 4, 0.035);
+    set(engineGain.gain, sound.gain * (cut ? 0.35 : 1), 0.02);
+    set(engineFilter.frequency, sound.cutoff);
+    set(resonance.frequency, sound.resonanceHz);
+    set(roarBand.frequency, sound.roarHz);
+    set(roarGain.gain, sound.roarGain * (cut ? 0.35 : 1), 0.02);
+  }
+
+  function engine(player: VehicleState, time: number): void {
+    const { model } = player;
+    if (voiced !== model) {
+      voiced = model;
+      if (isElectric(model)) {
+        whine.setPeriodicWave(electricWaves[model].whine);
+        second.setPeriodicWave(electricWaves[model].whine);
+        hum.setPeriodicWave(electricWaves[model].hum);
+        set(engineGain.gain, 0);
+        set(roarGain.gain, 0);
+      } else {
+        crank.setPeriodicWave(engineWaves[model]);
+        for (const param of [whineGain.gain, secondGain.gain, humGain.gain, regenGain.gain]) set(param, 0);
+      }
+    }
+    if (isElectric(model)) electric(model, player);
+    else combustion(model, player, time);
+    set(beepGain.gain, reverseBeeps(player) && time % 0.8 < 0.4 ? 0.09 : 0, 0.012);
+  }
+
+  function frame(state: RaceState): void {
+    const now = ctx.currentTime;
+    const dt = Math.max(0, now - before);
+    before = now;
+    const { phase, paused } = state;
+    const player = state.vehicles[state.playerIndex];
+    const yaw = yawFromQuat(player.orientation);
+    const here = player.position;
+
+    set(buses.drive.gain, phase === 'menu' || paused ? 0 : phase === 'finished' ? 0.35 : 0.7, 0.04);
+    set(buses.city.gain, paused ? 0 : 1, 0.04);
+    set(buses.music.gain, paused ? 0.25 : phase === 'racing' ? 0.36 : phase === 'countdown' ? 0.28 : 0.7, 0.15);
+    music.update(phase === 'countdown' || phase === 'racing' ? 'race' : 'menu');
+
+    engine(player, state.time);
+
+    const road = roadSound(player.speed, player.slip);
+    set(hissGain.gain, road.hissGain);
+    set(hiss.frequency, road.hissHz);
+    set(rumbleGain.gain, road.rumbleGain);
+    set(splashGain.gain, road.splashGain);
+    set(splashSource.playbackRate, road.splashRate);
+    set(windGain.gain, road.windGain);
+    set(windFilter.frequency, road.windHz);
+    set(skidGain.gain, road.skidGain * 2.2, 0.03);
+    set(skidFilter.frequency, road.skidHz);
+    scrape *= Math.exp(-dt / 0.12);
+    set(scrapeGain.gain, scrape < 0.002 ? 0 : scrape, 0.02);
+
+    let slot = 0;
+    for (const car of state.vehicles) {
+      if (car.index === player.index || slot === others.length) continue;
+      const voice = others[slot++];
+      if (voice.model !== car.model) {
+        voice.model = car.model;
+        voice.osc.setPeriodicWave(isElectric(car.model) ? electricWaves[car.model].other : engineWaves[car.model]);
+      }
+      const heard = spatial(here, yaw, car.position, 9);
+      const dx = car.position.x - here.x;
+      const dz = car.position.z - here.z;
+      const closing = heard.distance > 0.1 ? -((car.velocity.x - player.velocity.x) * dx + (car.velocity.z - player.velocity.z) * dz) / heard.distance : 0;
+      const v = Math.abs(car.speed);
+      set(voice.out.gain, heard.distance > 90 ? 0 : heard.gain);
+      set(voice.pan.pan, heard.pan);
+      set(voice.air.frequency, 600 + 5000 * clamp01(1 - heard.distance / 60));
+      if (isElectric(car.model)) {
+        set(voice.osc.frequency, (70 + motorHz(car.model, v) * (car.model === 'kona' ? 4.5 : 3)) * doppler(closing));
+        set(voice.tone.gain, 0.03 + 0.11 * car.throttle + 0.07 * clamp01(v / 30));
+      } else {
+        const sound = engineSound(car.model, voice.gearbox(car.model, state.time, v, car.throttle).rpm, car.throttle);
+        set(voice.osc.frequency, sound.cycleHz * doppler(closing), 0.035);
+        set(voice.tone.gain, sound.gain);
+      }
+      set(voice.tyre.gain, 0.5 * clamp01(v / 45) + 0.2 * car.slip);
+    }
+
+    set(crowdGain.gain, 0.36 * crowdLevel(here), 0.3);
+    for (const crossing of crossings) {
+      const heard = spatial(here, yaw, crossing, 30);
+      set(crossing.out.gain, heard.distance > 220 ? 0 : 0.2 * heard.gain, 0.1);
+      set(crossing.pan.pan, heard.pan, 0.1);
+    }
+
+    trains.update(state.time);
+    trainVoices.forEach((voice, k) => {
+      let nearest: { distance: number; pan: number; gain: number } | null = null;
+      for (let i = k * cars; i < (k + 1) * cars; i++) {
+        if (!visible(i)) continue;
+        const heard = spatial(here, yaw, { x: matrices[i * 16 + 12], z: matrices[i * 16 + 14] }, 28);
+        if (!nearest || heard.distance < nearest.distance) nearest = heard;
+      }
+      set(voice.out.gain, nearest && nearest.distance < 250 ? 2 * nearest.gain : 0, 0.12);
+      if (nearest) set(voice.pan.pan, nearest.pan, 0.12);
+    });
+
+    let closest = Infinity;
+    for (let i = 0; i < track.length; i += 2) closest = Math.min(closest, (track[i] - here.x) ** 2 + (track[i + 1] - here.z) ** 2);
+    set(reverbSend.gain, 4 * underpass(Math.sqrt(closest)), 0.1);
+  }
+
+  return {
+    buses,
+    frame,
+    collision,
+    countdown,
+    lap: () => chime([880, 1174.7], 0.11, 0.18),
+    finish: () => chime([587.3, 740, 880, 1174.7], 0.13, 0.25),
+    respawn,
+    stopShots,
+    /** 딸깍거리지 않게 50ms에 걸쳐 바꾼다. 0이면 완전히 0이 된다. */
+    setLevel(level: number): void {
+      const now = ctx.currentTime;
+      volume.gain.cancelScheduledValues(now);
+      volume.gain.setValueAtTime(volume.gain.value, now);
+      volume.gain.linearRampToValueAtTime(level, now + 0.05);
+    },
+  };
+}

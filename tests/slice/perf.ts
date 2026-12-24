@@ -2,6 +2,7 @@
 import { machineLoad } from '../lib.ts';
 import { course, FROM, save, session, TO } from './common.ts';
 import { launch, requireGpu, waitForHook } from '../lib.ts';
+import { VEHICLES } from '../lib.ts';
 
 const { server } = await session('perf', 5490);
 
@@ -58,7 +59,7 @@ async function measure(vehicle: string, uncapped: boolean, scale: number) {
 
 try {
   const runs = [];
-  for (const [vehicle, uncapped, scale] of [['ioniq5', false, 1], ['nexo', false, 1], ['ioniq5', false, 2], ['nexo', false, 2]] as const) {
+  for (const [vehicle, uncapped, scale] of [1, 2].flatMap((dpr) => VEHICLES.map((v) => [v, false, dpr] as const))) {
     const r = await measure(vehicle, uncapped, scale);
     runs.push(r);
     console.log(JSON.stringify({ ...r, renderer: undefined, aiAhead100m: r.aiAhead100m.join(''), errors: r.errors.length }));

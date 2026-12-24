@@ -1,20 +1,9 @@
-import type { GameView } from '../core/events';
+import type { AudioControl, GameView } from '../core/events';
 import type { VehicleModelId, VehicleSpec } from '../core/vehicle';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import '../styles/menu.css';
-
-/** 코스 길이(public/data/course.json의 length 3172.8m). GameView에는 없다. */
-const COURSE_KM = '3.17';
-
-/** 상대 차 색(gameplay/race.ts)과 떨어진 색. 첫 색은 main.ts의 기본값이다. */
-const COLORS = [
-  ['#c8ccd0', '실버'],
-  ['#f26a1b', '오렌지'],
-  ['#ee4f8f', '핑크'],
-  ['#a8d62a', '라임'],
-  ['#19c2c9', '민트'],
-  ['#6e1423', '버건디'],
-];
+import { PLAYER_COLORS } from './colors';
+import { soundButton } from './sound';
 
 const drive = ({ frontDriveRatio }: VehicleSpec) =>
   frontDriveRatio === 1 ? '전륜구동' : frontDriveRatio === 0 ? '후륜구동' : '4륜구동';
@@ -24,7 +13,7 @@ const MARKUP = `
     <h1>OPUS RACE</h1>
     <div class="route">
       <p class="route-name">시부야·하라주쿠 순환</p>
-      <p class="route-info">실제 도로 ${COURSE_KM}km · <b data-laps></b>랩</p>
+      <p class="route-info">실제 도로 <b data-km></b>km · <b data-laps></b>랩</p>
     </div>
   </header>
   <div class="menu-body">
@@ -42,7 +31,7 @@ const MARKUP = `
     </dl>
     <fieldset class="colors">
       <legend class="sr-only">차 색</legend>
-      ${COLORS.map(
+      ${PLAYER_COLORS.map(
         ([color, name]) =>
           `<label title="${name}"><input type="radio" name="color" value="${color}" aria-label="${name}"><span style="background:${color}"></span></label>`,
       ).join('')}
@@ -62,10 +51,11 @@ const MARKUP = `
       <div><dt>A D / ← →</dt><dd>조향</dd></div>
       <div><dt>Space</dt><dd>핸드브레이크</dd></div>
       <div><dt>R</dt><dd>코스로 복귀</dd></div>
-      <div><dt>P</dt><dd>일시정지</dd></div>
-      <div><dt>M</dt><dd>메뉴</dd></div>
+      <div><dt>P / Esc</dt><dd>일시정지</dd></div>
+      <div><dt>M</dt><dd>소리 끄기·켜기</dd></div>
     </dl>
     <p>게임패드(주행 전용): 왼쪽 스틱·십자키 좌우로 조향, RT 가속, LT 제동, A 핸드브레이크</p>
+    <p>터치 기기에서는 화면 버튼으로 운전합니다.</p>
     <form method="dialog"><button>닫기</button></form>
   </dialog>
   <dialog data-dialog="credits" aria-labelledby="credits-title">
@@ -85,13 +75,16 @@ const MARKUP = `
   </dialog>
 `;
 
-export function createMenu({ state, commands }: GameView, root: HTMLElement): () => void {
+export function createMenu({ state, course, commands }: GameView, root: HTMLElement, audio: AudioControl): () => void {
   const menu = document.createElement('main');
   menu.className = 'menu';
   menu.dataset.screen = 'menu';
   menu.hidden = true;
   menu.innerHTML = MARKUP;
   root.append(menu);
+  const sound = soundButton(audio);
+  menu.querySelector('.credit-line')!.before(sound.element);
+  menu.querySelector('[data-km]')!.textContent = (course.length / 1000).toFixed(2);
 
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => menu.querySelector<T>(selector)!;
   const start = find<HTMLButtonElement>('.start');
@@ -116,8 +109,8 @@ export function createMenu({ state, commands }: GameView, root: HTMLElement): ()
   addEventListener('keydown', (event) => {
     if (event.code !== 'Enter' && event.code !== 'NumpadEnter') return;
     if (!ready() || menu.querySelector('dialog[open]')) return;
-    // 조작법·출처 버튼은 Enter로 열 수 있어야 한다.
-    if (event.target instanceof Element && event.target.closest('[data-open]')) return;
+    // 조작법·출처·소리 버튼은 Enter로 눌릴 수 있어야 한다.
+    if (event.target instanceof Element && event.target.closest('[data-open], .sound')) return;
     // 초점이 있는 버튼의 click이 겹쳐 start가 두 번 나가지 않게 한다.
     event.preventDefault();
     if (!event.repeat) go();
@@ -131,6 +124,7 @@ export function createMenu({ state, commands }: GameView, root: HTMLElement): ()
       if (visible) start.focus({ preventScroll: true });
     }
     if (!visible) return;
+    sound.update();
     const { model, color } = state.selection;
     const key = `${model} ${color} ${state.totalLaps}`;
     if (key === shown) return;

@@ -166,3 +166,5 @@
   .menu-body { gap: clamp(8px, 1.3vh, 16px); }
   .menu .credit-line { font-size: 11px; }
 }
+
+.menu .menu-foot .sound { min-width: 44px; padding: 0; display: grid; place-items: center; }

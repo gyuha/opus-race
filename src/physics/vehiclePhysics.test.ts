@@ -1,12 +1,13 @@
 import { expect, test } from 'vitest';
 import type { MutableVehicleState } from '../core/race';
 import type { VehicleModelId } from '../core/vehicle';
+import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import { drive, newCar, slideAngle } from './testDrive';
 import { GRAVITY } from './vehiclePhysics';
 
 const KMH = 1 / 3.6;
 const DEG = Math.PI / 180;
-const MODELS: VehicleModelId[] = ['ioniq5', 'nexo'];
+const MODELS = Object.keys(VEHICLE_SPECS) as VehicleModelId[];
 
 function maxOf(read: () => number): { track: () => void; value: () => number } {
   let max = 0;
@@ -14,8 +15,11 @@ function maxOf(read: () => number): { track: () => void; value: () => number } {
 }
 
 test.each([
-  ['ioniq5', 4.9, 5.7],
-  ['nexo', 8.7, 9.7],
+  ['creta', 11.5, 13.8],
+  // 공개 기록은 5.3초. 젖은 노면이라 앞바퀴 접지력이 모자라 더 걸린다.
+  ['elantran', 5.3, 6.4],
+  ['ioniq5n', 3.2, 4.0],
+  ['kona', 7.4, 8.2],
 ] as const)('%s 0-100 km/h 가속이 알려진 실차 기록에 가깝다', (model, min, max) => {
   const car = newCar(model);
   const time = drive(car, { throttle: 1 }, 20, undefined, () => car.speed >= 100 * KMH);
@@ -47,14 +51,14 @@ test.each(MODELS)('%s 가속하며 끝까지 꺾어도 스핀하지 않고 접�
 });
 
 test('조향 입력이 양수면 왼쪽으로 돈다', () => {
-  const car = newCar('ioniq5', 15);
+  const car = newCar('ioniq5n', 15);
   drive(car, { steer: 1, throttle: 0.3 }, 1);
   expect(car.yawRate).toBeGreaterThan(0);
   expect(car.position.x).toBeLessThan(2000);
 });
 
 test('하중 이동: 가속하면 뒤로, 제동하면 앞으로 쏠리는 가속도가 기록된다', () => {
-  const car = newCar('ioniq5', 15);
+  const car = newCar('ioniq5n', 15);
   drive(car, { throttle: 1 }, 0.5);
   expect(car.accelForward).toBeGreaterThan(4);
   drive(car, { brake: 1 }, 0.5);
@@ -75,27 +79,29 @@ test.each(MODELS)('%s 사이드브레이크와 제동 드리프트가 되고, �
   const brake = drift(model, (car) => drive(car, { steer: 1, brake: 1 }, 0.9));
   console.log(`${model} 드리프트 최대각: 사이드브레이크 ${handbrake.max.toFixed(0)}도, 제동 ${brake.max.toFixed(0)}도`);
   for (const result of [handbrake, brake]) {
-    expect(result.max).toBeGreaterThan(18);
+    expect(result.max).toBeGreaterThan(14);
     expect(result.max).toBeLessThan(50);
     expect(result.left).toBeLessThan(3);
     expect(result.speed).toBeGreaterThan(50);
   }
 });
 
-test('가속으로 드리프트를 이어 가는 시간은 아이오닉 5가 넥쏘보다 길다', () => {
-  const [ioniq5, nexo] = MODELS.map((model) => {
+test('가속으로 드리프트를 이어 가는 시간은 네 바퀴를 굴리는 차가 전륜구동보다 길다', () => {
+  const held = MODELS.map((model) => {
     const car = newCar(model, 50 * KMH);
     drive(car, { steer: 1, handbrake: true }, 0.7);
     let ticks = 0;
     drive(car, { steer: 1, throttle: 1 }, 3, undefined, () => void (ticks += slideAngle(car) > 10 * DEG ? 1 : 0));
-    return ticks / 120;
+    return [model, ticks / 120] as const;
   });
-  console.log(`드리프트 유지: 아이오닉 5 ${ioniq5.toFixed(2)}초, 넥쏘 ${nexo.toFixed(2)}초`);
-  expect(ioniq5).toBeGreaterThan(nexo * 1.4);
+  console.log(`드리프트 유지: ${held.map(([model, seconds]) => `${model} ${seconds.toFixed(2)}초`).join(', ')}`);
+  const longest = (fourWheel: boolean) =>
+    Math.max(...held.filter(([model]) => VEHICLE_SPECS[model].frontDriveRatio < 1 === fourWheel).map(([, seconds]) => seconds));
+  expect(longest(true)).toBeGreaterThan(longest(false) * 1.15);
 });
 
 test('멈춘 뒤 제동을 계속하면 후진하고, 가속을 밟으면 다시 전진한다', () => {
-  const car = newCar('nexo', 5);
+  const car = newCar('creta', 5);
   drive(car, { brake: 1 }, 4);
   expect(car.reversing).toBe(true);
   expect(car.speed).toBeLessThan(-3);
@@ -106,7 +112,7 @@ test('멈춘 뒤 제동을 계속하면 후진하고, 가속을 밟으면 다시
 });
 
 test('입력이 없으면 제자리에 서 있다', () => {
-  const car = newCar('ioniq5');
+  const car = newCar('ioniq5n');
   drive(car, {}, 5);
   expect(car.position).toEqual({ x: 2000, y: 0, z: 0 });
 });

@@ -1,7 +1,7 @@
 import type { Quat, Vec3 } from './conventions';
 import type { VehicleModelId } from './vehicle';
 
-type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
+export type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 
 /**
  * menu → countdown → racing → finished. finished는 플레이어가 완주한 뒤 결과를 보여 주는 단계이며,

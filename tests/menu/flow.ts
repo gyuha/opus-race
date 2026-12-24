@@ -1,5 +1,5 @@
 /** 흐름: 마우스만 / 키보드만. `node tests/menu/flow.ts` */
-import { launch, openPage } from '../lib.ts';
+import { launch, openPage, VEHICLES } from '../lib.ts';
 import { dir, info, save, serveCounted, waitMenu } from './common.ts';
 import type { Page } from 'playwright-core';
 
@@ -39,8 +39,8 @@ try {
     const { page, errors: e } = await open();
     const f = '마우스';
     await step(page, f, '메뉴 첫 화면');
-    await page.locator('.models label:has(input[value=nexo])').click();
-    await step(page, f, '넥쏘 클릭');
+    await page.locator(`.models label:has(input[value=${VEHICLES[1]}])`).click();
+    await step(page, f, '둘째 차종 클릭');
     await page.locator('label[title="핑크"]').click();
     await step(page, f, '핑크 클릭');
     for (const id of ['controls', 'credits']) {
@@ -61,9 +61,10 @@ try {
     const gas = await hold(page, 'ArrowUp', 1500);
     log.push({ flow: f, name: '마우스로 출발한 뒤 방향키 가속', speed: gas.speed, focus: gas.focus });
     console.log('가속', gas.speed.toFixed(1), gas.focus);
-    await page.keyboard.press('KeyM');
+    await page.locator('.pause-button').click();
+    await page.locator('[data-screen="pause"] [data-do="exit"]').click();
     await waitMenu(page);
-    await step(page, f, 'M 복귀');
+    await step(page, f, '일시정지 → 메뉴로');
     await page.screenshot({ path: `${out}/mouse_back.png` });
     await page.locator('.start').click();
     await step(page, f, '다시 시작');
@@ -79,6 +80,13 @@ try {
     const press = async (key: string, name = key) => {
       await page.keyboard.press(key);
       return step(page, f, name);
+    };
+    const toMenu = async (name: string) => {
+      await page.keyboard.press('KeyP');
+      await page.locator('[data-screen="pause"]').waitFor({ state: 'visible' });
+      for (let i = 0; i < 8 && !(await info(page)).focus.includes('메뉴로'); i++) await page.keyboard.press('Tab');
+      await press('Enter', name);
+      await waitMenu(page);
     };
     // 한 바퀴 돌며 초점 순서를 본다.
     for (let i = 0; i < 8; i++) {
@@ -133,18 +141,15 @@ try {
     const gas = await hold(page, 'ArrowUp', 1500);
     console.log('가속', gas.speed.toFixed(1), gas.focus);
     log.push({ flow: f, name: '키보드로 출발한 뒤 방향키 가속', speed: gas.speed, focus: gas.focus });
-    await press('KeyM', 'M 복귀');
-    await waitMenu(page);
+    await toMenu('메뉴 복귀');
     await step(page, f, '복귀 후');
     await press('Space', '시작 버튼 Space');
     await racing(page);
-    await press('KeyM', 'M 복귀 2');
-    await waitMenu(page);
+    await toMenu('메뉴 복귀 2');
     await tabTo('input[model', 'Shift+Tab');
     await press('Enter', '차종 라디오에서 Enter');
     await racing(page);
-    await press('KeyM', 'M 복귀 3');
-    await waitMenu(page);
+    await toMenu('메뉴 복귀 3');
     await tabTo('input[color');
     await press('Space', '색 라디오에서 Space');
     errors.push(...e);

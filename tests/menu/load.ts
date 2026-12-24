@@ -1,5 +1,5 @@
 /** 로딩: JS 지연, Fast 4G 진행률, 요청 차단과 다시 불러오기. `node tests/menu/load.ts` */
-import { launch, openPage, serve } from '../lib.ts';
+import { launch, openPage, serve, VEHICLES } from '../lib.ts';
 import { dir, save, waitMenu } from './common.ts';
 
 const server = await serve('menu-load', 5442);
@@ -93,8 +93,7 @@ try {
     ['course404', '**/data/course.json', 404],
     ['tiles', '**/data/city/*', 'abort'],
     ['one_tile', '**/data/city/detail_-1_0.glb', 404],
-    ['ioniq5', '**/models/ioniq5_*.glb', 'abort'],
-    ['nexo', '**/models/nexo_*.glb', 'abort'],
+    ...VEHICLES.map((v): [string, string, 'abort'] => [v, `**/models/${v}_*.glb`, 'abort']),
     ['dress', '**/data/dress.json', 'abort'],
     ['js', '**/assets/*.js', 'abort'],
   ];

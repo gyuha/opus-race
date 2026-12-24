@@ -1,0 +1,175 @@
+/* 레이스 중 화면. 메뉴와 같은 안내표지(파랑·흰 테두리), 도로 노랑, 아스팔트 판. */
+.sound .off, .sound[aria-pressed='true'] .on { display: none; }
+.sound[aria-pressed='true'] .off { display: inline; }
+
+.hud, .countdown, .panel {
+  color: #fff;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+  white-space: normal;
+  word-break: keep-all;
+}
+.hud {
+  --u: clamp(13px, min(1.7vh, 1.1vw), 20px);
+  --top: max(12px, env(safe-area-inset-top));
+  --right: max(14px, env(safe-area-inset-right));
+  --bottom: max(14px, env(safe-area-inset-bottom));
+  --left: max(14px, env(safe-area-inset-left));
+  position: fixed;
+  inset: 0;
+  font-size: var(--u);
+  line-height: 1.25;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+.hud[hidden], .countdown[hidden], .panel[hidden], .hud [hidden] { display: none; }
+.hud p { margin: 0; }
+.hud b, .hud small, .panel td { font-variant-numeric: tabular-nums; }
+.plate { background: rgb(5 7 12 / 0.82); border-radius: 6px; }
+.label { font-size: max(12px, 0.8em); color: #c4ccd9; }
+
+.hud-place { position: absolute; top: var(--top); left: var(--left); display: flex; gap: var(--u); padding: 0.35em 0.8em; }
+.hud-place b { font: 400 2.8em/1 'Opus Sign', Impact, sans-serif; display: inline-block; min-width: 1ch; }
+.hud-place small { font: 400 1.5em/1 'Opus Sign', Impact, sans-serif; color: #c4ccd9; }
+
+.hud-time { position: absolute; top: var(--top); right: var(--right); padding: 0.35em 0.8em; min-width: 10.5em; }
+.hud-time p { display: flex; justify-content: space-between; align-items: baseline; gap: 0.8em; }
+.hud-time b { font-size: 1.35em; width: 5em; text-align: right; contain: layout paint; }
+.hud-time p + p b { color: #ffcb1f; }
+
+.hud-tools { position: absolute; top: calc(var(--top) + 5em); right: var(--right); display: flex; gap: 8px; pointer-events: auto; }
+.hud button, .panel button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
+.hud-tools button, .touch button {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: rgb(5 7 12 / 0.78);
+  border: 1.5px solid rgb(255 255 255 / 0.6);
+  border-radius: 8px;
+}
+
+.street {
+  position: absolute;
+  top: var(--top);
+  left: 50%;
+  translate: -50% 0;
+  transform-origin: top center;
+  display: grid;
+  justify-items: center;
+  padding: 0.3em 1.4em;
+  background: #0a4a9c;
+  border: 2px solid #fff;
+  border-radius: 8px;
+  box-shadow: 0 0 0 3px #0a4a9c;
+  white-space: nowrap;
+}
+.street b { font-size: 1.5em; }
+.street span { font-size: max(12px, 0.85em); font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif; }
+
+.minimap { position: absolute; left: var(--left); bottom: var(--bottom); width: clamp(130px, 26vh, 260px); height: auto; aspect-ratio: 1; }
+.speed { position: absolute; right: var(--right); bottom: var(--bottom); padding: 0.2em 0.8em; text-align: right; }
+.speed b { font: 400 5em/1 'Opus Sign', Impact, sans-serif; display: inline-block; min-width: 3ch; }
+.speed span { margin-left: 0.4em; color: #c4ccd9; }
+
+.notices { position: absolute; top: calc(var(--top) + 6em); left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: 8px; white-space: nowrap; }
+.wrong-way, .lap-notice { padding: 0.4em 1.1em; border-radius: 6px; font-size: 1.35em; font-weight: 800; }
+.wrong-way { background: #b3161b; border: 2px solid #fff; }
+.lap-notice { background: #ffcb1f; color: #111; }
+
+.countdown {
+  position: fixed;
+  top: 28%;
+  left: 50%;
+  translate: -50% -50%;
+  margin: 0;
+  min-width: 1.5em;
+  padding: 0.05em 0.25em;
+  text-align: center;
+  white-space: nowrap;
+  font: 400 clamp(72px, 18vmin, 190px)/1.1 'Opus Sign', 'Apple SD Gothic Neo', Impact, sans-serif;
+  background: rgb(5 7 12 / 0.82);
+  border: 3px solid #fff;
+  border-radius: 14px;
+  pointer-events: none;
+}
+.countdown.go { background: #ffcb1f; border-color: #ffcb1f; color: #111; font-weight: 800; }
+
+.panel { position: fixed; inset: 0; display: grid; place-items: center; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); background: rgb(3 5 9 / 0.55); font-size: clamp(14px, 1.9vh, 19px); }
+.panel-box { display: flex; flex-direction: column; gap: 0.7em; box-sizing: border-box; width: min(20em, 100%); max-height: 100%; overflow: auto; padding: 1.2em; background: rgb(13 18 32 / 0.95); border: 2px solid #fff; border-radius: 8px; }
+.panel h2 { margin: 0; font-size: 1.6em; }
+.panel button { min-height: 46px; padding: 0 1em; background: transparent; border: 1px solid rgb(255 255 255 / 0.5); border-radius: 4px; font-weight: 700; }
+.panel button.primary { background: #ffcb1f; border-color: #ffcb1f; color: #111; }
+.panel :focus-visible, .hud button:focus-visible { outline: 3px solid #5cc8ff; outline-offset: 2px; }
+.panel kbd { margin-left: 0.6em; font: inherit; font-size: 0.75em; border: 1.5px solid currentColor; border-radius: 3px; padding: 1px 6px; }
+.volume { display: flex; gap: 0.7em; align-items: center; }
+.volume label { flex: 1; display: flex; align-items: center; gap: 0.7em; white-space: nowrap; }
+.volume input { flex: 1; min-width: 0; height: 44px; accent-color: #ffcb1f; }
+.volume .sound { width: 46px; padding: 0; display: grid; place-items: center; }
+
+.result .panel-box { width: min(32em, 100%); }
+.result table { border-collapse: collapse; width: 100%; }
+.result th { font-size: max(12px, 0.8em); font-weight: 500; color: #c4ccd9; text-align: left; }
+.result th, .result td { padding: 0.25em 0.5em; white-space: nowrap; border-bottom: 1px solid rgb(255 255 255 / 0.18); }
+.result th:nth-child(n + 3), .result td:nth-child(n + 3) { text-align: right; }
+.result td i { display: inline-block; width: 0.85em; height: 0.85em; margin-right: 0.5em; border-radius: 50%; box-shadow: 0 0 0 1px #fff; }
+.result tr.me { background: #0a4a9c; font-weight: 800; }
+.result em { font-style: normal; font-size: 0.8em; background: #ffcb1f; color: #111; border-radius: 3px; padding: 0 0.35em; margin-left: 0.3em; }
+.my-laps { display: flex; flex-wrap: wrap; gap: 0.2em 1.2em; margin: 0; font-variant-numeric: tabular-nums; }
+.my-laps .best { color: #ffcb1f; font-weight: 800; }
+.actions { display: flex; gap: 8px; }
+.actions button { flex: 1; }
+
+@media (hover: none) {
+  .panel kbd { display: none; }
+}
+
+/* 터치 조작은 손가락이 주 입력인 기기에만 */
+.touch { display: none; }
+@media (pointer: coarse) {
+  .touch { display: contents; }
+  .touch > div { position: absolute; bottom: var(--bottom); display: grid; gap: 10px; pointer-events: auto; touch-action: none; }
+  .touch-steer { left: var(--left); grid-template-columns: repeat(2, 76px); }
+  .touch-pedals { right: var(--right); grid-template-columns: repeat(2, 76px); }
+  .touch button { width: 76px; height: 76px; border-radius: 50%; font-weight: 800; font-size: 15px; line-height: 1.15; }
+  .touch-steer button { font-size: 26px; }
+  .touch button[data-touch='respawn'], .touch button[data-touch='handbrake'] { width: 60px; height: 60px; font-size: 12px; place-self: end center; }
+  .touch button.down { background: #fff; color: #0b0e14; }
+
+  /* 아래 모서리는 엄지 자리이므로 지도와 속도를 위로 올린다. */
+  .minimap { top: calc(var(--top) + 4.6em); bottom: auto; width: clamp(96px, 28vmin, 150px); }
+  .speed { bottom: calc(var(--bottom) + 156px); }
+  .speed b { font-size: 3.4em; }
+}
+
+/* 낮은 가로 화면(휴대폰) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .street { --pop: 1.2; }
+  .countdown { top: 30%; font-size: 60px; }
+  .panel { font-size: 13px; }
+  .panel-box { gap: 6px; padding: 10px 16px; }
+  .result th, .result td { padding: 2px 8px; }
+  .panel h2 { font-size: 1.4em; }
+  .pause .panel-box { width: 26em; display: grid; grid-template-columns: 1fr 1fr 1fr; }
+  .pause h2, .pause .volume { grid-column: 1 / -1; }
+}
+
+/* 세로 화면: 윗줄은 순위와 시간, 그 아래에 거리 이름 */
+@media (orientation: portrait) {
+  .hud { --u: clamp(13px, 3.5vw, 19px); }
+  .street { --pop: 1.2; }
+  .street { top: calc(var(--top) + 4.8em); }
+  .notices { top: calc(var(--top) + 19em); }
+  .countdown { top: 25%; font-size: 60px; }
+  .minimap { bottom: auto; top: calc(var(--top) + 9.6em); width: clamp(96px, 27vw, 150px); }
+  .hud-tools { top: calc(var(--top) + 9.6em); }
+  /* 차 아래, 조향 버튼 위 */
+  .speed { left: var(--left); right: auto; bottom: calc(var(--bottom) + 90px); }
+  .speed b { font-size: 3em; }
+}
+@media (orientation: portrait) and (pointer: fine) {
+  .speed { left: auto; right: var(--right); bottom: var(--bottom); }
+}
