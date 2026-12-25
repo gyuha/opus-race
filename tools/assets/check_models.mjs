@@ -14,7 +14,7 @@ const errors = [];
 const rows = [];
 let total = 0;
 
-for (const car of ['creta', 'elantran', 'ioniq5n', 'kona']) {
+for (const car of ['creta', 'elantran', 'ioniq5n', 'ioniq6', 'kona']) {
   let carSize = 0;
   for (let lod = 0; lod < 3; lod++) {
     const name = `${car}_lod${lod}`;

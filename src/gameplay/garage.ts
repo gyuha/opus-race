@@ -8,8 +8,6 @@ interface Body {
 export interface GarageOptions<T extends Body> {
   /** 차 번호 순서로 지금 있어야 하는 차종과 색. */
   cars: readonly VehicleSelection[];
-  /** 지금 필요한 차를 다 읽은 뒤 미리 읽어 둘 차종. */
-  spare(): readonly VehicleModelId[];
   /** 바로 그릴 수 있는 새 차 한 대. 같은 차종이 여러 대 필요하면 여러 번 부른다. */
   load(model: VehicleModelId): Promise<T>;
   show(body: T): void;
@@ -27,8 +25,6 @@ export class Garage<T extends Body> {
   readonly shown: ({ model: VehicleModelId; body: T } | undefined)[] = [];
   private readonly options: GarageOptions<T>;
   private readonly idle: { model: VehicleModelId; body: T }[] = [];
-  /** 미리 읽다가 실패한 차종. 실제로 필요해지면 다시 읽는다. */
-  private readonly broken = new Set<VehicleModelId>();
   private loading = false;
   private waiting: { count: number; resolve(): void }[] = [];
 
@@ -50,7 +46,7 @@ export class Garage<T extends Body> {
     return this.options.cars.slice(0, count).every((car, i) => this.shown[i]?.model === car.model);
   }
 
-  /** 구성이나 spare가 바뀌었을 때 부른다. */
+  /** 구성이 바뀌었을 때 부른다. */
   refresh(): void {
     const { cars, show, hide } = this.options;
     cars.forEach(({ model, color }, i) => {
@@ -82,14 +78,12 @@ export class Garage<T extends Body> {
 
   private async loadNext(): Promise<void> {
     if (this.loading) return;
-    const have = (model: VehicleModelId) => [...this.shown, ...this.idle].some((entry) => entry?.model === model);
-    const model = this.missing() ?? this.options.spare().find((id) => !have(id) && !this.broken.has(id));
+    const model = this.missing();
     if (!model) return;
     this.loading = true;
     try {
       this.idle.push({ model, body: await this.options.load(model) });
     } catch (error) {
-      this.broken.add(model);
       if (this.options.cars.some((car, i) => car.model === model && this.shown[i]?.model !== model)) {
         this.options.fail(error);
         return;

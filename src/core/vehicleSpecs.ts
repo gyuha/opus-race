@@ -95,4 +95,27 @@ export const VEHICLE_SPECS: Record<VehicleModelId, VehicleSpec> = {
     dragArea: 0.7, // 추정: Cd 0.27 × 앞면적 약 2.6m²
     maxSpeed: 172 / 3.6,
   },
+  // 아이오닉 6 롱레인지 AWD(HTRAC, 20인치) 77.4 kWh. 공개된 0-100 km/h는 5.1초.
+  ioniq6: {
+    id: 'ioniq6',
+    displayName: '아이오닉 6',
+    powertrain: 'electric',
+    length: 4.855,
+    width: 1.88,
+    height: 1.495,
+    wheelbase: 2.949, // 모델 실측. 공개 제원은 2.95
+    trackWidth: 1.617, // 모델 실측
+    wheelRadius: 0.343, // 모델 실측
+    mass: 2130, // 공차중량 2055kg + 운전자 75kg. 현대 유럽 자료는 운전자를 포함해 2095~2171kg
+    centerOfMassHeight: 0.5, // 추정: 바닥 배터리
+    frontWeightRatio: 0.5, // 추정
+    // 모터 토크 비율(앞 255, 뒤 350 Nm, 미확인)로는 0.42지만, 후륜 기반의 주행감을 위해 뒤로 더 보낸다.
+    frontDriveRatio: 0.35,
+    maxPower: 239_000,
+    maxDriveForce: 15_000, // 추정: 0-100 km/h 기록에 맞춤
+    maxBrakeForce: 24_000, // 추정: 약 1.1g
+    maxSteerAngle: 0.6, // 추정
+    dragArea: 0.49, // 추정: Cd 0.21 × 앞면적 약 2.35m²(추정)
+    maxSpeed: 185 / 3.6,
+  },
 };

@@ -11,14 +11,13 @@ interface Body {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve));
 
-function setup(models: VehicleModelId[], spare: VehicleModelId[] = []) {
+function setup(models: VehicleModelId[]) {
   const cars: VehicleSelection[] = models.map((model) => ({ model, color: '#111111' }));
   const requests: { model: VehicleModelId; finish(): Promise<unknown>; fail(): Promise<unknown> }[] = [];
   const visible = new Set<object>();
   const errors: unknown[] = [];
   const garage = new Garage({
     cars,
-    spare: () => spare,
     load: (model) =>
       new Promise<Body>((resolve, reject) => {
         requests.push({
@@ -43,19 +42,20 @@ function setup(models: VehicleModelId[], spare: VehicleModelId[] = []) {
   return { cars, garage, requests, visible, errors, shown };
 }
 
-test('필요한 차를 번호 순서로 한 대씩 읽고, 그다음에 나머지 차종을 미리 읽는다', async () => {
-  const { garage, requests, visible, shown } = setup(['kona', 'creta', 'kona'], ['kona', 'creta', 'ioniq5n']);
+test('필요한 차만 번호 순서로 한 대씩 읽는다', async () => {
+  const { garage, requests, visible, shown } = setup(['kona', 'creta', 'kona']);
   let settled = false;
   let first = false;
   void garage.whenReady(1).then(() => (first = true));
   void garage.whenReady().then(() => (settled = true));
-  for (let i = 0; i < 4; i++) {
-    expect(settled).toBe(i === 3);
+  for (let i = 0; i < 3; i++) {
+    expect(settled).toBe(false);
     expect(requests).toHaveLength(i + 1);
     await requests[i].finish();
     expect(first).toBe(true);
   }
-  expect(requests.map((r) => r.model)).toEqual(['kona', 'creta', 'kona', 'ioniq5n']);
+  expect(settled).toBe(true);
+  expect(requests.map((r) => r.model)).toEqual(['kona', 'creta', 'kona']);
   expect(shown()).toEqual(['kona', 'creta', 'kona']);
   expect(visible.size).toBe(3);
 });
@@ -85,18 +85,21 @@ test('차종을 바꾸면 읽을 때까지 앞의 차를 두고, 빠르게 여�
   expect(garage.shown[0]!.body.color).toBe('#333333');
 });
 
-test('미리 읽다가 실패하면 넘어가고, 그 차가 필요해졌는데도 못 읽으면 알린다', async () => {
-  const { cars, garage, requests, errors } = setup(['kona'], ['creta', 'elantran']);
+test('못 읽은 차가 이제 필요 없으면 넘어가고, 필요하면 알린다', async () => {
+  const { cars, garage, requests, errors } = setup(['kona']);
   await requests[0].finish();
+  const pick = (model: VehicleModelId) => {
+    cars[0] = { model, color: '#111111' };
+    garage.refresh();
+  };
+  pick('creta');
+  pick('kona');
   await requests[1].fail();
   expect(errors).toEqual([]);
-  expect(requests[2].model).toBe('elantran');
-  await requests[2].finish();
-  cars[0] = { model: 'creta', color: '#111111' };
-  garage.refresh();
-  expect(requests[3].model).toBe('creta');
-  await requests[3].fail();
+  pick('creta');
+  expect(requests[2].model).toBe('creta');
+  await requests[2].fail();
   expect(errors).toHaveLength(1);
-  expect(requests).toHaveLength(4);
+  expect(requests).toHaveLength(3);
   expect(garage.shown[0]!.model).toBe('kona');
 });

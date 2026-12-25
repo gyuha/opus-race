@@ -1,6 +1,6 @@
 """원본 차량 GLB를 게임용 LOD GLB 세 개로 변환한다.
 
-blender -b --python tools/assets/build_vehicle.py -- <creta|elantran|ioniq5n|kona> [출력 폴더]
+blender -b --python tools/assets/build_vehicle.py -- <creta|elantran|ioniq5n|ioniq6|kona> [출력 폴더]
 
 원본 읽기·재질 병합·아틀라스(vehicle_sources.py) → 바깥에서 보이지 않는 면 제거(광선 검사)
 → LOD별 감축과 법선 복원, 안쪽 가림 속 추가 → 노드 규칙(src/core/vehicle.ts)에 맞춰 내보내기.
@@ -57,6 +57,7 @@ LODS = [
     {'body': 4100, 'wheel': 0, 'min_part': 0.12, 'atlas': 4,
      'merge': {'gloss_black': 'matte_black', 'dark_metal': 'matte_black', 'chrome': 'cladding', 'carbon': 'matte_black'}},
 ]
+LODS[2]['merge'].update(C.get('merge', {}))
 
 
 def T(label):
@@ -216,6 +217,8 @@ def lamp_cells(s, glow, lit_only):
         q = np.array([[near[a] for a in t] for t in ((0, 1, 2), (0, 2, 3))])
         if sign > 0:
             q = q[:, ::-1]
+        if lit_only:
+            q[..., 1] += sign * C.get('lamp_lift', 0)
         quads.append(Soup(q, np.repeat(geo_normals(q)[:, None], 3, 1), np.tile(mid, (2, 3, 1)), np.full(2, lamps.cls[i[0]], object)))
     return Soup.join([rest, lamps.take(np.nonzero(~small)[0])]), quads
 
@@ -242,6 +245,8 @@ def core(s, step):
         w = np.min([np.roll(w, (i, j), (0, 1)) for i in (-1, 0, 1) for j in (-1, 0, 1)], 0)[1:-1, 1:-1]
         wheel = np.hypot(np.abs(y[:, None]) - half_base, z - radius) < radius + 0.15
         w = np.where(wheel, np.minimum(w, half_track - 0.25), w)
+        if 'open' in C:  # 차체 바깥인 빈 곳에는 속을 넣지 않는다
+            w[(y < C['open'][0]).nonzero()[0][:, None], (z > C['open'][1]).nonzero()[0]] = 0
         q = np.stack([sx * w, *np.meshgrid(y, z, indexing='ij')], 2)
         a, b, c, d = q[:-1, :-1], q[1:, :-1], q[1:, 1:], q[:-1, 1:]
         t = np.concatenate([np.stack(k, 2).reshape(-1, 3, 3) for k in ((a, b, c), (a, c, d))])
@@ -306,6 +311,17 @@ def restore_normals(low, high):
     return low
 
 
+def smooth_normals(s):
+    """같은 자리에서 5도 안쪽으로 어긋난 법선을 하나로 합친다. 면마다 조금씩 다르면 반사가 끊기고 꼭짓점도 공유하지 못한다."""
+    corner = weld(s.p)[1].ravel()
+    n = s.n.reshape(-1, 3)
+    order = np.argsort(corner, kind='stable')
+    for i in np.split(order, np.nonzero(np.diff(corner[order]))[0] + 1):
+        mean = (n[i] @ n[i].T > 0.9962) @ n[i]
+        n[i] = mean / np.linalg.norm(mean, axis=1, keepdims=True)
+    return s
+
+
 def merge(s, lod):
     return Soup(s.p, s.n, s.uv, np.array([lod.get('merge', {}).get(c, c) for c in s.cls], object))
 
@@ -322,14 +338,20 @@ def decimate(s, target):
     if len(decal):
         comp = components(s.take(decal))
         whole[decal] = np.bincount(comp)[comp] <= 80
+    if 'lamp_lift' in C:  # 스포일러의 가는 제동등 띠처럼 단순한 등화도 줄이면 사라진다
+        lamp = np.nonzero(s.cls == 'taillight')[0]
+        comp = components(s.take(lamp))
+        whole[lamp] = np.bincount(comp)[comp] <= 30
     fixed = whole.sum()
     ratio = (target - fixed) / (len(s) - fixed) if target >= 0.5 * len(s) else (target - fixed - tire * keep_tire) / (len(s) - fixed - tire)
     if ratio < 1:
         out.append(s.take(np.nonzero(whole)[0]))
         s = s.take(np.nonzero(~whole)[0])
+    share = C.get('paint_share', 1)
+    ratio /= 1 + (share - 1) * (s.cls == 'paint').mean() if ratio < 1 else 1
     for cls in sorted(set(s.cls)):
         part = s.take(np.nonzero(s.cls == cls)[0])
-        part_ratio = keep_tire if cls == 'tire' and ratio < keep_tire else ratio
+        part_ratio = keep_tire if cls == 'tire' and ratio < keep_tire else min(1, ratio * share) if cls == 'paint' else ratio
         if ratio >= 1:
             out.append(part)
             continue
@@ -341,7 +363,8 @@ def decimate(s, target):
         mod.use_collapse_triangulate = True
         low = mesh_soup(o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(), cls)
         low = low.take(np.nonzero(np.linalg.norm(np.cross(low.p[:, 1] - low.p[:, 0], low.p[:, 2] - low.p[:, 0]), axis=1) > 1e-10)[0])
-        out.append(restore_normals(low, part))
+        low = restore_normals(low, part)
+        out.append(smooth_normals(low) if 'paint_share' in C else low)
         bpy.data.objects.remove(o)
     return Soup.join(out)
 
@@ -355,7 +378,7 @@ def simple_wheel(source, segments=16):
     rim = np.hypot(*source.p[source.cls != 'tire'].reshape(-1, 3)[:, 1:].T).max()
     sx = np.sign(source.p[source.cls != 'tire'][..., 0].mean())
     # (x, 반지름, 이 점에서 다음 점까지의 재질). 바깥 원판 → 안쪽 면 순서
-    ring = [(0.8, 0, 'dark_metal'), (0.8, rim * 0.62, 'chrome' if CAR in ('creta', 'kona') else 'dark_metal'), (0.85, rim, 'tire'),
+    ring = [(0.8, 0, 'dark_metal'), (0.8, rim * 0.62, 'chrome' if CAR in ('creta', 'ioniq6', 'kona') else 'dark_metal'), (0.85, rim, 'tire'),
             (1, (rim + r) / 2, 'tire'), (0.8, r, 'tire'), (-0.8, r, 'tire'), (-1, rim, 'matte_black'), (-0.7, 0, None)]
     a = np.arange(segments + 1) * 2 * np.pi / segments
     p, cls = [], []

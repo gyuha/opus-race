@@ -11,14 +11,26 @@ const drive = ({ frontDriveRatio }: VehicleSpec) =>
 const POWER = { electric: '전기', combustion: '엔진' };
 const power = (spec: VehicleSpec) => `${spec.maxPower / 1000}kW`;
 
-/** 차량 모델의 원본(public/models/ATTRIBUTION.md). 모두 Ddiaz Design의 작품이다. */
-const CARS = [
+/** 고르는 화면의 순서. 윗줄 셋은 짧은 이름, 아랫줄 둘은 긴 이름이 들어간다(menu.css). */
+const ORDER: Record<VehicleModelId, number> = { creta: 0, elantran: 1, ioniq6: 2, ioniq5n: 3, kona: 4 };
+
+/** 차량 모델의 원본(public/models/ATTRIBUTION.md): 게임 이름, 원본 제목, Sketchfab 주소, 라이선스. */
+type Car = [name: string, title: string, slug: string, license: string];
+const DDIAZ_CARS: Car[] = [
   ['크레타', '2020 Hyundai ix25 - 2022 Hyundai Creta', '2020-hyundai-ix25-2022-hyundai-creta-fa88bbdbe0df406b8eab167b9591d2f2', 'by-nc'],
   ['아반떼 N', '2024 Hyundai Elantra N', '2024-hyundai-elantra-n-4ba1b1b0eb844e318cc708ada1f2f51f', 'by-nc-sa'],
   ['아이오닉 5 N NPX1', '2024 Hyundai Ioniq 5 N NPX1 Concept', '2024-hyundai-ioniq-5-n-npx1-concept-357dc384d32342dea4be8f2511b969b3', 'by-nc-sa'],
   ['코나 일렉트릭', '2024 Hyundai Kona Electric', '2024-hyundai-kona-electric-897f9ee7eeda4b989f030988e237ae9a', 'by-nc-sa'],
 ];
+const TONIEL_CARS: Car[] = [['아이오닉 6', '2023 Hyundai Ioiq 6', '2023-hyundai-ioiq-6-5ae73f32c4fb4e1cb291944a1ea007ed', 'by']];
 const external = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noreferrer">${text}</a>`;
+const carList = (cars: Car[]) =>
+  cars
+    .map(
+      ([name, title, slug, license]) =>
+        `<li>${name}: ${external(`https://sketchfab.com/3d-models/${slug}`, title)} — ${external(`http://creativecommons.org/licenses/${license}/4.0/`, `CC ${license.toUpperCase()} 4.0`)}</li>`,
+    )
+    .join('');
 
 const MARKUP = `
   <header class="menu-head">
@@ -32,6 +44,7 @@ const MARKUP = `
     <fieldset class="models">
       <legend class="sr-only">차종</legend>
       ${Object.values(VEHICLE_SPECS)
+        .sort((a, b) => ORDER[a.id] - ORDER[b.id])
         .map(
           (spec) => `<label><input type="radio" name="model" value="${spec.id}"><span><b>${spec.displayName}</b>
             <small><em class="${spec.powertrain}">${POWER[spec.powertrain]}</em> ${power(spec)}</small></span></label>`,
@@ -87,13 +100,11 @@ const MARKUP = `
       <li>간판·광고의 상호와 제품은 가상이며, 일부 그림은 AI 생성 이미지입니다.</li>
     </ul>
     <h3>차량 모델</h3>
-    <p>작성자 ${external('https://sketchfab.com/ddiaz-design', 'Ddiaz Design')}. 원본을 게임용으로 변환했습니다(축척 조정, 삼각형 감축, 재질 병합, 바퀴 분리 등). <strong>비상업 조건이라 상업적으로 쓸 수 없습니다.</strong></p>
-    <ul>
-      ${CARS.map(
-        ([name, title, slug, license]) =>
-          `<li>${name}: ${external(`https://sketchfab.com/3d-models/${slug}`, title)} — ${external(`http://creativecommons.org/licenses/${license}/4.0/`, `CC ${license.toUpperCase()} 4.0`)}</li>`,
-      ).join('')}
-    </ul>
+    <p>원본을 게임용으로 변환했습니다(축척 조정, 삼각형 감축, 재질 병합, 바퀴 분리 등). 작성자와 라이선스는 차마다 다릅니다.</p>
+    <p>작성자 ${external('https://sketchfab.com/ddiaz-design', 'Ddiaz Design')}. <strong>비상업 조건이라 상업적으로 쓸 수 없습니다.</strong></p>
+    <ul>${carList(DDIAZ_CARS)}</ul>
+    <p>작성자 ${external('https://sketchfab.com/tonielpro520', 'tonielpro520')}. 출처를 밝히면 상업적으로도 쓸 수 있습니다.</p>
+    <ul>${carList(TONIEL_CARS)}</ul>
     <p>SA가 붙은 모델은 변환한 파일도 같은 라이선스(동일조건변경허락)로 배포합니다.</p>
     <form method="dialog"><button>닫기</button></form>
   </dialog>

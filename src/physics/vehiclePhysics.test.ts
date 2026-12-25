@@ -19,6 +19,7 @@ test.each([
   // 공개 기록은 5.3초. 젖은 노면이라 앞바퀴 접지력이 모자라 더 걸린다.
   ['elantran', 5.3, 6.4],
   ['ioniq5n', 3.2, 4.0],
+  ['ioniq6', 4.8, 5.4],
   ['kona', 7.4, 8.2],
 ] as const)('%s 0-100 km/h 가속이 알려진 실차 기록에 가깝다', (model, min, max) => {
   const car = newCar(model);

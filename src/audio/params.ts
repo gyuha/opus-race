@@ -9,16 +9,39 @@ const smooth = (from: number, to: number, value: number) => {
   return t * t * (3 - 2 * t);
 };
 
-export type ElectricModel = 'ioniq5n' | 'kona';
+export type ElectricModel = 'ioniq5n' | 'kona' | 'ioniq6';
 export type CombustionModel = 'creta' | 'elantran';
 
 export const isElectric = (model: VehicleModelId): model is ElectricModel => VEHICLE_SPECS[model].powertrain === 'electric';
 
-/** 모터 감속비(추정). vehicleSpecs의 maxDriveForce 추정과 비슷한 값이다. */
-const REDUCTION: Record<ElectricModel, number> = { ioniq5n: 10.6, kona: 10.2 };
+/** 전기차 음색. [정지 때 값, 모터 주파수에 곱하는 값] 꼴의 쌍이 음높이다. */
+interface ElectricTone {
+  /** 모터 감속비. */
+  reduction: number;
+  whine: [number, number];
+  whineLevel: number;
+  hum: [number, number];
+  /** 정지, 가속 페달, 구름에 따른 저음의 크기. */
+  humGain: [number, number, number];
+  /** 저역 통과 주파수: [기본, 가속 페달에 따라 더하는 값]. */
+  cutoff: [number, number];
+  regen: [number, number];
+  regenLevel: number;
+  /** 상대 차로 들릴 때의 음높이와 크기. */
+  other: [number, number];
+  otherLevel: number;
+}
+
+const ELECTRIC: Record<ElectricModel, ElectricTone> = {
+  // 감속비는 추정. vehicleSpecs의 maxDriveForce 추정과 비슷한 값이다.
+  ioniq5n: { reduction: 10.6, whine: [95, 3], whineLevel: 1, hum: [55, 0.75], humGain: [0.08, 0.17, 0.04], cutoff: [900, 3600], regen: [110, 4], regenLevel: 0.11, other: [70, 3], otherLevel: 1 },
+  kona: { reduction: 10.2, whine: [62, 4.5], whineLevel: 0.75, hum: [41, 1], humGain: [0.03, 0.05, 0.02], cutoff: [700, 1700], regen: [180, 6], regenLevel: 0.11, other: [70, 4.5], otherLevel: 1 },
+  // 후륜 모터가 중심인 매끈한 세단: 코나보다 낮고 조용하다. 감속비는 현대 호주 제원표(2023-02)의 감속기 2.263 × 종감속 4.471.
+  ioniq6: { reduction: 2.263 * 4.471, whine: [52, 2.5], whineLevel: 0.5, hum: [34, 0.6], humGain: [0.025, 0.035, 0.015], cutoff: [520, 1100], regen: [130, 3], regenLevel: 0.08, other: [55, 2.2], otherLevel: 0.6 },
+};
 
 export function motorHz(model: ElectricModel, speed: number): number {
-  return (Math.abs(speed) / (2 * Math.PI * VEHICLE_SPECS[model].wheelRadius)) * REDUCTION[model];
+  return (Math.abs(speed) / (2 * Math.PI * VEHICLE_SPECS[model].wheelRadius)) * ELECTRIC[model].reduction;
 }
 
 export interface DriveInput {
@@ -31,7 +54,7 @@ export interface DriveInput {
 export interface MotorSound {
   whineHz: number;
   whineGain: number;
-  /** 아이오닉 5 N의 두 번째 모터. 코나는 0. */
+  /** 아이오닉 5 N의 두 번째 모터. 다른 차는 0. */
   secondHz: number;
   secondGain: number;
   humHz: number;
@@ -44,19 +67,27 @@ export interface MotorSound {
 export function motorSound(model: ElectricModel, { speed, throttle, brake, reversing }: DriveInput): MotorSound {
   const v = Math.abs(speed);
   const f = motorHz(model, speed);
+  const tone = ELECTRIC[model];
   const sport = model === 'ioniq5n';
   const rolling = smooth(0, 4, v);
+  const [humIdle, humLoad, humRolling] = tone.humGain;
   return {
-    whineHz: sport ? 95 + f * 3 : 62 + f * 4.5,
-    whineGain: (sport ? 1 : 0.75) * ((0.03 + 0.09 * smooth(0, 30, v)) * rolling + 0.14 * throttle),
+    whineHz: tone.whine[0] + f * tone.whine[1],
+    whineGain: tone.whineLevel * ((0.03 + 0.09 * smooth(0, 30, v)) * rolling + 0.14 * throttle),
     secondHz: 142 + f * 4.5,
     secondGain: sport ? 0.02 * rolling + 0.09 * throttle : 0,
-    humHz: sport ? 55 + f * 0.75 : 41 + f,
-    humGain: sport ? 0.08 + 0.17 * throttle + 0.04 * rolling : 0.03 + 0.05 * throttle + 0.02 * rolling,
-    cutoff: (sport ? 900 : 700) + (sport ? 3600 : 1700) * throttle + 18 * v,
-    regenHz: (sport ? 110 : 180) + f * (sport ? 4 : 6),
-    regenGain: !reversing && v > 1 ? 0.11 * brake * smooth(1, 10, v) : 0,
+    humHz: tone.hum[0] + f * tone.hum[1],
+    humGain: humIdle + humLoad * throttle + humRolling * rolling,
+    cutoff: tone.cutoff[0] + tone.cutoff[1] * throttle + 18 * v,
+    regenHz: tone.regen[0] + f * tone.regen[1],
+    regenGain: !reversing && v > 1 ? tone.regenLevel * brake * smooth(1, 10, v) : 0,
   };
+}
+
+/** 상대 전기차의 음높이(도플러 전)와 크기의 배율. */
+export function otherMotor(model: ElectricModel, speed: number): { hz: number; level: number } {
+  const { other, otherLevel } = ELECTRIC[model];
+  return { hz: other[0] + motorHz(model, speed) * other[1], level: otherLevel };
 }
 
 /** 후진 경고음이 울려야 하면 true. 점멸은 부르는 쪽이 시간으로 만든다. */

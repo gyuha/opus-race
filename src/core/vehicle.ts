@@ -1,4 +1,4 @@
-export type VehicleModelId = 'creta' | 'elantran' | 'ioniq5n' | 'kona';
+export type VehicleModelId = 'creta' | 'elantran' | 'ioniq5n' | 'kona' | 'ioniq6';
 
 /** 전기 또는 엔진. 물리에는 쓰지 않고 소리와 화면 표시에 쓴다. */
 export type Powertrain = 'electric' | 'combustion';

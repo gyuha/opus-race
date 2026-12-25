@@ -5,7 +5,6 @@ import { EventBus, type GameCommands, type GameEvents, type GameView } from './c
 import { FixedLoop } from './core/loop';
 import { parseUrlParams } from './core/urlParams';
 import type { VehicleModelId } from './core/vehicle';
-import { VEHICLE_SPECS } from './core/vehicleSpecs';
 import { blocksView, ChaseCamera, type CameraPose } from './gameplay/chaseCamera';
 import { Garage } from './gameplay/garage';
 import { MENU_SPOT, menuPose } from './gameplay/menuCamera';
@@ -166,8 +165,6 @@ async function loadBody(model: VehicleModelId): Promise<VehicleModel> {
 const preset = params.start || params.time !== null;
 const garage = new Garage<VehicleModel>({
   cars: state.vehicles,
-  // 주행 중에는 당장 필요 없는 차를 읽느라 끊기지 않게 한다.
-  spare: () => (state.phase === 'menu' && !preset ? (Object.keys(VEHICLE_SPECS) as VehicleModelId[]) : []),
   load: loadBody,
   show: ({ object }) => stage.scene.add(object),
   hide: ({ object }) => stage.scene.remove(object),

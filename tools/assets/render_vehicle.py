@@ -1,8 +1,8 @@
 """차량 GLB를 고정된 카메라로 렌더링한다(원본·결과 비교용).
 
 blender -b --python tools/assets/render_vehicle.py -- <glb> <출력 접두사> [--hide 이름,이름] [--steer 도] [--spin 도] [--tint r,g,b] [--views 이름,이름]
-    [--scale 배율] [--turn 도]
-변환 결과는 전방 +Y, 오른쪽 +X이다. 원본은 --scale과 --turn으로 맞춰 같은 카메라를 쓴다.
+    [--scale 배율] [--turn 도] [--shift x,y,z]
+변환 결과는 전방 +Y, 오른쪽 +X이다. 원본은 --scale과 --turn, --shift(돌린 뒤의 이동, m)로 맞춰 같은 카메라를 쓴다.
 """
 import argparse
 import math
@@ -35,6 +35,7 @@ p.add_argument('--views', default=','.join(VIEWS))
 p.add_argument('--size', default='800x500')
 p.add_argument('--scale', type=float, default=1)
 p.add_argument('--turn', type=float, default=0)
+p.add_argument('--shift', default='0,0,0')
 a = p.parse_args(sys.argv[sys.argv.index('--') + 1:])
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -43,7 +44,7 @@ for o in bpy.data.objects:
     if o.name in a.hide.split(',') or o.name.lower() == 'shadow':
         o.hide_render = True
 if a.scale != 1 or a.turn:
-    place = Matrix.Rotation(math.radians(a.turn), 4, 'Z') @ Matrix.Scale(a.scale, 4)
+    place = Matrix.Translation(list(map(float, a.shift.split(',')))) @ Matrix.Rotation(math.radians(a.turn), 4, 'Z') @ Matrix.Scale(a.scale, 4)
     for o in [o for o in bpy.data.objects if not o.parent]:
         o.matrix_world = place @ o.matrix_world
     bpy.context.view_layer.update()

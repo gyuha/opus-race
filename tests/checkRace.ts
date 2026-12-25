@@ -1,6 +1,6 @@
 /**
- * C2. 프로덕션 빌드에서 모든 차종을 동시에 검사한다.
- *   npm run check:race -- [--vehicle <id>] [--timeout 480]
+ * C2. 프로덕션 빌드에서 모든 차종을 검사한다. 차종마다 Chrome을 따로 띄워 --concurrency대씩 동시에 돌린다.
+ *   npm run check:race -- [--vehicle <id>[,<id>]] [--concurrency 4] [--timeout 480]
  * 1) 메뉴에서 마우스·키보드로 차종·색 선택  2) 실제 키보드 이벤트로 가속·조향·제동  3) 메뉴 → 카운트다운 → 2랩 완주 → 결과 화면, 콘솔 오류 0건.
  * 3)의 자동 운전은 게임패드 입력 경로만 쓴다(raceDriver.ts).
  *
@@ -12,10 +12,13 @@ import { FAULT, launch, openPage, readCourse, requireGpu, serve, VEHICLES, waitF
 import { installPad, type Telemetry } from './raceDriver.ts';
 
 const { values } = parseArgs({
-  options: { vehicle: { type: 'string' }, timeout: { type: 'string', default: '480' } },
+  options: { vehicle: { type: 'string' }, concurrency: { type: 'string', default: '4' }, timeout: { type: 'string', default: '480' } },
 });
 const timeout = Number(values.timeout);
-const vehicles: string[] = values.vehicle ? [values.vehicle] : VEHICLES;
+const concurrency = Number(values.concurrency);
+// 0이면 아무 차도 돌리지 않고 통과가 된다.
+if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error(`--concurrency는 1 이상의 정수여야 합니다: ${values.concurrency}`);
+const vehicles: string[] = values.vehicle ? values.vehicle.split(',') : VEHICLES;
 const course = readCourse();
 
 interface Check { name: string; ok: boolean; detail: string }
@@ -202,7 +205,16 @@ async function run(url: string, vehicle: string) {
 
 const server = await serve('race', 5430);
 try {
-  const runs = await Promise.all(vehicles.map((vehicle) => run(server.url, vehicle)));
+  const runs: Awaited<ReturnType<typeof run>>[] = [];
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, vehicles.length) }, async () => {
+      while (next < vehicles.length) {
+        const i = next++;
+        runs[i] = await run(server.url, vehicles[i]);
+      }
+    }),
+  );
   const failed = runs.flatMap((r) => r.checks.filter((c) => !c.ok).map((c) => `${r.vehicle}: ${c.name}`));
   console.log(`→ ${writeResult('race', { runs, failed })}`);
   console.log(failed.length ? `실패 ${failed.length}건: ${failed.join(', ')}` : '모두 통과');

@@ -2,12 +2,19 @@ import { expect, test } from 'vitest';
 import { quatFromYaw, yawFromQuat } from '../core/conventions';
 import { NEUTRAL_INPUT, type ControlInput, type InputSource } from '../core/input';
 import type { MutableVehicleState } from '../core/race';
+import type { VehicleModelId } from '../core/vehicle';
+import { VEHICLE_SPECS } from '../core/vehicleSpecs';
+import { Track } from '../physics/track';
+import { estimateRace } from './driver';
 import { LapTracker } from './lapRules';
+import { AUTOPILOT_SKILL, TOTAL_LAPS } from './opponents';
 import { RESPAWN_HOLD, RESPAWN_SETBACK, RESULT_TIMEOUT } from './race';
 import { carOverlap, createHarness, MODELS, steps, type Harness } from './raceTestKit';
+import { RacingLine } from './racingLine';
 import { createSyntheticCourse } from './syntheticCourse';
 
 const course = createSyntheticCourse();
+const line = new RacingLine(new Track(course));
 
 /** 테스트가 값을 바꾸는 조작. */
 function remote(): InputSource & { input: ControlInput } {
@@ -77,7 +84,7 @@ test('메뉴 → 카운트다운 3, 2, 1 → 주행 → 결과 순서로 진행�
   expect(countOf(h, 'finish')).toBe(6);
 }, 30_000);
 
-test('출발 차량은 여섯 대이고 네 차종이 모두 나오며 색이 모두 다르다', () => {
+test('상대는 플레이어와 같은 차 두 대와 기록이 가장 많이 다른 차를 뺀 세 차종이고, 여섯 대의 색이 모두 다르다', () => {
   const colors = ['#c8ccd0', '#c0392b', '#1f5fbf', '#23262b'];
   for (const [model, color] of colors.flatMap((c) => MODELS.map((m) => [m, c] as const))) {
     const h = createHarness(course);
@@ -86,9 +93,11 @@ test('출발 차량은 여섯 대이고 네 차종이 모두 나오며 색이 �
     expect(vehicles).toHaveLength(6);
     expect(vehicles[0]).toMatchObject({ model, color });
     expect(new Set(vehicles.map((car) => car.color)).size).toBe(6);
-    for (const other of MODELS) {
-      expect(vehicles.slice(1).filter((car) => car.model === other)).toHaveLength(other === model ? 2 : 1);
-    }
+    const lapTime = (m: VehicleModelId) => estimateRace(line, VEHICLE_SPECS[m], AUTOPILOT_SKILL, TOTAL_LAPS);
+    const gap = (m: VehicleModelId) => Math.abs(lapTime(m) - lapTime(model));
+    const [left, ...rest] = MODELS.filter((m) => m !== model).sort((a, b) => gap(b) - gap(a));
+    const count = (m: VehicleModelId) => vehicles.slice(1).filter((car) => car.model === m).length;
+    expect([count(model), count(left), ...rest.map(count)]).toEqual([2, 0, 1, 1, 1]);
     vehicles.forEach((a, i) => vehicles.slice(i + 1).forEach((b) => expect(carOverlap(a, b)).toBe(0)));
   }
 });

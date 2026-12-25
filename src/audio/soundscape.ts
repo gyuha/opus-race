@@ -19,8 +19,8 @@ import {
   doppler,
   engineSound,
   isElectric,
-  motorHz,
   motorSound,
+  otherMotor,
   reverseBeeps,
   roadSound,
   spatial,
@@ -36,6 +36,7 @@ import {
 const ELECTRIC_WAVES: Record<ElectricModel, { whine: number[]; hum: number[]; other: number[] }> = {
   ioniq5n: { whine: [1, 0.5, 0.35, 0.25, 0.15], hum: [1, 0.6, 0.45, 0.3, 0.2], other: [1, 0.6, 0.4, 0.25] },
   kona: { whine: [1, 0.08, 0.12], hum: [1, 0.2], other: [1, 0.15, 0.1] },
+  ioniq6: { whine: [1, 0.03], hum: [1, 0.1], other: [1, 0.05] },
 };
 const ENGINE_WAVES: Record<CombustionModel, number[]> = {
   creta: [0, 0.15, 0, 1, 0, 0.1, 0, 0.75, 0, 0, 0, 0.4, 0, 0, 0, 0.2],
@@ -108,6 +109,7 @@ export function createSoundscape(ctx: BaseAudioContext, course: DeepReadonly<Cou
   const electricWaves = {
     ioniq5n: { whine: wave(ELECTRIC_WAVES.ioniq5n.whine), hum: wave(ELECTRIC_WAVES.ioniq5n.hum), other: wave(ELECTRIC_WAVES.ioniq5n.other) },
     kona: { whine: wave(ELECTRIC_WAVES.kona.whine), hum: wave(ELECTRIC_WAVES.kona.hum), other: wave(ELECTRIC_WAVES.kona.other) },
+    ioniq6: { whine: wave(ELECTRIC_WAVES.ioniq6.whine), hum: wave(ELECTRIC_WAVES.ioniq6.hum), other: wave(ELECTRIC_WAVES.ioniq6.other) },
   };
   const engineWaves = { creta: wave(ENGINE_WAVES.creta), elantran: wave(ENGINE_WAVES.elantran) };
 
@@ -476,8 +478,9 @@ export function createSoundscape(ctx: BaseAudioContext, course: DeepReadonly<Cou
       set(voice.pan.pan, heard.pan);
       set(voice.air.frequency, 600 + 5000 * clamp01(1 - heard.distance / 60));
       if (isElectric(car.model)) {
-        set(voice.osc.frequency, (70 + motorHz(car.model, v) * (car.model === 'kona' ? 4.5 : 3)) * doppler(closing));
-        set(voice.tone.gain, 0.03 + 0.11 * car.throttle + 0.07 * clamp01(v / 30));
+        const motor = otherMotor(car.model, v);
+        set(voice.osc.frequency, motor.hz * doppler(closing));
+        set(voice.tone.gain, motor.level * (0.03 + 0.11 * car.throttle + 0.07 * clamp01(v / 30)));
       } else {
         const sound = engineSound(car.model, voice.gearbox(car.model, state.time, v, car.throttle).rpm, car.throttle);
         set(voice.osc.frequency, sound.cycleHz * doppler(closing), 0.035);

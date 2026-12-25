@@ -10,16 +10,18 @@
 
 ## 명령
 
+`check:race`는 프로세스를 여러 개 띄워 나누지 않는다. 빌드 폴더(`dist-race`)와 `race.json`을 서로 덮어쓴다. 동시 실행 수는 `--concurrency`로 정한다. 5개 동시 실행은 확인하지 않았다. `check:perf`는 GPU를 혼자 써야 하므로 `--vehicle`로 차종을 골라도 한 번에 하나만 돌리며, 돌릴 때마다 `check-perf.json`을 덮어쓴다.
+
 | 명령 | 내용 | 걸리는 시간 |
 |---|---|---|
 | `npm run capture -- --from 130 --to 730 --count 6 --width 1920 --height 1080 --out tests/results/s4` | 코스 거리 등간격 지점의 추격 카메라 화면(HUD 없음)과 `manifest.json` | 1분 안 |
 | `npm run perf -- [--seconds 20] [--vehicle <id>] [--headless]` | 1920×1080 자동 운전. 수직 동기 켠 패스와 끈 패스의 fps, p95·p99, CPU·GPU 시간, 드로우콜, 콘솔 오류 | 약 1분 |
-| `npm run check:race -- [--vehicle <id>] [--timeout 480]` | C2. 메뉴의 차종·색 선택, 키보드 입력 검사, 2랩 완주(모든 차종 동시) | 약 4분 30초 |
+| `npm run check:race -- [--vehicle <id>[,<id>]] [--concurrency 4] [--timeout 480]` | C2. 메뉴의 차종·색 선택, 키보드 입력 검사, 2랩 완주(차종마다 Chrome 하나, 4개씩 동시) | 5종 약 490초(실측) |
 | `npm run check:collision` | C4. 경계 충돌(모든 차종)과 건물 침범 | 약 1분 30초 |
 | `npm run check:city` | C3. 중심선, 건물 대조, 랜드마크 가시성(동시 실행) | 약 15초 |
-| `npm run check:perf [-- --vehicle <id>[,<id>]]` | C5. 화면에 보이는 Chrome 1920×1080, AI 5대와 한 랩, 차종을 차례로 측정 | 차종당 약 2분(4종 약 8~9분, 추정) |
+| `npm run check:perf [-- --vehicle <id>[,<id>]]` | C5. 화면에 보이는 Chrome 1920×1080, AI 5대와 한 랩, 차종을 차례로 측정 | 차종당 약 2분(5종 약 572초, 실측) |
 | `npm run check:blind [-- --images <폴더>] [--concurrency 5]` | C6. 등간격 10지점 캡처 후 맥락 없는 AI의 블라인드 판정 | 약 30초, 호출 비용 약 $0.5 |
-| `npm run check:visual [-- --save] [--baseline <폴더>]` | 기준 화면과 비교(16장) | 1분 안 |
+| `npm run check:visual [-- --save] [--baseline <폴더>]` | 기준 화면과 비교(17장) | 1분 안 |
 
 ### 점검 스크립트
 
@@ -83,9 +85,9 @@ world이 도색을 `marking` 메시가 아닌 셰이더·텍스처로 옮기거�
 
 화면을 눈으로 확인 → `--save`로 `tests/visual/baseline/`에 저장 → 이후 `check:visual`로 비교
 
-- 화면: 코스 등간격 10지점(960×540, HUD 없음, 첫 차종), 메뉴 1280×720 4차종, 844×390, 390×844. 주행 중 HUD·결과 화면은 시점에 따라 값이 달라 넣지 않는다.
-- 판정: 채널 차이가 32를 넘는 픽셀이 1%를 넘거나 기준이 없으면 실패. 현재 화면은 `tests/results/visual/`, 결과는 `tests/results/check-visual.json`.
-- 저장 형식은 JPEG(품질 85), 16장 약 2MB. 저장할 때마다 git 기록에 그만큼 쌓이므로 의도한 화면 변화가 있을 때만 다시 저장한다.
+- 화면: 코스 등간격 10지점(960×540, HUD 없음, 첫 차종), 메뉴 1280×720 전 차종(5종), 844×390, 390×844. 주행 중 HUD·결과 화면은 시점에 따라 값이 달라 넣지 않는다. 844×390과 390×844는 창 크기만 바꾼 것이며 터치 에뮬레이션이 아니다(터치 버튼과 모바일 전용 표시는 `tests/hud/`에서 본다).
+- 판정: 채널 차이가 32를 넘는 픽셀이 1%를 넘거나 기준이 없으면 실패. 화면의 1% 이하만 바뀌는 작은 결함은 통과한다. 현재 화면은 `tests/results/visual/`, 결과는 `tests/results/check-visual.json`.
+- 저장 형식은 JPEG(품질 85), 17장 약 2.1MB. 저장할 때마다 git 기록에 그만큼 쌓이므로 의도한 화면 변화가 있을 때만 다시 저장한다.
 - 같은 Mac, 같은 Chrome에서 비교한다. 다른 GPU나 Chrome 버전에서의 차이는 확인하지 않았다.
 
 ### perf 읽는 법
@@ -123,7 +125,7 @@ world이 도색을 `marking` 메시가 아닌 셰이더·텍스처로 옮기거�
 |---|---|---|
 | C2 | `QA_FAULT=no-keyboard npm run check:race -- --vehicle kona --timeout 5` | 방향키·WASD 8항목, 2랩 완주, 결과 화면, 결과표 실패(11건) |
 | C3 | `QA_FAULT=city-shift npm run check:city` | `[중심선] 실패: 도로 안 61.17%`(기준 95%) |
-| C4 | `QA_FAULT=weak-walls npm run check:collision` | 4차종 모두 관통 11,391~11,405 / 11,430 |
+| C4 | `QA_FAULT=weak-walls npm run check:collision` | 당시 4차종 모두 관통 11,391~11,405 / 11,430 |
 | C5 | `QA_FAULT=slow-frames npm run check:perf -- --vehicle creta` | 평균 11.9fps < 50, p95 84.4ms > 33ms (주입 없는 같은 차종은 60fps, 17.5ms로 통과) |
 | C6 | `npm run check:blind -- --images tests/results/fault/blind-images` | 파리·기자 그림은 도쿄 아님, 검은 영역 1건과 마젠타 체커·떠 있는 판 2건은 심각 |
 | C6 | 위 명령에 `QA_FAULT=judge-fail` | `AI 호출 실패 4건` |

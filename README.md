@@ -13,7 +13,7 @@
 - 실제 시부야~하라주쿠 도로를 잇는 약 3.17km 순환 코스: 아오야마도리, 미야마스자카, 구 오야마 가도, 진구도리, 메이지도리, 오모테산도
 - 비가 갠 뒤의 밤거리
 - AI 5대와 겨루는 2랩 레이스
-- 차량 4종과 색 선택
+- 차량 5종과 색 선택
 - 키보드와 터치 조작
 
 ## 실행
@@ -54,6 +54,7 @@ npx vite preview   # 빌드 결과 미리보기
 | 아반떼 N | 엔진 | 206kW | 전륜 | 250km/h |
 | 아이오닉 5 N NPX1 | 전기 | 448kW | 4륜 | 260km/h |
 | 코나 일렉트릭 | 전기 | 160kW | 전륜 | 172km/h |
+| 아이오닉 6 | 전기 | 239kW | 4륜 | 185km/h |
 
 게임에서 쓰는 값입니다([`src/core/vehicleSpecs.ts`](src/core/vehicleSpecs.ts)). 일부는 추정하거나 대조하지 못한 값이며, NPX1은 콘셉트 차라 양산형 아이오닉 5 N의 제원을 따릅니다.
 
@@ -73,12 +74,12 @@ npx vite preview   # 빌드 결과 미리보기
 | 명령 | 통과하면 확인되는 것 |
 |---|---|
 | `npm run check` | 타입 검사, 단위 테스트, 프로덕션 빌드가 성공한다 |
-| `npm run check:race` | 네 차종 모두 메뉴에서 출발해 2랩을 완주하고 결과 화면이 나오며, 키보드 입력이 동작하고 콘솔 오류가 없다 |
+| `npm run check:race` | 다섯 차종 모두 메뉴에서 출발해 2랩을 완주하고 결과 화면이 나오며, 키보드 입력이 동작하고 콘솔 오류가 없다 |
 | `npm run check:city` | 코스와 주변 건물이 실제 지도·도시 데이터와 맞고, 주요 랜드마크가 화면에 보인다 |
 | `npm run check:collision` | 차가 코스 경계를 뚫거나 노면 아래로 떨어지지 않고, 건물이 노면을 침범하지 않는다 |
-| `npm run check:perf` | 네 차종의 한 랩 프레임 속도가 기준(평균 50fps 이상, p95 33ms 이하) 안이다 |
+| `npm run check:perf` | 다섯 차종의 한 랩 프레임 속도가 기준(평균 50fps 이상, p95 33ms 이하) 안이다 |
 | `npm run check:blind` | 맥락을 모르는 AI가 화면을 도쿄로 알아보고 심각한 화면 결함을 찾지 못한다 |
-| `npm run check:visual` | 화면이 저장해 둔 기준 이미지와 같다(기준 이미지를 아직 저장하지 않아 지금은 실패한다) |
+| `npm run check:visual` | 화면이 저장해 둔 기준 이미지(`tests/visual/baseline/`)와 같다. 같은 Mac과 Chrome에서 비교한다 |
 
 - `check`와 `check:collision`을 뺀 명령은 설치된 Chrome과 GPU가 필요합니다.
 - `check:city`는 PLATEAU 원본 타일(`tools/city/download.py`로 받음)과 OpenStreetMap 접속이 필요합니다.
@@ -89,11 +90,12 @@ npx vite preview   # 빌드 결과 미리보기
 ## 출처와 라이선스
 
 > [!IMPORTANT]
-> 차량 모델은 **비상업 조건**(CC BY-NC 4.0, CC BY-NC-SA 4.0)입니다. 이 게임과 모델을 **상업적으로 이용할 수 없습니다.** 배포할 때는 저작자를 표시해야 하고, BY-NC-SA 모델의 변환본은 같은 라이선스로 배포해야 합니다.
+> 차량 다섯 대 가운데 네 대(크레타, 아반떼 N, 아이오닉 5 N, 코나)의 모델은 **비상업 조건**(CC BY-NC 4.0, CC BY-NC-SA 4.0)입니다. 아이오닉 6 모델은 CC BY 4.0이지만, 비상업 모델이 함께 들어 있으므로 **이 게임 전체는 상업적으로 이용할 수 없습니다.** 배포할 때는 저작자를 표시해야 하고, BY-NC-SA 모델의 변환본은 같은 라이선스로 배포해야 합니다.
 
 | 대상 | 출처 | 이용 조건 |
 |---|---|---|
-| 차량 모델 | [Ddiaz Design](https://sketchfab.com/ddiaz-design) (`resource/`의 원본과 `public/models/`의 변환본) | **CC BY-NC 4.0**(크레타), **CC BY-NC-SA 4.0**(나머지 3종). 상업적 이용 불가. [상세](public/models/ATTRIBUTION.md) |
+| 차량 모델: 크레타, 아반떼 N, 아이오닉 5 N, 코나 | [Ddiaz Design](https://sketchfab.com/ddiaz-design) (`resource/`의 원본과 `public/models/`의 변환본) | **CC BY-NC 4.0**(크레타), **CC BY-NC-SA 4.0**(나머지 3종). 상업적 이용 불가. [상세](public/models/ATTRIBUTION.md) |
+| 차량 모델: 아이오닉 6 | [tonielpro520](https://sketchfab.com/tonielpro520)의 [2023 Hyundai Ioiq 6](https://sketchfab.com/3d-models/2023-hyundai-ioiq-6-5ae73f32c4fb4e1cb291944a1ea007ed) (원본과 게임용으로 고친 변환본) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [상세](public/models/ATTRIBUTION.md) |
 | 도시 데이터 | Project PLATEAU(국토교통성), OpenStreetMap, 국토지리원 | PLATEAU 사이트 정책(CC BY 4.0 호환), ODbL 1.0, 국토지리원 콘텐츠 이용규약. [상세](public/data/ATTRIBUTION.md) |
 | 텍스처·거리 소품 | ambientCG, Blender Human Base Meshes, Google Fonts, AI 생성 이미지 | CC0 1.0, SIL OFL 1.1 등. [상세](public/textures/ATTRIBUTION.md) |
 

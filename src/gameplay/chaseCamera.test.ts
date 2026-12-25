@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { quatFromYaw, yawFromQuat } from '../core/conventions';
+import { quatFromYaw, yawFromQuat, type Vec3 } from '../core/conventions';
 import type { CourseData } from '../core/course';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import { Track } from '../physics/track';
@@ -59,7 +59,7 @@ const files = import.meta.glob<string>('/public/data/course.json', { query: '?ra
 const city = Object.values(files).map((text) => JSON.parse(text) as CourseData)[0];
 
 test.skipIf(!city)('실제 레이스에서 플레이어를 가리는 뒤차는 늘 비치고, 갑자기 사라지거나 나타나지 않는다', () => {
-  const { race, commands, track: cityTrack } = createHarness(city, { seed: 1, model: 'creta' });
+  const { race, commands, track: cityTrack } = createHarness(city, { seed: 1, model: 'elantran' });
   const { state } = race;
   commands.emit('start');
   const [player, ...others] = state.vehicles;
@@ -75,7 +75,7 @@ test.skipIf(!city)('실제 레이스에서 플레이어를 가리는 뒤차는 �
       const value = blocksView(position, player.position, car);
       fastest = Math.max(fastest, Math.abs(value - before[i]));
       before[i] = value;
-      // 카메라에서 플레이어 차 중심으로 그은 선이 차체를 위에서 보아 1m 넘게 지나면 가린 것이다.
+      // 카메라에서 플레이어 차로 그은 선이 차체를 1m 넘게 지나면 가린 것이다.
       if (lengthInside(position, player.position, car) < 1) return;
       covered++;
       if (value < 0.4) missed++;
@@ -87,17 +87,18 @@ test.skipIf(!city)('실제 레이스에서 플레이어를 가리는 뒤차는 �
   expect(fastest).toBeLessThan(1 / 15);
 }, 30_000);
 
-/** 위에서 보았을 때 선분 pq가 차체를 지나는 길이(m). */
-function lengthInside(p: Point, q: Point, car: Parameters<typeof blocksView>[2]): number {
+/** 카메라 p에서 플레이어 q의 바닥을 보는 선이 차체를 지나는 수평 길이(m). */
+function lengthInside(p: Vec3, q: Vec3, car: Parameters<typeof blocksView>[2]): number {
   const yaw = yawFromQuat(car.orientation);
-  const { length, width } = VEHICLE_SPECS[car.model];
+  const { length, width, height } = VEHICLE_SPECS[car.model];
   let inside = 0;
   for (let i = 0; i < 100; i++) {
     const x = p.x + ((q.x - p.x) * i) / 100 - car.position.x;
     const z = p.z + ((q.z - p.z) * i) / 100 - car.position.z;
     const forward = Math.abs(x * Math.sin(yaw) + z * Math.cos(yaw));
     const side = Math.abs(x * Math.cos(yaw) - z * Math.sin(yaw));
-    if (forward < length / 2 && side < width / 2) inside++;
+    const above = p.y + ((q.y - p.y) * i) / 100 - car.position.y;
+    if (forward < length / 2 && side < width / 2 && above < height) inside++;
   }
   return (inside / 100) * Math.hypot(q.x - p.x, q.z - p.z);
 }

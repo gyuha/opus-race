@@ -4,7 +4,7 @@ import { quatFromYaw } from '../core/conventions';
 import type { CourseData } from '../core/course';
 import type { MutableRaceState } from '../core/race';
 import { babble, crossingSignal, railClacks, splashes, underpassImpulse } from './buffers';
-import { createGearbox, createImpactLimiter, engineSound, ENGINES, motorSound, reverseBeeps, roadSound, spatial } from './params';
+import { createGearbox, createImpactLimiter, engineSound, ENGINES, motorSound, otherMotor, reverseBeeps, roadSound, spatial } from './params';
 import { createAudio } from './index';
 import { createSoundscape } from './soundscape';
 
@@ -12,7 +12,7 @@ const drive = { speed: 20, throttle: 1, brake: 0, reversing: false };
 
 describe('전기차 모터', () => {
   it('속력이 오르면 음이 높아지고, 가속 페달을 밟으면 커진다', () => {
-    for (const model of ['ioniq5n', 'kona'] as const) {
+    for (const model of ['ioniq5n', 'kona', 'ioniq6'] as const) {
       expect(motorSound(model, { ...drive, speed: 40 }).whineHz).toBeGreaterThan(motorSound(model, drive).whineHz);
       expect(motorSound(model, drive).whineGain).toBeGreaterThan(motorSound(model, { ...drive, throttle: 0 }).whineGain);
     }
@@ -21,6 +21,18 @@ describe('전기차 모터', () => {
     expect(motorSound('ioniq5n', drive).whineHz).not.toBeCloseTo(motorSound('kona', drive).whineHz, -2);
     expect(motorSound('ioniq5n', drive).humGain).toBeGreaterThan(motorSound('kona', drive).humGain * 2);
     expect(motorSound('kona', drive).secondGain).toBe(0);
+  });
+  it('아이오닉 6은 코나보다 낮고 조용하며, 상대 차일 때도 그렇다', () => {
+    for (const speed of [0, 10, 30, 50]) {
+      const [six, kona, sport] = (['ioniq6', 'kona', 'ioniq5n'] as const).map((model) => motorSound(model, { ...drive, speed }));
+      expect(six.whineHz).toBeLessThan(kona.whineHz);
+      expect(six.humHz).toBeLessThan(kona.humHz);
+      expect([six.whineGain < kona.whineGain, six.humGain < kona.humGain, six.cutoff < kona.cutoff]).toEqual([true, true, true]);
+      expect([six.secondGain, six.humGain < sport.humGain / 3]).toEqual([0, true]);
+      const [other6, otherKona, other5n] = (['ioniq6', 'kona', 'ioniq5n'] as const).map((model) => otherMotor(model, speed));
+      expect(other6.hz).toBeLessThan(Math.min(otherKona.hz, other5n.hz));
+      expect(other6.level).toBeLessThan(otherKona.level);
+    }
   });
   it('회생 제동과 후진을 구분한다', () => {
     expect(motorSound('kona', { ...drive, throttle: 0, brake: 1 }).regenGain).toBeGreaterThan(0.05);
@@ -176,7 +188,7 @@ describe('소리 그래프', () => {
   });
 
   const car = (index: number) => ({
-    index, model: (['creta', 'elantran', 'ioniq5n', 'kona'] as const)[index % 4], color: '#fff', position: { x: index * 4, y: 0, z: 0 }, orientation: quatFromYaw(0),
+    index, model: (['creta', 'elantran', 'ioniq5n', 'kona', 'ioniq6'] as const)[index % 5], color: '#fff', position: { x: index * 4, y: 0, z: 0 }, orientation: quatFromYaw(0),
     velocity: { x: 0, y: 0, z: -20 }, speed: 20, throttle: 1, brake: 0, slip: 0, reversing: false,
   });
   const state = { phase: 'racing', paused: false, time: 0, playerIndex: 0, totalLaps: 2, vehicles: [0, 1, 2, 3, 4, 5].map(car) } as unknown as MutableRaceState;
@@ -215,7 +227,7 @@ describe('소리 그래프', () => {
   it('플레이어 차종을 네 가지로 바꿔도 노드가 늘지 않는다', () => {
     const scape = createSoundscape(ctx as unknown as BaseAudioContext, course);
     const built = created;
-    for (const model of ['creta', 'ioniq5n', 'elantran', 'kona'] as const) {
+    for (const model of ['creta', 'ioniq5n', 'elantran', 'kona', 'ioniq6'] as const) {
       state.vehicles[0].model = model;
       for (let i = 0; i < 30; i++) scape.frame(state);
     }

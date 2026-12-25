@@ -128,10 +128,18 @@ const LIGHT = /* glsl */ `
     reflectedLight.indirectSpecular = mirrored * mix(fresnel, fresnel * .85 + .03, rough) * mix(nightShade, 1., .12) * nightWet * smoothstep(.88, .98, vNightNormal.y);
     // 차 바로 둘레에는 차체와 등이 옅게라도 비쳐야 노면에 붙어 보인다.
     reflectedLight.indirectSpecular *= mix(2., 1., smoothstep(.2, 1.6, nightGap));
-    reflectedLight.indirectSpecular += tailGlow(vNightPosition) * mix(.035, .12, detailGrain);
+    reflectedLight.indirectSpecular += tailGlow(vNightPosition) * mix(.026, .09, detailGrain);
     // 구름에 되비친 도심의 빛. 가게와 가로등에서 먼 차로 가운데도 아스팔트의 결이 보인다.
     reflectedLight.indirectDiffuse += material.diffuseColor * vec3(.95, .88, .92) * nightShade;
     reflectedLight.indirectDiffuse *= mix(1., .55, nightPuddle);
+  }
+`;
+
+/** 매장 앞의 흰 칠이 화면의 흰색을 훌쩍 넘으면 MSAA와 알파가 만든 중간값까지 하얘져 가장자리가 계단진다. 밝은 쪽만 누른다. */
+const SOFT_PAINT = /* glsl */ `
+  {
+    float peak = max(reflectedLight.indirectDiffuse.r, .4), over = peak - .4;
+    reflectedLight.indirectDiffuse *= (.4 + over / (1. + over * 2.4)) / peak;
   }
 `;
 
@@ -161,7 +169,7 @@ export async function createWetMaterials(): Promise<WetMaterials> {
       uniforms: { ...reflection, uColorMap: { value: paving ? pavingColor : asphaltColor }, uDetailMap: { value: paving ? pavingDetail : asphaltDetail } },
       fragmentHead: HEAD,
       surface: surface(options),
-      light: LIGHT,
+      light: options.key === 'marking' || options.key === 'lettering' ? LIGHT + SOFT_PAINT : LIGHT,
     });
   return {
     road: make({ key: 'road', tile: 2.6, tint: '2.1', rough: 0.3, puddles: 0.5 }),
@@ -178,7 +186,9 @@ export async function createWetMaterials(): Promise<WetMaterials> {
     // 도색은 군데군데 닳아 아스팔트가 드러난다. 노면 글자는 읽히도록 물이 고이지 않게 한다.
     marking: make({ key: 'marking', tile: 2.6, tint: '1.', rough: 0.24, puddles: 0.12, extra: worn(0.45) }, false, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
     lettering: make({ key: 'lettering', tile: 2.6, tint: '1.', rough: 0.34, puddles: -2, extra: `${worn(0.3)}
-      // 밝은 칠은 톤매핑을 거치면 반투명한 가장자리까지 하얘져 계단이 지므로, 눈에 고르게 옅어지도록 제곱한다.
-      diffuseColor.a = pow(smoothstep(.0, .85, diffuseColor.a), 2.2);` }, false, { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -64, transparent: true, depthWrite: false }),
+      // 글자의 가장자리를 화소 한 개 반 폭으로 편다. 밝은 칠은 톤매핑을 거치면 반쯤 투명해도 하얘지므로 제곱해 고르게 옅어지게 한다.
+      float cover = 0.;
+      for (int i = 0; i < 9; i++) cover += texture2D(map, vMapUv + (float(i % 3) - 1.) * .7 * dFdx(vMapUv) + (float(i / 3) - 1.) * .7 * dFdy(vMapUv)).a;
+      diffuseColor.a = pow(cover / 9., 1.8);` }, false, { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -64, transparent: true, depthWrite: false }),
   };
 }
