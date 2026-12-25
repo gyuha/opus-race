@@ -7,6 +7,7 @@
 | 자료 | 제공 | 이용 조건 | 쓰인 곳 |
 |---|---|---|---|
 | 3D 도시 모델 Project PLATEAU 시부야구·미나토구(2025년도) — 건물 LOD1/LOD2, 교량 LOD2, 도로 LOD1/LOD2/LOD3, 도시시설 LOD3, 식생 LOD1 | 국토교통성(国土交通省) | [PLATEAU 사이트 정책](https://www.mlit.go.jp/plateau/site-policy/) (CC BY 4.0 호환) | `city/`, `buildings*.json`, `course.json`의 폭, `city.json` |
+| 3D 도시 모델 Project PLATEAU 신주쿠구·미나토구 — 95m 이상 건물 LOD1의 윤곽(원경) | 국토교통성(国土交通省) | [PLATEAU 사이트 정책](https://www.mlit.go.jp/plateau/site-policy/) (CC BY 4.0 호환) | `skyline.json` |
 | OpenStreetMap — 도로, 횡단보도, 건물 이름, 나무 | © OpenStreetMap contributors | [ODbL 1.0](https://www.openstreetmap.org/copyright) | `course.json`의 중심선, `city.json`의 랜드마크·나무, `city/`의 횡단보도와 하라카도 건물 |
 | 기반지도정보 수치표고모델 DEM5A(표고 타일), 지오이드고 | 국토지리원(国土地理院) | [국토지리원 콘텐츠 이용규약](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html) | 노면과 지면의 높이 |
 

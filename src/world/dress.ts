@@ -19,7 +19,7 @@ interface Dress {
   };
   /** [그림, x, y, z(가운데), yaw, 폭, 높이, 두께, 밝기, 양면] */
   signs: number[];
-  /** [x, y(바닥), z, yaw, 폭, 높이, 방, 난수, 종류(0 매장, 1 셔터, 2 현관)] */
+  /** [x, y(바닥), z, yaw, 폭, 높이, 방, 난수, 종류(0 매장, 1 셔터, 2 현관, 3 통유리 매장, 4 로비, 5 주차장 입구)] */
   shops: number[];
   /** [x, y, z, yaw, 폭, 높이, 첫 그림] */
   screens: number[];
@@ -33,6 +33,11 @@ interface Dress {
   people: number[];
   /** [시작 s, 끝 s, 중심선에서 오른쪽 거리, 속력, 위상, 모습] */
   walkers: number[];
+  /** 건물이 물러난 자리의 저층부와 화단. [x, y(바닥), z, yaw, 폭, 높이, 깊이, 재질(0 돌, 1 금속, 2 벽돌, 3 콘크리트, 4 산울타리)] */
+  blocks: number[];
+  /** 가로수와 오모테산도의 느티나무. [x, y, z, 크기] */
+  trees: number[];
+  zelkovas: number[];
 }
 
 /** 간판과 매장이 내는 빛. 조명 지도를 만들 때 쓴다. 한 줄: [x, y, z, 법선 x, 법선 z, 양면, 빛 r, g, b(넓이를 곱한 값), 종류(0 면, 1 아래로 비추는 등)] */
@@ -114,7 +119,11 @@ function createSigns(dress: Dress, map: THREE.Texture, lights: Lights): THREE.Me
         diffuseColor.rgb = art.rgb * frame * .8;
         nightGlow = art.rgb * glow * ${SIGN_LIGHT.toFixed(2)} * tube * frame * step(.03, glow);
         nightRoughness = .25;
-      } else diffuseColor.rgb = vec3(.05, .052, .056);`,
+      } else {
+        // 옆판. 돌출 간판은 밝은 금속 상자라 옆에서도 두께가 보인다.
+        diffuseColor.rgb = vGlow < 0. ? vec3(.4, .41, .42) : vec3(.05, .052, .056);
+        nightGlow = vec3(.05, .052, .056) * step(vGlow, -.3);
+      }`,
   });
   return new THREE.Mesh(instanced(new THREE.BoxGeometry(1, 1, 1), list.length, { iPlace: place, iSize: extent, iMore: rect }), material);
 }
@@ -128,7 +137,7 @@ function createShops(dress: Dress, roomMap: THREE.Texture, lights: Lights): THRE
     more.push(kind, 0, 0, 0);
     if (kind === 1) continue;
     const [r, g, b] = dress.atlas.rooms[room];
-    const power = w * h * SHOP_LIGHT * (kind === 2 ? 0.6 : 1.3);
+    const power = w * h * SHOP_LIGHT * [1.3, 0, 0.6, 1.1, 0.8, 0.5][kind];
     lights.push(x, y + 1.8, z, Math.sin(yaw), Math.cos(yaw), 0, r * power, g * power, b * power, 0);
   }
   const material = lightByNight(new THREE.MeshStandardMaterial({ roughness: 0.3 }), {
@@ -152,6 +161,33 @@ function createShops(dress: Dress, roomMap: THREE.Texture, lights: Lights): THRE
         nightNormal = normalize(N + vec3(0., (slat - .5) * .5, 0.));
         nightRoughness = .45;
         diffuseColor.rgb *= mix(.35, 1., band(vShop.x, .06, W - .06, fw.x));
+      } else if (vKind.x > 4.5) {
+        // 지하 주차장 입구: 노랑·검정 띠와 어두운 경사로
+        vec2 at = vShop / vec2(W, H) * 2. - 1.;
+        vec3 view = normalize(vNightPosition - cameraPosition);
+        float open = band(vShop.x, .12, W - .12, fw.x) * band(vShop.y, 0., H - .38, fw.y);
+        nightGlow = roomColor(vRoom.z, at, dFdx(vShop) / vec2(W, H) * 2., dFdy(vShop) / vec2(W, H) * 2., vec3(dot(view, T), view.y, max(-dot(view, N), .02)), vec2(W, H), 9.) * 1.6 * open;
+        float stripe = step(.5, fract((vShop.x + vShop.y) / .5)) * clamp(1.5 - fw.x * 4., 0., 1.) + .5 * clamp(fw.x * 4. - .5, 0., 1.);
+        diffuseColor.rgb = mix(mix(vec3(.02), vec3(.9, .62, .02), stripe), vec3(.02), open);
+        nightRoughness = .5;
+      } else if (vKind.x > 2.5) {
+        // 통유리 매장과 로비: 얇은 창틀, 낮은 돌 기단, 위쪽의 줄조명. 유리벽 전체가 방 하나다.
+        bool lobby = vKind.x > 3.5;
+        float panes = max(2., floor(W / (lobby ? 1.5 : 2.3) + .5)), pane = W / panes, px = fract(vShop.x / pane) * pane;
+        float line = .025 + fw.x * .3, base = lobby ? .05 : .16;
+        float open = band(px, line, pane - line, fw.x) * band(vShop.y, base, H - .3, fw.y) * band(vShop.x, .1, W - .1, fw.x);
+        open *= 1. - (lobby ? .9 : .0) * band(vShop.y, 2.42, 2.48, fw.y);
+        vec3 view = normalize(vNightPosition - cameraPosition);
+        vec3 ray = vec3(dot(view, T), view.y, max(-dot(view, N), .02));
+        float rooms = max(1., floor(W / (H * 2.2) + .5)), span = W / rooms;
+        vec2 size = vec2(span, H), at = vec2(mod(vShop.x, span), vShop.y) / size * 2. - 1.;
+        if (mod(floor(vShop.x / span) + floor(seed * 2.), 2.) > .5) { at.x = -at.x; ray.x = -ray.x; }
+        vec3 inside = roomColor(vRoom.z, at, dFdx(vShop) / size * 2., dFdy(vShop) / size * 2., ray, size, 6.5);
+        vec3 metal = seed < .35 ? vec3(.3, .21, .12) : seed < .7 ? vec3(.05, .052, .056) : vec3(.55, .53, .49);
+        nightGlow = inside * ${SHOP_LIGHT.toFixed(2)} * open * (lobby ? .8 : .78);
+        nightGlow += vec3(1., .78, .5) * 2.2 * band(vShop.y, H - .1, H - .05, fw.y) * (lobby ? .4 : 1.);
+        diffuseColor.rgb = mix(metal, vec3(.01), open);
+        nightRoughness = mix(.28, .04, open);
       } else {
         float panes = max(2., floor(W / 1.35 + .5)), pane = W / panes;
         float px = fract(vShop.x / pane) * pane;
@@ -174,6 +210,41 @@ function createShops(dress: Dress, roomMap: THREE.Texture, lights: Lights): THRE
   });
   const quad = new THREE.PlaneGeometry(1, 1);
   return new THREE.Mesh(instanced(quad, list.length, { iPlace: place, iSize: extent, iMore: more }), material);
+}
+
+/** 저층부 상자와 산울타리. 앞면의 점포는 shops가 그린다. */
+function createBlocks(dress: Dress): THREE.Mesh {
+  const list = rows(dress.blocks, 8);
+  const material = lightByNight(new THREE.MeshStandardMaterial(), {
+    key: 'block',
+    vertexHead: `${PLACE}\nvarying vec2 vShop;\nflat varying float vStyle;`,
+    vertexNormal: 'objectNormal = turned(normal);',
+    vertexMain: `vStyle = iMore.x; vShop = abs(normal.y) > .5 ? position.xz * iSize.xz : vec2(dot(position.xz * iSize.xz, vec2(abs(normal.z), abs(normal.x))), (position.y + .5) * iSize.y);
+      transformed = turned(vec3(position.x * iSize.x, (position.y + .5) * iSize.y, position.z * iSize.z)) + iPlace.xyz;`,
+    fragmentHead: `varying vec2 vShop;\nflat varying float vStyle;\n${BAND}`,
+    surface: /* glsl */ `
+      vec2 fw = max(fwidth(vShop), 1e-4);
+      float stain = noise(vShop * vec2(1.1, .35) + vStyle * 9.) * .6 + noise(vShop * 4.3) * .4;
+      if (vStyle > 3.5) {
+        // 잎 덩어리
+        float leaf = noise(vShop * 17.) * .55 + noise(vShop * 39.) * .45;
+        diffuseColor.rgb = mix(vec3(.012, .022, .008), vec3(.09, .15, .045), smoothstep(.25, .8, leaf));
+        nightNormal = normalize(nightNormal + (hash32(floor(vShop * 24.)) - .5) * 1.1);
+        nightRoughness = .65;
+      } else {
+        vec2 size = vStyle < .5 ? vec2(1.2, .6) : vStyle < 1.5 ? vec2(.6, 3.) : vStyle < 2.5 ? vec2(.24, .08) : vec2(1.8, .9);
+        vec2 q = vShop / size + vec2(step(1., mod(vShop.y / size.y, 2.)) * .5 * step(1.5, vStyle) * step(vStyle, 2.5), 0.);
+        vec2 f = (.5 - abs(fract(q) - .5)) * size;
+        float seen = clamp(1.5 - max(fw.x / size.x, fw.y / size.y) * 3., 0., 1.);
+        float joint = mix(.93, mix(.55, 1., smoothstep(.0, .014, min(f.x, f.y))), seen);
+        vec3 paint = vStyle < .5 ? vec3(.62, .58, .5) : vStyle < 1.5 ? vec3(.12, .125, .135) : vStyle < 2.5 ? vec3(.34, .15, .09) : vec3(.42, .42, .4);
+        diffuseColor.rgb = paint * joint * mix(1., .8 + .4 * hash12(floor(q)), seen) * mix(.6, 1.1, stain);
+        nightRoughness = vStyle > .5 && vStyle < 1.5 ? .3 : .65;
+      }`,
+  });
+  return new THREE.Mesh(instanced(new THREE.BoxGeometry(1, 1, 1), list.length, {
+    iPlace: list.flatMap((b) => b.slice(0, 4)), iSize: list.flatMap((b) => [...b.slice(4, 7), 0]), iMore: list.flatMap((b) => [b[7], 0, 0, 0]),
+  }), material);
 }
 
 function createScreens(dress: Dress, map: THREE.Texture, lights: Lights): THREE.Mesh {
@@ -354,40 +425,122 @@ const propMaterial = () => lightByNight(new THREE.MeshStandardMaterial({ side: T
   vertexMain: 'vPaint = color; vFinish = vec2(uv.x, uv.y);',
   fragmentHead: 'varying vec4 vPaint;\nvarying vec2 vFinish;',
   surface: `diffuseColor.rgb = vPaint.rgb * mix(1., .75, noise(vNightPosition.xz * 3. + vNightPosition.y * 2.));
-    nightRoughness = max(vFinish.x * .85, .06); metalnessFactor = 1. - vFinish.y; nightGlow = vPaint.rgb * vPaint.a * 14.;`,
+    nightRoughness = max(vFinish.x * .85, .06); metalnessFactor = 1. - vFinish.y; nightGlow = vPaint.rgb * vPaint.a * (vPaint.a > .99 && vPaint.g > .6 && vPaint.r > .9 ? 60. : 14.); // 가로등은 번져 보이게 더 밝다`,
 });
 
-/** 사람: 정점 색 r 상의, g 하의, b 피부, 나머지는 머리·신발·가방. 인스턴스마다 색을 고른다. */
+/**
+ * 사람: 정점 색 r 상의, g 하의, b 피부, 나머지는 a에 따라 머리카락 0, 신발 .5, 가방 1. 옷과 색은 인스턴스마다 고른다.
+ * vRest는 자세를 잡기 전의 위치(x, 높이, 앞뒤, 목에서 잰 높이)라 무늬가 몸에 붙어 움직인다. 사람의 앞은 −z다.
+ */
+const PERSON_VARYINGS = 'varying vec4 vPaint;\nflat varying vec4 vTint;\nvarying vec4 vRest;';
 const CLOTHES = /* glsl */ `
-  vec3 pickTop(float t) { float k = floor(t * 9.); return k < 1. ? vec3(.02, .022, .03) : k < 2. ? vec3(.55, .53, .48) : k < 3. ? vec3(.05, .07, .13) : k < 4. ? vec3(.3, .21, .12) : k < 5. ? vec3(.12, .13, .14) : k < 6. ? vec3(.36, .05, .05) : k < 7. ? vec3(.7, .7, .7) : k < 8. ? vec3(.12, .16, .1) : vec3(.03); }
-  vec3 pickBottom(float t) { float k = floor(t * 4.); return k < 1. ? vec3(.02, .022, .028) : k < 2. ? vec3(.05, .075, .14) : k < 3. ? vec3(.2, .17, .13) : vec3(.07); }
+  ${PERSON_VARYINGS}
+  vec3 pickTop(float t) { float k = floor(t * 13.); return k < 1. ? vec3(.05, .055, .075) : k < 2. ? vec3(.42, .4, .36) : k < 3. ? vec3(.08, .11, .2) : k < 4. ? vec3(.3, .21, .12) : k < 5. ? vec3(.13, .14, .15) : k < 6. ? vec3(.32, .05, .05) : k < 7. ? vec3(.46, .46, .47) : k < 8. ? vec3(.12, .16, .1) : k < 9. ? vec3(.07, .065, .065) : k < 10. ? vec3(.36, .27, .1) : k < 11. ? vec3(.22, .3, .38) : k < 12. ? vec3(.33, .2, .24) : vec3(.2, .19, .17); }
+  vec3 pickBottom(float t) { float k = floor(t * 7.); return k < 1. ? vec3(.05, .052, .062) : k < 2. ? vec3(.05, .075, .14) : k < 3. ? vec3(.2, .17, .13) : k < 4. ? vec3(.07) : k < 5. ? vec3(.13, .19, .28) : k < 6. ? vec3(.17, .17, .18) : vec3(.12, .08, .06); }
+  /** 가운데가 0이고 반폭이 w인 줄. 화소보다 가늘면 그만큼 옅어진다. */
+  float line_(float d, float w) { float f = fwidth(d) + 1e-4; return smoothstep(w + f, w - f * .3, abs(d)) * min(1., w * 2.2 / f); }
 `;
-const personSurface = `
-  vec3 cloth = pickTop(vTint.x) * vPaint.r + pickBottom(vTint.y) * vPaint.g + mix(vec3(.5, .29, .19), vec3(.68, .43, .31), vTint.z) * vPaint.b;
-  float other = max(0., 1. - vPaint.r - vPaint.g - vPaint.b);
-  diffuseColor.rgb = cloth + vec3(.022, .017, .014) * other;
-  nightRoughness = mix(.85, .5, max(other, vPaint.b));`;
+const personSurface = /* glsl */ `
+  vec3 at = vRest.xyz;
+  float neck = vRest.w, ax = abs(at.x);
+  float dice = fract(vTint.x * 57.31 + vTint.y * 31.77), dice2 = fract(vTint.y * 91.7 + vTint.z * 17.3);
+  float torso = vPaint.r, legs = vPaint.g, bare = vPaint.b, other = max(0., 1. - torso - legs - bare);
+  bool ahead = at.z < .01;
+  // ── 상의: 여밈, 깃, 주머니, 무늬
+  vec3 cloth = pickTop(vTint.x);
+  vec3 shirt = dice2 < .4 ? vec3(.45) : dice2 < .7 ? vec3(.06, .065, .08) : vec3(.3, .24, .2);
+  if (dice > .8) cloth = mix(cloth, shirt, .55 * step(.5, fract(at.y / .07)) * step(neck, -.05));
+  else if (dice > .68) cloth *= 1. - .32 * (step(.5, fract(at.x / .06)) + step(.5, fract(at.y / .06)));
+  float mid = step(ax, .13);
+  if (ahead && dice < .68) {
+    float open = step(neck, .02) * smoothstep(.006, -.006, ax - clamp((neck + .27) * .3, 0., .075));
+    cloth = mix(cloth, shirt, open);
+    cloth *= 1. - .5 * line_(ax - clamp((neck + .27) * .3, 0., .075), .006) * step(neck, .0) * step(-.27, neck);
+    cloth *= 1. - .55 * line_(at.x, .005) * step(neck, -.27);
+    vec2 button = vec2(at.x - .022, (fract(neck / .12) - .5) * .12);
+    cloth = mix(cloth, cloth * 2.2 + .04, smoothstep(.012, .007, length(button)) * step(neck, -.27) * step(dice, .4));
+    cloth *= 1. - .5 * line_(at.y - 1.0 + (ax - .12) * .5, .007) * step(.075, ax) * step(ax, .165);
+  }
+  if (!ahead) cloth *= 1. - .3 * line_(at.x, .004) * mid - .22 * line_(neck + .13, .006) * step(ax, .17);
+  float collar = smoothstep(-.085, -.07, neck) * smoothstep(.03, .0, neck) * mid;
+  cloth = mix(cloth, dice < .4 ? cloth * .5 : cloth * 1.35 + .015, collar * .8);
+  cloth *= 1. - .6 * line_(at.y - 1.03, .018) * step(.35, dice) * step(dice, .55) * step(ax, .19); // 허리띠
+  // ── 하의: 옆선과 주름선
+  vec3 trousers = pickBottom(vTint.y);
+  trousers *= 1. - .35 * line_(ax - .11, .004);
+  // ── 옷 주름. 늘어진 곳은 세로로, 굽는 곳은 비스듬히 잡힌다.
+  float drape = noise(vec2(at.x * 26. + at.z * 19. + dice * 40., at.y * 3.2)), crease = noise(vec2(at.x * 11. + at.y * 9. + dice2 * 30., at.y * 17. - at.z * 9.));
+  float hang = smoothstep(1.1, .8, at.y), fold = mix(crease, drape, .3 + .6 * hang), covered = clamp(torso + legs, 0., 1.);
+  // ── 살갗과 얼굴
+  vec3 skin = mix(vec3(.46, .27, .18), vec3(.66, .43, .32), vTint.z);
+  if (neck > .03 && ahead) {
+    float eye = smoothstep(.019, .008, abs(ax - .032)) * smoothstep(.0095, .004, abs(neck - .152));
+    float brow = smoothstep(.024, .013, abs(ax - .033)) * line_(neck - .172, .0035);
+    float socket = smoothstep(.034, .0, length(vec2(ax - .032, (neck - .157) * 1.3)));
+    float mouth = smoothstep(.026, .014, ax) * line_(neck - .088, .0035);
+    float under = smoothstep(.02, .01, ax) * line_(neck - .117, .004);
+    skin *= 1. - .3 * socket - .28 * smoothstep(.055, .085, ax) - .35 * under;
+    skin = mix(skin, vec3(.02, .014, .012), max(eye, brow * .75));
+    skin = mix(skin, vec3(.32, .1, .09), mouth * .85);
+    skin *= mix(vec3(1.), vec3(1.12, .92, .9), smoothstep(.03, .0, length(vec2(ax - .045, neck - .115))));
+  }
+  skin *= 1. - .5 * smoothstep(.055, .03, neck) * step(-.1, neck);
+  // ── 머리카락, 신발, 가방
+  float strand = noise(vec2(atan(at.x, at.z) * 13., neck * 5.)) * .6 + noise(vec2(atan(at.x, at.z) * 37., neck * 9.)) * .4;
+  vec3 hair = dice2 < .5 ? vec3(.014, .012, .012) : dice2 < .75 ? vec3(.035, .02, .012) : dice2 < .93 ? vec3(.09, .048, .024) : vec3(.2, .19, .18);
+  hair = hair * (.45 + 1.3 * strand) + vec3(.03, .028, .03) * strand * smoothstep(.05, .0, abs(neck - .215));
+  vec3 shoe = dice < .35 ? vec3(.4, .39, .37) : dice < .7 ? vec3(.022, .02, .022) : vec3(.13, .07, .04);
+  shoe = mix(shoe, dice < .7 ? vec3(.42) : vec3(.03), smoothstep(.022, .014, at.y));
+  vec3 bag = dice2 < .3 ? vec3(.16, .085, .045) : dice2 < .55 ? vec3(.035, .036, .042) : dice2 < .8 ? vec3(.05, .07, .13) : vec3(.36, .3, .22);
+  bag *= 1. - .5 * line_(fract(at.y / .15) * .15 - .075, .005);
+  float kind = vPaint.a / max(other, .25);
+  vec3 rest = kind < .25 ? hair : kind < .75 ? shoe : bag;
+  if (other < .5 && kind > .25) rest = vPaint.a > .75 ? bag : shoe;
+  diffuseColor.rgb = (cloth * torso + trousers * legs) * mix(.62, 1.2, fold) + skin * bare + rest * other;
+  // 밑단·소매·허리처럼 두 천이 만나는 곳의 그늘
+  diffuseColor.rgb *= 1. - .5 * clamp(4. * torso * (1. - torso), 0., 1.) - .25 * clamp(4. * legs * (1. - legs), 0., 1.);
+  // 접힌 곳은 법선도 꺾어 빛을 다르게 받게 한다.
+  vec3 dx = dFdx(vNightPosition), dy = dFdy(vNightPosition), r1 = cross(dy, nightNormal), r2 = cross(nightNormal, dx);
+  float det = dot(dx, r1), relief = (fold * covered + strand * .5 * step(kind, .25) * other) * .02;
+  vec3 slope = sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2);
+  nightNormal = normalize(nightNormal * abs(det) - clamp(slope, -abs(det), abs(det)));
+  float fabric = dice < .3 ? .42 : dice < .65 ? .95 : .75; // 나일론, 모직, 면
+  nightRoughness = mix(mix(.5, kind < .25 ? .38 : .3, other), fabric, covered);`;
+
+/** 거리의 빛이 오는 쪽을 조명 지도의 기울기에서 구한다. 매장을 향한 면은 밝고 등진 면은 어두우며, 매장에서 멀수록 약하다. */
+const personLight = `{
+  vec2 at = vNightPosition.xz;
+  #define LIT(x, z) dot(textureLod(uLightMap, (at + vec2(x, z) - uLightRect.xy) * uLightRect.zw, 0.).rgb, vec3(.3, .5, .2))
+  vec2 slope = vec2(LIT(2.5, 0.) - LIT(-2.5, 0.), LIT(0., 2.5) - LIT(0., -2.5));
+  vec3 toward = normalize(vec3(slope.x, LIT(0., 0.) * .22 + .001, slope.y));
+  vec3 key = streetIrradiance(vNightPosition + vec3(toward.x, 0., toward.z) * 1.5, vec3(0., 1., 0.));
+  key /= 1. + dot(key, vec3(.3, .5, .2)) * .12;
+  float lit = saturate(dot(nightNormal, toward) * .8 + .2);
+  float rim = 1. - saturate(dot(nightNormal, normalize(cameraPosition - vNightPosition)));
+  reflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseColor) * key * (lit * lit * 1.05 + .3 + .16 * nightNormal.y) + material.diffuseColor * vec3(.14, .13, .16) + key * lit * rim * rim * rim * .015;
+}`;
 
 function personMaterial(): THREE.MeshStandardMaterial {
   return lightByNight(new THREE.MeshStandardMaterial(), {
-    key: 'person',
-    vertexHead: 'attribute vec4 color;\nattribute vec4 aTint;\nvarying vec4 vPaint;\nflat varying vec4 vTint;',
-    vertexMain: 'vPaint = color; vTint = aTint;',
-    fragmentHead: `varying vec4 vPaint;\nflat varying vec4 vTint;\n${CLOTHES}`,
+    key: 'person', street: 0,
+    vertexHead: `attribute vec4 color;\nattribute vec4 aTint;\nattribute vec2 uv1;\n${PERSON_VARYINGS}`,
+    vertexMain: 'vPaint = color; vTint = aTint; vRest = vec4(uv, uv1);',
+    fragmentHead: CLOTHES,
     surface: personSurface,
+    light: personLight,
   });
 }
 
 /** 걷는 사람. 프레임별 정점 위치와 법선을 텍스처에 담아 정점 셰이더에서 섞는다. */
 function walkerMaterial(clip: THREE.Texture, frames: number): THREE.MeshStandardMaterial {
   return lightByNight(new THREE.MeshStandardMaterial(), {
-    key: 'walker',
+    key: 'walker', street: 0,
     uniforms: { uClip: { value: clip }, uFrames: { value: frames } },
     vertexHead: /* glsl */ `
       attribute vec4 color;
       attribute vec4 aTint;
-      varying vec4 vPaint;
-      flat varying vec4 vTint;
+      attribute vec2 uv1;
+      ${PERSON_VARYINGS}
       uniform highp sampler2D uClip;
       uniform float uFrames;
       uniform float uTime;
@@ -396,9 +549,10 @@ function walkerMaterial(clip: THREE.Texture, frames: number): THREE.MeshStandard
       float step_ = (uTime * aTint.w * .72 + aTint.x * 7.) * uFrames;
       float whole = floor(step_), part = step_ - whole;
       objectNormal = normalize(mix(clip(whole, 1).xyz, clip(whole + 1., 1).xyz, part));`,
-    vertexMain: 'transformed = mix(clip(whole, 0).xyz, clip(whole + 1., 0).xyz, part); vPaint = color; vTint = aTint;',
-    fragmentHead: `varying vec4 vPaint;\nflat varying vec4 vTint;\n${CLOTHES}`,
+    vertexMain: 'transformed = mix(clip(whole, 0).xyz, clip(whole + 1., 0).xyz, part); vPaint = color; vTint = aTint; vRest = vec4(uv, uv1);',
+    fragmentHead: CLOTHES,
     surface: personSurface,
+    light: personLight,
   });
 }
 
@@ -416,7 +570,7 @@ function sidewalkAt(course: CourseData, s: number, offset: number, out: THREE.Ve
   return Math.atan2(dx, dz);
 }
 
-export async function createDress(course: CourseData, lettering: THREE.MeshStandardMaterial, trees: [number, number, number][], roomMap: THREE.Texture): Promise<StreetDress> {
+export async function createDress(course: CourseData, lettering: THREE.MeshStandardMaterial, roomMap: THREE.Texture): Promise<StreetDress> {
   const loadModel = async (name: string) => new GLTFLoader().parseAsync(await (await download(`models/street/${name}`)).arrayBuffer(), '');
   const [dress, signMap, screenMap, propFile, peopleFile, walkerIndex, walkerData] = await Promise.all([
     download('data/dress.json').then((r) => r.json() as Promise<Dress>),
@@ -431,6 +585,7 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
   add(root, createSigns(dress, signMap, lights), 'signs');
   add(root, createShops(dress, roomMap, lights), 'shops');
   add(root, createScreens(dress, screenMap, lights), 'screens');
+  add(root, createBlocks(dress), 'blocks');
   add(root, createPaint(dress, course, signMap, lettering), 'paint', false);
 
   const shapes = (scene: THREE.Group) => {
@@ -451,7 +606,7 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
   const props = shapes(propFile.scene);
   const material = propMaterial();
   const reach: Record<string, number> = { guardpipe: 130, bollard: 90, barricade: 140, post: 120, ac_unit: 110, taxi: 260, lamp: 420, utility_pole: 220, conduit: 160, downpipe: 160 };
-  const mirrored = new Set(['lamp', 'taxi', 'barricade', 'signal_go', 'antenna', 'gantry', 'tube', 'hoarding']);
+  const mirrored = new Set(['taxi', 'barricade', 'signal_go', 'gantry', 'tube', 'hoarding']);
   for (const [name, list] of Object.entries(dress.props)) {
     const spots = rows(list, 5).map(([x, y, z, yaw, scale]) => ({ x, y, z, matrix: matrixAt(x, y, z, yaw, scale) }));
     scatter(new Scatter(props.get(name)!, material, spots, 0, reach[name] ?? 420), name, mirrored.has(name));
@@ -459,21 +614,23 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
       for (const [x, y, z] of rows(list, 5)) lights.push(x, y + 4.4, z, 0, 0, 0, 70, 74, 76, 1);
     }
     if (name === 'lamp') {
-      for (const [x, y, z, yaw] of rows(list, 5)) lights.push(x + Math.sin(yaw) * 2.2, y + 8.6, z + Math.cos(yaw) * 2.2, 0, 0, 0, 230, 190, 140, 1);
+      for (const [x, y, z, yaw] of rows(list, 5)) lights.push(x + Math.sin(yaw) * 2.2, y + 8.6, z + Math.cos(yaw) * 2.2, 0, 0, 0, 340, 282, 208, 1);
     }
   }
 
   // ── 가로수 ──
   const leafy = treeMaterial();
-  const planted = trees.map(([x, y, z]) => {
-    const variety = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
-    return { x, y, z, matrix: matrixAt(x, y, z, variety * Math.PI * 2, 0.85 + variety * 0.35) };
-  });
+  const planted = (list: number[]) => rows(list, 4).map(([x, y, z, scale]) => ({ x, y, z, matrix: matrixAt(x, y, z, ((x * 12.9898 + z * 78.233) % 1) * Math.PI * 2, scale) }));
   // 가까운 것의 노면 반사에는 단순한 모양을 쓴다.
-  const simple = treeGeometry(80, 2.4);
-  scatter(new Scatter(treeGeometry(270, 1.4), leafy, planted, 0, 60), 'trees', false);
-  scatter(new Scatter(simple, leafy, planted, 0, 60), 'trees_mirrored').layers.set(REFLECTED);
-  scatter(new Scatter(simple, leafy, planted, 60, 450), 'trees_far');
+  const plant = (name: string, list: number[], near: THREE.BufferGeometry, simple: THREE.BufferGeometry) => {
+    const spots = planted(list);
+    scatter(new Scatter(near, leafy, spots, 0, 60), name, false);
+    scatter(new Scatter(simple, leafy, spots, 0, 60), `${name}_mirrored`).layers.set(REFLECTED);
+    scatter(new Scatter(simple, leafy, spots, 60, 450), `${name}_far`);
+  };
+  plant('trees', dress.trees, treeGeometry(270, 1.4), treeGeometry(80, 2.4));
+  // 느티나무는 1.5배 넘게 키우므로 잎 판을 잘게 나눈다.
+  plant('zelkovas', dress.zelkovas, treeGeometry(520, 1.05, 5), treeGeometry(130, 1.9, 5));
 
   const trains = createTrains(props.get('train')!, material);
   root.add(trains.mesh);
@@ -489,13 +646,17 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
 
   // ── 서 있는 사람과 우산 ──
   const bodies = shapes(peopleFile.scene);
-  const names = ['man_jacket', 'man_coat', 'man_hood', 'woman_coat', 'woman_skirt', 'woman_jacket'].flatMap((n) => [`${n}_umbrella`, `${n}_phone`]);
+  const names = ['man_jacket', 'man_coat', 'man_hood', 'woman_coat', 'woman_skirt', 'woman_jacket'].flatMap((n) => [`${n}_umbrella`, `${n}_idle`]);
   const people = rows(dress.people, 6);
   const skin = personMaterial();
   const chance = (seed: number, k: number) => Math.abs(Math.sin(seed * 91.7 + k * 47.3) * 43758.5453) % 1;
+  /** 사람의 키. */
+  const standing = (seed: number) => 0.93 + chance(seed, 4) * 0.13;
+  /** 체격. 키는 두고 몸의 폭만 바꾼다. */
+  const build = (seed: number) => new THREE.Matrix4().makeScale(0.94 + chance(seed, 5) * 0.16, 1, 0.94 + chance(seed, 6) * 0.2);
   names.forEach((name, variant) => {
     const spots = people.filter((p) => p[4] === variant).map(([x, y, z, yaw, , seed]) => ({
-      x, y, z, matrix: matrixAt(x, y, z, yaw, 0.94 + chance(seed, 4) * 0.1), tint: [chance(seed, 1), chance(seed, 2), chance(seed, 3), 0],
+      x, y, z, matrix: matrixAt(x, y, z, yaw, standing(seed)).multiply(build(seed)), tint: [chance(seed, 1), chance(seed, 2), chance(seed, 3), 0],
     }));
     if (!spots.length) return;
     const far = bodies.get(`${name}_lod`)!;
@@ -503,23 +664,48 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
     scatter(new Scatter(far, skin, spots, 0, 24), `${name}_mirrored`).layers.set(REFLECTED);
     scatter(new Scatter(far, skin, spots, 24, 130), `${name}_far`);
   });
+  // ── 발밑의 그늘 ──
+  const footprint = new THREE.PlaneGeometry(1.1, 0.95).rotateX(-Math.PI / 2).translate(0, 0.012, 0);
+  const shade = lightByNight(new THREE.MeshStandardMaterial({ color: '#000', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), {
+    key: 'footprint',
+    vertexHead: 'varying vec2 vFoot;\nvarying float vHalo;', fragmentHead: 'varying vec2 vFoot;\nvarying float vHalo;',
+    // 크게 키운 것은 가로등의 빛무리다. 드로우콜을 아끼려고 그늘과 한 묶음으로 그리며 늘 카메라를 본다.
+    vertexMain: 'vFoot = uv * 2. - 1.; vHalo = step(1.5, instanceMatrix[1].y); if (vHalo > .5) transformed = transpose(mat3(viewMatrix)) * vec3(vFoot, 0.);',
+    surface: 'float near = length(vFoot * vec2(1.25, 1.)); diffuseColor.a = .3 * smoothstep(1., .0, length(vFoot)) + .5 * smoothstep(.5, .1, near); if (vHalo > .5) { float ring = max(1. - length(vFoot), 0.); diffuseColor.a = .21 * ring * ring; nightGlow = vec3(2.6, 2.05, 1.35); }',
+    light: 'reflectedLight.indirectDiffuse *= 0.; reflectedLight.indirectSpecular *= 0.;',
+  });
+  scatter(new Scatter(footprint, shade, people.map(([x, y, z, yaw]) => ({ x, y, z, matrix: matrixAt(x, y, z, yaw) })), 0, 45), 'shades', false);
   const vinyl = lightByNight(new THREE.MeshStandardMaterial({ color: '#dfe9ee', roughness: 0.12, transparent: true, side: THREE.DoubleSide, depthWrite: false }), {
     key: 'vinyl',
-    vertexHead: 'attribute float aSolid;\nvarying vec3 vRib;',
-    vertexMain: 'vRib = vec3(position.xz, aSolid);',
-    fragmentHead: 'varying vec3 vRib;',
+    vertexHead: 'attribute float aSolid;\nattribute vec4 color;\nvarying vec3 vRib;\nvarying vec3 vPaint;',
+    vertexMain: 'vRib = vec3(position.xz, aSolid); vPaint = color.rgb;',
+    fragmentHead: 'varying vec3 vRib;\nvarying vec3 vPaint;',
     surface: /* glsl */ `
       if (vRib.z < .5) {
-        // 비스듬히 보이는 가장자리와 살이 있는 여덟 줄은 더 불투명하다.
-        float edge = pow(1. - abs(dot(normalize(vNightNormal), normalize(cameraPosition - vNightPosition))), 2.);
-        float w = max(fwidth(length(vRib.xy)) * 1.5, .008);
-        float turn = atan(vRib.y, vRib.x) / .785398, rib = abs(turn - floor(turn + .5)) * .785398 * length(vRib.xy);
-        diffuseColor.a = mix(.2, .5, edge) + .4 * clamp(1.5 - rib / w, 0., 1.) * .008 / w;
-      }`,
+        // 비닐은 맑고, 테두리의 흰 단과 어두운 살 여덟 줄이 갓의 모양을 그린다. 겹쳐도 하얗게 쌓이지 않도록 막은 옅게 둔다.
+        vec3 n = normalize(vNightNormal), eye = normalize(cameraPosition - vNightPosition);
+        n *= sign(dot(n, eye));
+        float edge = pow(1. - dot(n, eye), 3.), out_ = length(vRib.xy);
+        float turn = atan(vRib.y, vRib.x) / .785398, rib = abs(turn - floor(turn + .5)) * .785398 * out_;
+        float w = fwidth(out_) + fwidth(rib) * .5 + .001;
+        float hem = smoothstep(.488 - w, .5, out_) * min(1., .03 / w), spoke = clamp((.007 + w * .6 - rib) / w, 0., 1.) * min(1., .02 / w);
+        diffuseColor.rgb = mix(vec3(.5, .54, .57), vec3(.72, .75, .77), hem);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .13, .14), spoke * .85);
+        diffuseColor.a = max(max(.1 + .22 * edge, hem * .7), spoke * .7);
+        // 젖은 비닐에 비친 거리의 빛
+        vec3 bounce = reflect(-eye, n);
+        nightGlow = streetIrradiance(vNightPosition + vec3(bounce.x, 0., bounce.z) * 5., vec3(0., 1., 0.)) * .02 * smoothstep(.35, .8, noise(vRib.xy * 7. + vNightPosition.xz)) * (1. + 3. * edge);
+      } else diffuseColor.rgb = vPaint;`,
   });
-  // 우산을 든 손의 위치(tools/city/look/people.py의 자세). 사람의 앞은 +Z다.
-  const hand = new THREE.Matrix4().makeTranslation(-0.17, 1.17, 0.3);
-  const covered = people.filter((p) => p[4] % 2 === 0).map(([x, y, z, yaw]) => ({ x, y, z, matrix: matrixAt(x, y, z, yaw).multiply(hand) }));
+  // 우산을 쥔 주먹의 위치(people.glb에서 잰 값, 남자와 여자). 갓이 머리 위에 오도록 대를 기울인다. 사람의 앞은 +Z다.
+  const [manGrip, womanGrip] = [[-0.3, 1.385, 0.19], [-0.321, 1.32, 0.187]].map(([x, y, z]) => {
+    // 갓은 손에서 0.9m 위에 있다.
+    const tilt = new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(-x, 0.86, 0.02 - z).normalize());
+    return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), tilt, new THREE.Vector3(1, 1, 1)).multiply(new THREE.Matrix4().makeTranslation(0, -0.06, 0));
+  });
+  const covered = people.filter((p) => p[4] % 2 === 0).map(([x, y, z, yaw, variant, seed]) => ({
+    x, y, z, matrix: matrixAt(x, y, z, yaw, standing(seed)).multiply(variant < 6 ? manGrip : womanGrip),
+  }));
   // 천, 살, 대를 한 덩어리로 묶어 언제나 함께 나타나게 한다. 먼 것의 살은 천의 셰이더가 그린다.
   const umbrella = (...parts: string[]) => {
     const pieces = parts.map((part, i) => {
@@ -536,8 +722,9 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
   const strolling = rows(dress.walkers, 6);
   const crowds = Object.entries(walkerIndex).map(([name, { vertices, indices, frames, offset }], variant) => {
     const color = new Uint8Array(walkerData, offset, vertices * 4);
-    const index = new Uint16Array(walkerData, offset + vertices * 4, indices);
-    let cursor = offset + vertices * 4 + Math.ceil((indices * 2) / 4) * 4;
+    const rest = Float32Array.from(new Int16Array(walkerData, offset + vertices * 4, vertices * 4), (v) => v / 1000);
+    const index = new Uint16Array(walkerData, offset + vertices * 12, indices);
+    let cursor = offset + vertices * 12 + Math.ceil((indices * 2) / 4) * 4;
     const data = new Float32Array(vertices * frames * 2 * 4);
     for (let f = 0; f < frames; f++) {
       const position = new Int16Array(walkerData, cursor, vertices * 4);
@@ -555,17 +742,24 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vertices * 3), 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(vertices * 3), 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(color, 4, true));
+    const restBuffer = new THREE.InterleavedBuffer(rest, 4);
+    geometry.setAttribute('uv', new THREE.InterleavedBufferAttribute(restBuffer, 2, 0));
+    geometry.setAttribute('uv1', new THREE.InterleavedBufferAttribute(restBuffer, 2, 2));
     geometry.setIndex(new THREE.BufferAttribute(index, 1));
     const list = strolling.filter((w) => w[5] === variant);
     const mesh = new THREE.InstancedMesh(geometry, walkerMaterial(clip, frames), Math.min(list.length, 90));
     const tint = new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 4), 4);
     geometry.setAttribute('aTint', tint);
     add(root, mesh, name, false);
-    return { mesh, list, tint };
+    return { mesh, list, tint, grip: name === 'walk_woman_coat' ? womanGrip : name === 'walk_man_coat' ? manGrip : null };
   });
   const strolls = crowds.reduce((sum, c) => sum + c.mesh.instanceMatrix.count, 0);
   const walkUmbrellas = [nearUmbrella, farUmbrella].map((shape) => new THREE.InstancedMesh(shape, vinyl, strolls));
   walkUmbrellas.forEach((mesh, i) => add(root, mesh, `walking_umbrellas${i}`));
+  const lamps = rows(dress.props.lamp, 5);
+  const shades = new THREE.InstancedMesh(footprint, shade, lamps.length + strolls);
+  lamps.forEach(([x, y, z, yaw], i) => shades.setMatrixAt(i, new THREE.Matrix4().makeScale(1.7, 1.7, 1.7).setPosition(x + Math.sin(yaw) * 2.2, y + 8.6, z + Math.cos(yaw) * 2.2)));
+  add(root, shades, 'walking_shades', false);
 
   const spot = new THREE.Vector3();
   const matrix = new THREE.Matrix4();
@@ -589,13 +783,14 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
       }
       for (const item of scatters) item.cull(camera, flat, reach);
       const umbrellas = [0, 0];
-      for (const { mesh, list, tint } of crowds) {
+      let shaded = lamps.length;
+      for (const { mesh, list, tint, grip } of crowds) {
         let count = 0;
         for (const walker of list) {
           const { x, z } = position.get(walker)!;
           const dx = x - camera.x, dz = z - camera.z, distance = Math.hypot(dx, dz);
-          // 40m 구간을 오가므로 구간의 가운데로 고르되 여유를 둔다.
-          if (count >= mesh.instanceMatrix.count || distance > 95 || (flat && dx * flat.x + dz * flat.z < distance * reach - 26)) continue;
+          // 40m 구간을 오가므로 구간의 가운데로 고르되 여유를 둔다. 구간 안에 들어와 있으면 가운데가 뒤에 있어도 앞에 사람이 있을 수 있다.
+          if (count >= mesh.instanceMatrix.count || distance > 95 || (flat && distance > 22 && dx * flat.x + dz * flat.z < distance * reach - 26)) continue;
           const [from, to, offset, speed, phase] = walker;
           // 구간의 끝에서 돌아선다.
           const span = to - from;
@@ -606,12 +801,16 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
           mesh.setMatrixAt(count, matrix);
           tint.setXYZW(count, chance(phase, 1), chance(phase, 2), chance(phase, 3), speed);
           count++;
+          shades.setMatrixAt(shaded++, matrix);
+          if (!grip) continue;
           const far = spot.distanceTo(camera) < UMBRELLA_DETAIL ? 0 : 1;
-          walkUmbrellas[far].setMatrixAt(umbrellas[far]++, matrix.multiply(hand));
+          walkUmbrellas[far].setMatrixAt(umbrellas[far]++, matrix.multiply(grip));
         }
         mesh.count = count;
         mesh.instanceMatrix.needsUpdate = tint.needsUpdate = true;
       }
+      shades.count = shaded;
+      shades.instanceMatrix.needsUpdate = true;
       walkUmbrellas.forEach((mesh, i) => {
         mesh.count = umbrellas[i];
         mesh.instanceMatrix.needsUpdate = true;

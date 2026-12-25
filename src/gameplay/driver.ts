@@ -131,7 +131,8 @@ export function createDriver(track: Track, line: RacingLine, spec: VehicleSpec, 
       if (backUp > 0) {
         backUp -= FIXED_DT;
         stuck = 0;
-        return { throttle: 0, brake: 1, steer: clamp(-error * 2, -1, 1), handbrake: false };
+        // 후진하며 붙은 회전을 미리 죽이지 않으면 코스 방향을 지나쳐 반대쪽 벽을 보게 된다.
+        return { throttle: 0, brake: 1, steer: clamp(car.yawRate - error * 2, -1, 1), handbrake: false };
       }
 
       // 뒤를 보고 있으면 크게 꺾어 돌아선다.
@@ -151,10 +152,8 @@ export function createDriver(track: Track, line: RacingLine, spec: VehicleSpec, 
         target = Math.min(target, clear ? Math.max(follow, CREEP_SPEED) : follow);
       }
       const excess = speed - target;
-      // 느릴 때 크게 꺾으면서 끝까지 밟으면 힘센 전륜구동차는 앞바퀴가 헛돌아 돌지 못한다.
-      const pedal = speed < 8 ? skill.throttle * (1 - 0.6 * Math.abs(steer)) : skill.throttle;
       return {
-        throttle: clamp(-excess * 0.6, 0, pedal),
+        throttle: clamp(-excess * 0.6, 0, skill.throttle),
         brake: excess > 0.5 ? clamp(excess * 0.4, 0, 1) : 0,
         steer,
         handbrake: false,

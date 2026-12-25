@@ -44,6 +44,8 @@ export interface RaceOptions {
   playerInput: InputSource | null;
   /** 메뉴에서 플레이어 차를 세워 둘 자리. 없으면 출발 그리드에 둔다. */
   menuSlot?: GridSlot;
+  /** 지금 구성의 차를 모두 그릴 수 있는지. false인 동안 출발을 미룬다. 없으면 늘 준비된 것으로 본다. */
+  ready?: () => boolean;
 }
 
 /** 화면에 드러나지 않는 차별 진행 정보. */
@@ -72,6 +74,7 @@ export class Race {
       loadProgress: 1,
       loadError: null,
       phase: 'menu',
+      startPending: false,
       paused: false,
       time: 0,
       raceTime: 0,
@@ -90,7 +93,9 @@ export class Race {
       this.lineUpForMenu();
     });
     commands.on('start', () => {
-      if (this.state.phase === 'menu' && this.state.loadProgress === 1) this.beginCountdown();
+      if (this.state.phase !== 'menu' || this.state.loadProgress < 1) return;
+      this.state.startPending = true;
+      this.startWhenReady();
     });
     commands.on('restart', () => {
       if (this.state.phase !== 'menu') this.beginCountdown();
@@ -114,7 +119,8 @@ export class Race {
     const { state } = this;
     if (state.paused) return;
     state.time += FIXED_DT;
-    if (state.phase === 'countdown') this.stepCountdown();
+    if (state.startPending) this.startWhenReady();
+    else if (state.phase === 'countdown') this.stepCountdown();
     else if (state.phase === 'racing' || (state.phase === 'finished' && !state.resultsFinal)) this.stepRacing();
   }
 
@@ -170,6 +176,12 @@ export class Race {
     const { course, track, menuSlot } = this.options;
     const { vehicles, playerIndex, selection } = this.state;
     if (menuSlot) Object.assign(vehicles[playerIndex], createVehicle(course, track, selection, playerIndex, menuSlot));
+  }
+
+  private startWhenReady(): void {
+    if (this.options.ready && !this.options.ready()) return;
+    this.state.startPending = false;
+    this.beginCountdown();
   }
 
   private beginCountdown(): void {

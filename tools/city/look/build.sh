@@ -1,6 +1,6 @@
 #!/bin/bash
 # 간판, 매장, 소품, 사람을 다시 만든다. bake.sh의 city.py 다음에 실행한다. 필요한 것: uv, node_modules, Chrome, Blender.
-# 매장·광고 사진(photos/)은 로컬 이미지 모델로 만들어 둔 것을 쓴다. 다시 만들려면 photos.py를 실행한다.
+# 매장·광고 사진(photos/)은 Gemini Neon으로 만들어 둔 것을 쓴다. 원본을 바꾸면 photos.py로 옮긴다.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 cd "$(dirname "$0")/../../.."

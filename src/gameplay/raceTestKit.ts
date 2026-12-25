@@ -8,9 +8,7 @@ import { createRng } from '../core/rng';
 import type { VehicleModelId } from '../core/vehicle';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import { Track } from '../physics/track';
-import { createDriver, type DriverSkill } from './driver';
 import { Race } from './race';
-import { RacingLine } from './racingLine';
 
 export const MODELS = Object.keys(VEHICLE_SPECS) as VehicleModelId[];
 
@@ -29,7 +27,7 @@ const EVENT_TYPES: (keyof GameEvents)[] = [
 
 export function createHarness(
   course: CourseData,
-  options: { seed?: number; model?: VehicleModelId; playerInput?: InputSource | null; menuSlot?: GridSlot } = {},
+  options: { seed?: number; model?: VehicleModelId; playerInput?: InputSource | null; menuSlot?: GridSlot; ready?: () => boolean } = {},
 ): Harness {
   const track = new Track(course);
   const events = new EventBus<GameEvents>();
@@ -42,6 +40,7 @@ export function createHarness(
     selection: { model: options.model ?? 'ioniq5n', color: '#c8ccd0' },
     playerInput: options.playerInput ?? null,
     menuSlot: options.menuSlot,
+    ready: options.ready,
   });
   return { race, track, commands, events, log };
 }
@@ -202,19 +201,4 @@ export function describeReport(r: RaceReport): string {
     `차 겹침 최대 ${(r.maxCarOverlap * 100).toFixed(1)}cm, 벽 충돌 ${r.wallHits}, 차 충돌 ${r.carHits}(최대 ${r.hardestHit.toFixed(1)} m/s), ` +
     `순위 변동 ${r.overtakes}, 최대 회전 ${r.maxSpin.toFixed(1)} rad/s | ${results}`
   );
-}
-
-/** 자동 운전보다 잘 모는 플레이어. */
-const EXPERT: DriverSkill = { corner: 0.86, brake: 0.76, throttle: 1, reaction: 0.15, boldness: 1 };
-
-/** 보통 실력(자동 운전)이나 숙련된 플레이어가 완주한 순위를 시드별로 모은다. */
-export function playerRanks(course: CourseData, model: VehicleModelId, expert: boolean): number[] {
-  return Array.from({ length: 8 }, (_, i) => {
-    const track = new Track(course);
-    const playerInput = expert ? createDriver(track, new RacingLine(track), VEHICLE_SPECS[model], EXPERT) : null;
-    const { race, commands } = createHarness(course, { seed: i + 1, model, playerInput });
-    commands.emit('start');
-    while (race.state.phase !== 'finished' && race.state.time < 400) race.step();
-    return race.state.vehicles[race.state.playerIndex].rank;
-  });
 }

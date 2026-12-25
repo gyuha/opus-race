@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Page } from 'playwright-core';
 import { launch, openPage, readCourse, requireGpu, ROOT, serve, waitForHook } from '../lib.ts';
 
-export const OUT = join(ROOT, '.cache/preview/slice/qa2');
+export const OUT = process.env.QA_OUT ?? join(ROOT, '.cache/preview/slice/qa2');
 export const course = readCourse();
 export const FROM = 375;
 export const TO = 985;

@@ -164,16 +164,16 @@ const FASCIAS: Fascia[] = [
   ['東都みらい信用金庫', 'ATM', '#0b6b55', '#fff', '#9fe0c0', 'Zen', 14],
   ['あおば不動産', '賃貸・売買・事業用', '#12a05a', '#fff', '#ffe600', 'Zen', 14],
   ['旅行 スカイトラベル', '国内・海外・格安航空券', '#0077c8', '#fff', '#ffe04a', 'Zen', 14],
-  ['メガネの明視堂', '一式 仕上がり30分', '#fff', '#1b2f86', '#e60012', 'Rounded', 13],
-  ['メガネのしずく', '度付きサングラス', '#0a0a0a', '#7ae0ff', '#fff', 'Zen', 13],
+  ['スマホの明視堂', '画面修理 30分', '#fff', '#1b2f86', '#e60012', 'Rounded', 13],
+  ['しずくモバイル', '格安スマホ・SIM', '#0a0a0a', '#7ae0ff', '#fff', 'Zen', 13],
   ['たい焼き 福ふく', '一丁焼き', '#f7efdc', '#a3271c', '#a3271c', 'Yuji', 11],
-  ['CREPE Lollipop', 'クレープ・タピオカ', '#ff8fbd', '#fff', '#fff36a', 'Pacifico', 8],
+  ['コスメ Lollipop', 'ネイル・コスメ', '#ff8fbd', '#fff', '#fff36a', 'Pacifico', 8],
   ['ハンバーガー BIG JACK', '100% BEEF', '#c8102e', '#fff', '#ffc72c', 'Righteous', 11],
   ['回転寿司 うみまる', '一皿 120円から', '#0a4fa0', '#fff', '#ff4a3a', 'Potta', 11],
-  ['花屋 みどりの窓', 'FLOWER SHOP', '#24573a', '#fff', '#ffd1dc', 'Kaisei', 6],
-  ['靴下と雑貨 ことり', 'zakka', '#fdf6e6', '#48617a', '#e8806a', 'Hachi', 4],
+  ['喫茶 みどりの窓', 'COFFEE', '#24573a', '#fff', '#ffd1dc', 'Kaisei', 6],
+  ['洋服と小物 ことり', 'boutique', '#fdf6e6', '#48617a', '#e8806a', 'Hachi', 4],
   ['無国籍食堂 サバイ', 'タイ・ベトナム料理', '#0f8a7a', '#ffe9a0', '#ff5a3a', 'Rock', 3],
-  ['パチスロ スター会館', '新台入替 本日10時', 'linear-gradient(#ffd400,#ff7a00)', '#d0001c', '#fff', 'Dela', 9],
+  ['ゲームのスター会館', 'プライズ新入荷', 'linear-gradient(#ffd400,#ff7a00)', '#d0001c', '#fff', 'Dela', 9],
   ['ベーカリー こむぎ', '焼きたてパン', '#c98a4a', '#fff8e8', '#5a3015', 'Kiwi', 6],
 ];
 FASCIAS.forEach(([main, sub, bg, fg, accent, face, room], i) => {
@@ -275,27 +275,30 @@ guide('guideJingu', ['原宿', 'Harajuku'], ['代々木公園', 'Yoyogi Park'], 
 guide('guideMeiji', ['新宿', 'Shinjuku'], ['代々木公園', 'Yoyogi Park'], ['青山', 'Aoyama']);
 guide('guideOmotesando', ['青山通り', 'Aoyama-dori Ave.'], ['千駄ヶ谷', 'Sendagaya'], ['渋谷', 'Shibuya']);
 guide('guideAoyama', ['渋谷', 'Shibuya'], ['西麻布', 'Nishi-Azabu'], ['神宮前', 'Jingumae'], '246');
+guide('guideAkasaka', ['南青山', 'Minami-Aoyama'], ['赤坂', 'Akasaka'], ['渋谷', 'Shibuya'], '246');
+guide('guideAoyamaWest', ['渋谷', 'Shibuya'], ['六本木', 'Roppongi'], ['表参道', 'Omotesando'], '246');
+guide('guideMiyamasuUe', ['渋谷駅', 'Shibuya Sta.'], ['恵比寿', 'Ebisu'], ['明治神宮', 'Meiji Jingu'], '246');
 const round = (id: string, body: string) => sprites.push({ id, kind: 'plate', w: 96, h: 96, html: `<svg width="96" height="96" viewBox="0 0 100 100">${body}</svg>` });
 round('limit40', '<circle cx="50" cy="50" r="49" fill="#fff"/><circle cx="50" cy="50" r="41" fill="none" stroke="#d0101c" stroke-width="11"/><text x="50" y="67" text-anchor="middle" font-family="Oswald" font-weight="600" font-size="46" fill="#0a3a90">40</text>');
 round('noStopping', '<circle cx="50" cy="50" r="49" fill="#fff"/><circle cx="50" cy="50" r="46" fill="#0a4aa0"/><g fill="none" stroke="#d0101c" stroke-width="9"><circle cx="50" cy="50" r="41"/><path d="M21 21 L79 79 M79 21 L21 79"/></g>');
-round('noEntry', '<circle cx="50" cy="50" r="49" fill="#fff"/><circle cx="50" cy="50" r="46" fill="#d0101c"/><rect x="18" y="41" width="64" height="18" fill="#fff"/>');
 round('crossing', '<path d="M50 3 L97 88 Q97 97 88 97 H12 Q3 97 3 88Z" fill="#fff"/><path d="M50 11 L90 88 H10Z" fill="#0a4aa0"/><path d="M50 26 L78 82 H22Z" fill="#fff"/><g stroke="#111" stroke-width="5" fill="none"><circle cx="51" cy="43" r="4" fill="#111"/><path d="M50 50 L48 64 L40 76 M48 64 L58 76 M42 56 L58 58"/></g>');
 const place = (id: string, ja: string, en: string, bg = '#fff', fg = '#111') => sprites.push({ id, kind: 'place', w: 256, h: 64, html: `<div style="width:256px;height:64px;background:${bg};color:${fg};border:3px solid ${fg};box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center">${fit(ja, 230, 34, font('Zen'))}${fit(en, 230, 18, `${font('Sans')};font-weight:700`)}</div>` });
 place('placeScramble', '渋谷駅前', 'Shibuya Sta.');
 place('placeMiyamasu', '宮益坂下', 'Miyamasuzaka-shita');
-place('placeJingu', '神宮通り', 'Jingu-dori Ave.', '#0a4aa0', '#fff');
-place('placeDogenzaka', '道玄坂', 'Dogenzaka St.', '#0a4aa0', '#fff');
 place('placeJingumae', '神宮前', 'Jingumae');
 place('placeOmotesando', '表参道', 'Omotesando');
+place('placeHills', '神宮前四丁目', 'Jingumae 4');
+place('placeAoyama5', '南青山五丁目', 'Minami-Aoyama 5');
+place('placeGakuin', '青山学院前', 'Aoyama-gakuin');
+place('placeMiyamasuUe', '宮益坂上', 'Miyamasuzaka-ue');
 
 // ── 특수한 것 ────────────────────────────────────────────────
 const wide = (id: string, w: number, h: number, html: string) => sprites.push({ id, kind: 'special', w, h, html });
 wide('centerGai', 768, 128, `<div style="width:768px;height:128px;background:linear-gradient(#0a2a7a,#1a5ad0);color:#fff;display:flex;align-items:center;justify-content:center;gap:26px;box-shadow:inset 0 0 0 6px #ffd84a">${fit('渋谷センター街', 480, 96, `${font('Dela')};text-shadow:0 0 14px #9ad0ff`)}<div>${fit('SHIBUYA', 180, 44, `${font('Righteous')};color:#ffd84a`)}${fit('CENTER-GAI', 180, 36, font('Righteous'))}</div></div>`);
-for (const digit of '109') wide(`tower${digit}`, 112, 160, `<div style="width:112px;height:160px;display:flex;align-items:center;justify-content:center">${fit(digit, 108, 156, `${font('Sans')};font-weight:900;color:#ff2a3a`)}</div>`);
+// 원통 탑의 글자. 'NEON'에 드는 글자를 한 번씩만 그린다.
+for (const letter of 'NEO') wide(`tower${letter}`, 112, 160, `<div style="width:112px;height:160px;display:flex;align-items:center;justify-content:center;font:700 184px 'Oswald';line-height:1;color:#ff2a3a"><span style="transform:translateY(-.045em)">${letter}</span></div>`);
 wide('station', 512, 72, `<div style="width:512px;height:72px;background:#f4f6f4;color:#1a1a1a;display:flex;align-items:center;justify-content:center;gap:20px;border-bottom:10px solid #2a9a4a;box-sizing:border-box">${fit('渋谷駅', 170, 50, font('Zen'))}${fit('Shibuya Station', 250, 36, `${font('Sans')};font-weight:700`)}</div>`);
 wide('parking', 96, 288, `<div style="width:96px;height:288px;background:#0a4ad0;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-around">${fit('P', 80, 96, `${font('Sans')};font-weight:900`)}<div style="background:#0a0a0a;padding:4px">${fit('空車', 66, 40, `${font('Dot')};color:#4aff6a`)}</div>${fit('24時間<br>20分 440円', 86, 70, `${font('Zen')};white-space:normal;text-align:center;line-height:1.3`)}</div>`);
-wide('koban', 160, 64, `<div style="width:160px;height:64px;background:#f8f8f6;color:#111;display:flex;align-items:center;justify-content:center;gap:12px">${fit('交番', 76, 48, font('Zen'))}${fit('KOBAN', 58, 30, `${font('Sans')};font-weight:800`)}</div>`);
-wide('taxi', 96, 32, `<div style="width:96px;height:32px;background:#111;display:flex;align-items:center;justify-content:center">${fit('空車', 80, 28, `${font('Dot')};color:#ff4a2a`)}</div>`);
 ['#d0101c', '#1a4ab0', '#f2f2f0', '#0a7a5a'].forEach((color, i) => {
   const drinks = ['#d0101c', '#1a4ab0', '#ffe04a', '#0a9a4a', '#5a2a10', '#ff8a2a', '#f4f4f4', '#7a3ab0', '#0aa0c0', '#1a1a1a'];
   const row = (warm: boolean) => `<div style="display:flex;gap:4px;align-items:flex-end;height:46px;padding:0 5px;background:#fdfeff">${Array.from({ length: 9 }, () => {
@@ -308,25 +311,88 @@ for (let i = 0; i < 6; i++) {
   const [text, bg, fg] = [['ラーメン', '#c4141a', '#fff'], ['営業中', '#0b6b3a', '#fff'], ['生ビール', '#ffcf1f', '#7a1a0a'], ['大売出し', '#e4007f', '#fff'], ['空室あり', '#0a6ad0', '#fff'], ['歳末セール', '#fff', '#d0001c']][i];
   sprites.push({ id: `banner${i}`, kind: 'banner', w: 80, h: 256, html: `<div style="width:80px;height:256px;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 5px ${fg}">${fit(text, 58, 226, font('Reggae'), true)}</div>` });
 }
+// 할인 수레 위의 표지
+for (const [i, [text, sub]] of [['特売', '本日限り'], ['半額', 'SALE'], ['お買得', '店内商品']].entries())
+  sprites.push({ id: `sale${i}`, kind: 'sale', w: 224, h: 72, html: `<div style="width:224px;height:72px;background:#ffe100;color:#d0001c;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 0 0 5px #d0001c">${fit(text, 122, 56, font('Dela'))}${fit(sub, 68, 24, `${font('Zen')};font-weight:700`)}</div>` });
 // 노면 글자: 한 줄에 두 글자. 놓을 때 세로로 길게 늘인다(tools/city/dress.py).
 for (const [id, text] of [['paint40', '40'], ['paintSlow', '徐行'], ['paintSchool', '学校'], ['paintCaution', '注意']]) {
   const html = `<div style="width:200px;height:118px;display:flex;align-items:center;justify-content:space-around;font:${text === '40' ? "700 118px 'Oswald'" : "700 94px 'Zen'"};line-height:1;color:#fff">${[...text].map((c) => `<span>${c}</span>`).join('')}</div>`;
   sprites.push({ id, kind: 'paint', w: 200, h: 118, html });
 }
+// ── 구역별 간판. 상호는 모두 가상이다 ─────────────────────────────────
+// 오모테산도: 벽에 붙인 작은 글자만. 바탕이 없어 벽이 그대로 보인다.
+const MAISONS: [string, string, string, number][] = [
+  ['AURELLINE', 'Serif', '#fff1d6', 12], ['VAL ORMEAU', 'Oswald', '#ffffff', 4], ['花澄 Kasumire', 'Shippori', '#ffe2b0', 12], ['TORREVANO', 'Serif', '#ffffff', 4],
+  ['HOSHIWA 星和', 'Shippori', '#fff1d6', 12], ['和菓子 初音', 'Shippori', '#ffffff', 6], ['NOIRVELLE', 'Oswald', '#ffe2b0', 4], ['SHIRAKIN 白金堂', 'Shippori', '#fff1d6', 12],
+  ['靴 あしおと', 'Shippori', '#ffffff', 7], ['喫茶 欅', 'Shippori', '#ffe2b0', 6], ['黒羽 KUROHANE', 'Shippori', '#ffffff', 4], ['鞄 ゆきのした', 'Shippori', '#fff1d6', 12],
+];
+MAISONS.forEach(([name, face, color, room], i) => sprites.push({
+  id: `maison${i}`, kind: 'maison', w: 320, h: 44, meta: { room },
+  html: `<div style="width:320px;height:44px;color:${color};display:flex;justify-content:center">${fit(name, 312, 40, `${font(face)};letter-spacing:.14em;font-weight:600`)}</div>`,
+}));
+// 아오야마도리: 건물 이름판과 쇼룸, 카페.
+const OFFICES: [string, string, string, string, number][] = [
+  ['青山みなもビル', 'AOYAMA MINAMO BLDG.', '#23262a', '#f2efe6', 15], ['北青山クレスト', 'KITA-AOYAMA CREST', '#4b4a45', '#f4f0e4', 15], ['青山イーストゲート', 'AOYAMA EAST GATE', '#1b2a38', '#ffffff', 15],
+  ['南青山テラス', 'MINAMI-AOYAMA TERRACE', '#3b332b', '#f6e6c8', 15], ['ひのき洋装店', 'HINOKI TAILOR', '#54412f', '#f3ead8', 4], ['響ジュエリー', 'JEWELRY SALON', '#101012', '#e8d5a4', 12],
+  ['喫茶 しろい音', 'COFFEE & LUNCH', '#1d4a48', '#f4f1ea', 6], ['珈琲 青い木', 'KISSATEN', '#22382f', '#f0e3c4', 6], ['あかり革工房', 'LEATHER STUDIO', '#2b2d31', '#ffd9a0', 12],
+  ['鞄 青猫堂', 'BAGS & LEATHER', '#26364f', '#f2efe6', 12], ['靴工房 あゆみ', 'SHOEMAKER', '#3a2a24', '#f4e6cf', 7],
+  ['仕立屋 千草', 'CHIGUSA TAILOR', '#2a3444', '#efe8d8', 4], ['織部シャツ店', 'ORIBE SHIRTS', '#e9e4d8', '#2b2b2b', 4], ['LINEN あさぎ', 'WEAR & LINEN', '#35544f', '#f4f0e4', 4],
+  ['喫茶 くるみ', 'COFFEE ROOM', '#4a2f22', '#f5e2c0', 6], ['むつき時計店', 'WATCH SALON', '#1c1c22', '#e2d2a8', 12], ['靴と革 つぐみ', 'SHOES', '#43402f', '#f3ecd6', 7],
+];
+OFFICES.forEach(([name, sub, bg, fg, room], i) => sprites.push({
+  id: `office${i}`, kind: 'office', w: 320, h: 56, meta: { room },
+  html: `<div style="width:320px;height:56px;background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center;justify-content:center">${fit(name, 300, 33, `${font('Zen')};font-weight:700`)}<i style="height:4px"></i>${fit(sub, 240, 11, `${font('Sans')};font-weight:600;letter-spacing:.1em`)}</div>`,
+}));
+// 메이지도리: 스니커즈, 빈티지, 카페.
+const SELECTS: Fascia[] = [
+  ['SOLE KITCHEN', 'SNEAKERS', '#101010', '#f4f4f0', '#ff5a1f', 'Bebas', 7], ['古着屋 ミルク倉庫', 'used & vintage', '#f3ead6', '#7a2f1d', '#2f6b5a', 'Rock', 5], ['TAPE DECK VINTAGE', '70s–90s', '#e2572b', '#fff3d8', '#1f2b4d', 'Righteous', 5],
+  ['原宿 スニーカー研究所', 'KICKS LAB', '#ffffff', '#111111', '#0a6ad0', 'Dela', 7], ['GREEN PORCH COFFEE', 'roaster', '#1f4a3a', '#f4ecd6', '#e9b44c', 'Righteous', 6], ['SKATE HANGAR', 'street wear', '#1d2a6b', '#ffe14a', '#ff5fa2', 'Bebas', 4],
+  ['洋服屋 もくもく', 'WEAR', '#cfe3ea', '#23384a', '#e8806a', 'Kiwi', 4], ['焼き菓子 PONPON', 'bake · coffee', '#ff8fbd', '#ffffff', '#fff36a', 'Mochiy', 6], ['INDIGO MILL', 'denim & repair', '#17264a', '#f5efe0', '#c98a3a', 'Bebas', 5], ['Petit Marché', 'cosmetics', '#f7e3dc', '#5a2a3a', '#c9a13a', 'Pacifico', 8],
+];
+SELECTS.forEach(([main, sub, bg, fg, accent, face, room], i) => sprites.push({
+  id: `select${i}`, kind: 'select', w: 448, h: 72, meta: { room },
+  html: `<div style="width:448px;height:72px;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;gap:14px">${fit(main, 316, 52, font(face))}<div style="color:${accent};display:flex">${fit(sub, 84, 26, `${font('Zen')};font-weight:700`)}</div></div>`,
+}));
+// ── 오모테산도와 아오야마도리의 거리 시설. 지명만 실제이고 빌딩과 입주사, 점포는 가상이다 ──────────────
+const street = (id: string, kind: string, w: number, h: number, html: string, meta?: Record<string, unknown>) => sprites.push({ id, kind, w, h, html, meta });
+// 가로등에 다는 상점가 깃발
+for (const [id, text, sub, bg, fg] of [['flagOmotesando', '表参道', '欅並木', '#f0ead8', '#1f5a36'], ['flagAoyama', '青山通り', '商店会', '#1d3f73', '#f2efe6']])
+  street(id, 'flag', 112, 320, `<div style="width:112px;height:320px;background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center;justify-content:space-evenly">${fit(text, 84, 240, `${font('Shippori')};font-weight:700`, true)}${fit(sub, 90, 30, `${font('Zen')};font-weight:700`)}</div>`);
+// 정류장 표지: 둥근 머리표, 이름, 시각표
+['神宮前五丁目', '表参道', '南青山五丁目', '青山学院前', '渋谷二丁目'].forEach((name, i) => {
+  const lines = Array.from({ length: 6 }, (_, k) => `<i style="display:block;height:3px;margin:4px 0;background:repeating-linear-gradient(90deg,#445 0 6px,#fff 6px ${11 + k % 3}px)"></i>`).join('');
+  street(`busstop${i}`, 'busstop', 112, 320, `<div style="width:112px;height:320px;background:#f3f3ee;color:#15304f;display:flex;flex-direction:column;align-items:center"><div style="width:112px;height:50px;background:#1b6b4a;color:#fff;display:flex;align-items:center;justify-content:center">${fit('バスのりば', 100, 34, `${font('Zen')};font-weight:700`)}</div>${fit(name, 80, 206, `${font('Zen')};font-weight:700`, true)}<div style="width:92px;height:46px;background:#fff">${lines}</div></div>`);
+});
+// 지하철역 출입구
+for (const [id, name, en, exit] of [['metroOmotesando', '表参道駅', 'Omotesando Sta.', 'B2'], ['metroMeiji', '明治神宮前駅', 'Meiji-jingumae Sta.', '4']]) {
+  street(id, 'metro', 448, 72, `<div style="width:448px;height:72px;background:#22407c;color:#fff;display:flex;align-items:center;justify-content:space-evenly">${fit(name, 220, 52, `${font('Zen')};font-weight:700`)}<div>${fit(en, 130, 26, `${font('Sans')};font-weight:600`)}${fit('地下鉄 Subway', 130, 24, `${font('Zen')};font-weight:700`)}</div><div style="background:#ffd21a;color:#111">${fit(exit, 52, 48, `${font('Sans')};font-weight:800`)}</div></div>`);
+}
+// 번지 표시판
+['神宮前四丁目', '神宮前五丁目', '南青山五丁目', '北青山三丁目', '渋谷二丁目'].forEach((name, i) => street(`address${i}`, 'address', 64, 224, `<div style="width:64px;height:224px;background:#14539a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;box-shadow:inset 0 0 0 3px #fff">${fit(name, 50, 160, `${font('Zen')};font-weight:700`, true)}${fit(['12', '9', '6', '5', '4'][i], 40, 34, `${font('Sans')};font-weight:800`)}</div>`));
+// 빌딩 이름과 입주사 안내판
+([['青山第二ビル', '#20262c', '#f0ece0', ['みなも設計', '東都出版', '青葉法律事務所', 'こだま歯科']], ['南青山和泉ビル', '#4a3a2c', '#f6e8cc', ['和泉薬品', '山吹会計', 'ひかり翻訳', '宮下建築']],
+  ['第三千歳ビル', '#d2cfc6', '#22282c', ['千歳商事', '北斗情報', '渋谷測量', 'もみじ保険']], ['青山柏木会館', '#173a34', '#f2ecd8', ['柏木財団', '茶道教室', '能楽研究所', '会議室']]] as [string, string, string, string[]][]).forEach(([name, bg, fg, tenants], i) =>
+  street(`totem${i}`, 'totem', 160, 320, `<div style="width:160px;height:320px;background:${bg};color:${fg};display:flex;align-items:center;justify-content:space-evenly">${fit(name, 62, 296, `${font('Shippori')};font-weight:700`, true)}<div style="width:78px;height:280px;border-left:2px solid ${fg}">${fit('入居者案内', 74, 26, `${font('Zen')};font-weight:700`)}${tenants.map((t, k) => `<div style="margin-top:9px">${fit(`${8 - k * 2}F`, 74, 22, `${font('Sans')};font-weight:700`)}${fit(t, 74, 24, `${font('Zen')};font-weight:700`)}</div>`).join('')}</div></div>`));
+// 처마 밑의 작은 돌출 간판. 방 번호는 어울리는 실내다.
+([['珈琲', '#33241a', '#f2dfb8', 6], ['喫茶', '#23423a', '#f3ead2', 6], ['革鞄', '#26364f', '#f2efe6', 12], ['洋服', '#5a1f33', '#f4e3cf', 4], ['仕立', '#26283f', '#ecd9a6', 4], ['時計', '#54412f', '#f3ead8', 12], ['宝飾', '#17181c', '#e6cf96', 12], ['靴', '#2c2c2c', '#f2f2ee', 7]] as [string, string, string, number][]).forEach(([text, bg, fg, room], i) =>
+  street(`small${i}`, 'small', 96, 152, `<div style="width:96px;height:152px;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 3px ${fg}">${fit(text, 72, 124, `${font('Shippori')};font-weight:700`, true)}</div>`, { room }));
 wide('white', 16, 16, '<div style="width:16px;height:16px;background:#fff"></div>');
 
 // ── 배치와 촬영 ─────────────────────────────────────────────────
 interface Placed extends Sprite { x: number; y: number }
+/** 높은 것부터, 8px 폭의 세로줄마다 쌓인 높이가 가장 낮아지는 자리에 놓는다. */
 function pack(list: Sprite[], size: number, gap: number): Placed[] {
-  const rows: { y: number; h: number; x: number }[] = [];
-  let bottom = 0;
+  const filled = new Array<number>(size / 8).fill(0);
   return [...list].sort((a, b) => b.h - a.h || b.w - a.w).map((s) => {
-    let row = rows.find((r) => r.h >= s.h + gap && r.h <= (s.h + gap) * 1.45 && r.x + s.w + gap <= size);
-    if (!row) rows.push((row = { y: bottom, h: s.h + gap, x: 0 })), (bottom += s.h + gap);
-    const at = { ...s, x: row.x + gap / 2, y: row.y + gap / 2 };
-    row.x += s.w + gap;
-    if (bottom > size) throw new Error(`아틀라스가 넘칩니다: ${bottom}`);
-    return at;
+    const span = Math.ceil((s.w + gap) / 8);
+    let best = 0, y = Infinity;
+    for (let i = 0; i + span <= filled.length; i++) {
+      const top = Math.max(...filled.slice(i, i + span));
+      if (top < y) [best, y] = [i, top];
+    }
+    if (y + s.h + gap > size) throw new Error(`아틀라스가 넘칩니다: ${s.id} ${y + s.h + gap}`);
+    filled.fill(y + s.h + gap, best, best + span);
+    return { ...s, x: best * 8 + gap / 2, y: y + gap / 2 };
   });
 }
 const SIZE = 4096;

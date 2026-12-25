@@ -8,6 +8,18 @@ import { soundButton } from './sound';
 const drive = ({ frontDriveRatio }: VehicleSpec) =>
   frontDriveRatio === 1 ? '전륜구동' : frontDriveRatio === 0 ? '후륜구동' : '4륜구동';
 
+const POWER = { electric: '전기', combustion: '엔진' };
+const power = (spec: VehicleSpec) => `${spec.maxPower / 1000}kW`;
+
+/** 차량 모델의 원본(public/models/ATTRIBUTION.md). 모두 Ddiaz Design의 작품이다. */
+const CARS = [
+  ['크레타', '2020 Hyundai ix25 - 2022 Hyundai Creta', '2020-hyundai-ix25-2022-hyundai-creta-fa88bbdbe0df406b8eab167b9591d2f2', 'by-nc'],
+  ['아반떼 N', '2024 Hyundai Elantra N', '2024-hyundai-elantra-n-4ba1b1b0eb844e318cc708ada1f2f51f', 'by-nc-sa'],
+  ['아이오닉 5 N NPX1', '2024 Hyundai Ioniq 5 N NPX1 Concept', '2024-hyundai-ioniq-5-n-npx1-concept-357dc384d32342dea4be8f2511b969b3', 'by-nc-sa'],
+  ['코나 일렉트릭', '2024 Hyundai Kona Electric', '2024-hyundai-kona-electric-897f9ee7eeda4b989f030988e237ae9a', 'by-nc-sa'],
+];
+const external = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noreferrer">${text}</a>`;
+
 const MARKUP = `
   <header class="menu-head">
     <h1>OPUS RACE</h1>
@@ -20,15 +32,18 @@ const MARKUP = `
     <fieldset class="models">
       <legend class="sr-only">차종</legend>
       ${Object.values(VEHICLE_SPECS)
-        .map((spec) => `<label><input type="radio" name="model" value="${spec.id}"><span>${spec.displayName}</span></label>`)
+        .map(
+          (spec) => `<label><input type="radio" name="model" value="${spec.id}"><span><b>${spec.displayName}</b>
+            <small><em class="${spec.powertrain}">${POWER[spec.powertrain]}</em> ${power(spec)}</small></span></label>`,
+        )
         .join('')}
     </fieldset>
     <dl class="specs">
-      <div><dt>출력</dt><dd data-spec="power"></dd></div>
       <div><dt>구동</dt><dd data-spec="drive"></dd></div>
       <div><dt>중량(운전자 포함)</dt><dd data-spec="mass"></dd></div>
       <div><dt>게임 최고 속도</dt><dd data-spec="speed"></dd></div>
     </dl>
+    <p class="concept" hidden>NPX1은 콘셉트 차라, 제원은 양산형 아이오닉 5 N 기준입니다.</p>
     <fieldset class="colors">
       <legend class="sr-only">차 색</legend>
       ${PLAYER_COLORS.map(
@@ -36,7 +51,7 @@ const MARKUP = `
           `<label title="${name}"><input type="radio" name="color" value="${color}" aria-label="${name}"><span style="background:${color}"></span></label>`,
       ).join('')}
     </fieldset>
-    <button type="button" class="start">레이스 시작 <kbd aria-hidden="true">Enter</kbd></button>
+    <button type="button" class="start"><span>레이스 시작</span> <kbd aria-hidden="true">Enter</kbd></button>
     <div class="menu-foot">
       <button type="button" data-open="controls">조작법</button>
       <button type="button" data-open="credits">출처</button>
@@ -71,6 +86,15 @@ const MARKUP = `
       <li>글꼴: 간판은 Google Fonts, 제목은 Bebas Neue(SIL OFL 1.1)</li>
       <li>간판·광고의 상호와 제품은 가상이며, 일부 그림은 AI 생성 이미지입니다.</li>
     </ul>
+    <h3>차량 모델</h3>
+    <p>작성자 ${external('https://sketchfab.com/ddiaz-design', 'Ddiaz Design')}. 원본을 게임용으로 변환했습니다(축척 조정, 삼각형 감축, 재질 병합, 바퀴 분리 등). <strong>비상업 조건이라 상업적으로 쓸 수 없습니다.</strong></p>
+    <ul>
+      ${CARS.map(
+        ([name, title, slug, license]) =>
+          `<li>${name}: ${external(`https://sketchfab.com/3d-models/${slug}`, title)} — ${external(`http://creativecommons.org/licenses/${license}/4.0/`, `CC ${license.toUpperCase()} 4.0`)}</li>`,
+      ).join('')}
+    </ul>
+    <p>SA가 붙은 모델은 변환한 파일도 같은 라이선스(동일조건변경허락)로 배포합니다.</p>
     <form method="dialog"><button>닫기</button></form>
   </dialog>
 `;
@@ -90,9 +114,10 @@ export function createMenu({ state, course, commands }: GameView, root: HTMLElem
   const start = find<HTMLButtonElement>('.start');
   const radio = (name: string, value: string) => menu.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`);
   const ready = () => state.phase === 'menu' && state.loadProgress === 1 && state.loadError === null;
-  /** phase가 바로 바뀌므로 다음 호출은 ready에서 걸러진다. */
+  const startLabel = find('.start span');
+  /** phase나 startPending이 바로 바뀌므로 다음 호출은 걸러진다. */
   const go = () => {
-    if (ready()) commands.emit('start');
+    if (ready() && !state.startPending) commands.emit('start');
   };
 
   menu.addEventListener('change', (event) => {
@@ -122,9 +147,18 @@ export function createMenu({ state, course, commands }: GameView, root: HTMLElem
     if (menu.hidden === visible) {
       menu.hidden = !visible;
       if (visible) start.focus({ preventScroll: true });
+      // 숨겨진 모달 대화상자가 남으면 오류 화면의 버튼까지 막는다.
+      else for (const dialog of menu.querySelectorAll('dialog')) dialog.close();
     }
     if (!visible) return;
     sound.update();
+    // 비활성화하면 초점을 잃으므로 표시만 바꾼다.
+    const pending = String(state.startPending);
+    if (start.getAttribute('aria-busy') !== pending) {
+      start.setAttribute('aria-busy', pending);
+      start.setAttribute('aria-disabled', pending);
+      startLabel.textContent = state.startPending ? '차 준비 중…' : '레이스 시작';
+    }
     const { model, color } = state.selection;
     const key = `${model} ${color} ${state.totalLaps}`;
     if (key === shown) return;
@@ -133,7 +167,7 @@ export function createMenu({ state, course, commands }: GameView, root: HTMLElem
     radio('model', model)!.checked = true;
     for (const input of menu.querySelectorAll<HTMLInputElement>('input[name="color"]')) input.checked = input.value === color;
     find('[data-laps]').textContent = String(state.totalLaps);
-    find('[data-spec="power"]').textContent = `${spec.maxPower / 1000}kW`;
+    find('.concept').hidden = model !== 'ioniq5n';
     find('[data-spec="drive"]').textContent = drive(spec);
     find('[data-spec="mass"]').textContent = `${spec.mass.toLocaleString('ko-KR')}kg`;
     find('[data-spec="speed"]').textContent = `${Math.round(spec.maxSpeed * 3.6)}km/h`;

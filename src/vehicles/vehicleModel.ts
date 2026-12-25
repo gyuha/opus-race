@@ -11,8 +11,8 @@ const LOD_HYSTERESIS = 0.1;
 
 const HEADLIGHT_ON = 4;
 const TAILLIGHT_OFF = 0.02;
-const TAILLIGHT_RUNNING = 1;
-const TAILLIGHT_BRAKE = 6;
+const TAILLIGHT_RUNNING = 1.3;
+const TAILLIGHT_BRAKE = 7;
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<VehicleModelId, Promise<THREE.Group[]>>();
@@ -30,6 +30,8 @@ function loadLods(model: VehicleModelId): Promise<THREE.Group[]> {
       }),
     );
     cache.set(model, lods);
+    // 실패한 읽기를 남겨 두면 다시 시도해도 계속 실패한다.
+    lods.catch(() => cache.delete(model));
   }
   return lods;
 }

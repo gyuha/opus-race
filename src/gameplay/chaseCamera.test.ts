@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest';
+import { quatFromYaw, yawFromQuat } from '../core/conventions';
+import type { CourseData } from '../core/course';
+import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import { Track } from '../physics/track';
-import { CAMERA_CLEARANCE, ChaseCamera } from './chaseCamera';
+import { blocksView, CAMERA_CLEARANCE, ChaseCamera } from './chaseCamera';
 import { createHarness, randomDriver } from './raceTestKit';
 import { createSyntheticCourse } from './syntheticCourse';
 
@@ -38,6 +41,66 @@ test('추격 카메라는 마구 부딪히며 달려도 벽과 간격을 두고,
   expect(nearest).toBeGreaterThan(CAMERA_CLEARANCE - 0.01);
   expect(farthest).toBeLessThanOrEqual(8.8);
 }, 30_000);
+
+test('카메라와 플레이어 사이에 낀 차만 비친다', () => {
+  // 북쪽(−Z)을 보는 플레이어와 8m 뒤의 카메라.
+  const blocks = (x: number, z: number, yaw = 0) =>
+    blocksView({ x: 0, y: 2.5, z: 8 }, { x: 0, y: 0, z: 0 }, { model: 'creta', position: { x, y: 0, z }, orientation: quatFromYaw(yaw) });
+  expect(blocks(0, 5)).toBe(1); // 바로 뒤
+  expect(blocks(1.2, 6)).toBe(1); // 조금 비켜 바로 뒤
+  expect(blocks(2, 5, Math.PI / 2)).toBe(1); // 뒤에 가로로 선 차
+  expect(blocks(3, 5)).toBe(0); // 옆 차로 뒤
+  expect(blocks(2.2, 0)).toBe(0); // 나란히
+  expect(blocks(0, -5)).toBe(0); // 앞
+  expect(blocks(0, 12)).toBe(0); // 카메라 뒤
+});
+
+const files = import.meta.glob<string>('/public/data/course.json', { query: '?raw', import: 'default', eager: true });
+const city = Object.values(files).map((text) => JSON.parse(text) as CourseData)[0];
+
+test.skipIf(!city)('실제 레이스에서 플레이어를 가리는 뒤차는 늘 비치고, 갑자기 사라지거나 나타나지 않는다', () => {
+  const { race, commands, track: cityTrack } = createHarness(city, { seed: 1, model: 'creta' });
+  const { state } = race;
+  commands.emit('start');
+  const [player, ...others] = state.vehicles;
+  const chase = new ChaseCamera(player, cityTrack);
+  const before = others.map(() => 0);
+  let covered = 0;
+  let missed = 0;
+  let fastest = 0;
+  while (state.phase !== 'finished') {
+    race.step();
+    const { position } = chase.update(player, cityTrack);
+    others.forEach((car, i) => {
+      const value = blocksView(position, player.position, car);
+      fastest = Math.max(fastest, Math.abs(value - before[i]));
+      before[i] = value;
+      // 카메라에서 플레이어 차 중심으로 그은 선이 차체를 위에서 보아 1m 넘게 지나면 가린 것이다.
+      if (lengthInside(position, player.position, car) < 1) return;
+      covered++;
+      if (value < 0.4) missed++;
+    });
+  }
+  console.log(`가려진 시간 ${(covered / 120).toFixed(1)}초, 못 비친 틱 ${missed}, 0에서 1까지 가장 빠르게 ${(1 / fastest / 120).toFixed(2)}초`);
+  expect(covered).toBeGreaterThan(120);
+  expect(missed).toBe(0);
+  expect(fastest).toBeLessThan(1 / 15);
+}, 30_000);
+
+/** 위에서 보았을 때 선분 pq가 차체를 지나는 길이(m). */
+function lengthInside(p: Point, q: Point, car: Parameters<typeof blocksView>[2]): number {
+  const yaw = yawFromQuat(car.orientation);
+  const { length, width } = VEHICLE_SPECS[car.model];
+  let inside = 0;
+  for (let i = 0; i < 100; i++) {
+    const x = p.x + ((q.x - p.x) * i) / 100 - car.position.x;
+    const z = p.z + ((q.z - p.z) * i) / 100 - car.position.z;
+    const forward = Math.abs(x * Math.sin(yaw) + z * Math.cos(yaw));
+    const side = Math.abs(x * Math.cos(yaw) - z * Math.sin(yaw));
+    if (forward < length / 2 && side < width / 2) inside++;
+  }
+  return (inside / 100) * Math.hypot(q.x - p.x, q.z - p.z);
+}
 
 type Point = { x: number; z: number };
 

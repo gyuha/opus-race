@@ -13,7 +13,7 @@ export function createSpray(): { mesh: THREE.InstancedMesh; update(car: VehicleS
     vertexHead: 'attribute float aAlpha;\nvarying float vAlpha;\nvarying vec2 vPuff;',
     vertexMain: 'vAlpha = aAlpha; vPuff = uv - .5;',
     fragmentHead: 'varying float vAlpha;\nvarying vec2 vPuff;',
-    surface: 'nightNormal = vec3(0., 1., 0.); diffuseColor = vec4(vec3(.75, .8, .86), vAlpha * smoothstep(.5, .0, length(vPuff)) * smoothstep(.2, .8, noise(vPuff * 7. + vNightPosition.xz * 3.)));',
+    surface: 'nightNormal = vec3(0., 1., 0.); diffuseColor = vec4(vec3(.34, .36, .39), vAlpha * smoothstep(.5, .0, length(vPuff)) * smoothstep(.1, .9, noise(vPuff * 7. + vNightPosition.xz * 3.)));',
   });
   const geometry = new THREE.PlaneGeometry(1, 1);
   const alpha = new THREE.InstancedBufferAttribute(new Float32Array(COUNT), 1);
@@ -47,7 +47,8 @@ export function createSpray(): { mesh: THREE.InstancedMesh; update(car: VehicleS
         p.y += car.position.y + (1 + r(5) * 2) * strength * age - 2.4 * age * age;
         const size = (0.1 + age * (1.6 + r(6) * 1.4)) * (0.6 + strength * 0.5);
         mesh.setMatrixAt(i, matrix.compose(p, camera.quaternion, scale.setScalar(size)));
-        alpha.setX(i, 0.075 * strength * (1 - age / LIFE) * Math.min(1, age * 14));
+        // 카메라 바로 앞을 지나는 물방울은 화면을 하얗게 덮으므로 거둔다.
+        alpha.setX(i, 0.048 * Math.min(strength, 1.2) * (1 - age / LIFE) * Math.min(1, age * 14) * THREE.MathUtils.smoothstep(p.distanceTo(camera.position), 1.5, 5));
       }
       mesh.instanceMatrix.needsUpdate = alpha.needsUpdate = true;
     },

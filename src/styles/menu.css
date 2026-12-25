@@ -50,19 +50,31 @@
 .menu input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .models span {
   display: grid;
-  place-items: center;
-  min-height: max(48px, calc(var(--u) * 3));
+  place-content: center;
+  justify-items: center;
+  height: 100%;
+  box-sizing: border-box;
+  min-height: max(52px, calc(var(--u) * 3.2));
+  padding: 3px 6px;
+  text-align: center;
+  line-height: 1.25;
   border: 2px solid rgb(255 255 255 / 0.55);
   border-radius: 4px;
-  font-size: 1.2em;
-  font-weight: 800;
 }
+.models b { font-size: 1.1em; font-weight: 800; }
+.models small { font-size: max(12px, 0.82em); font-variant-numeric: tabular-nums; }
+.models em { font-style: normal; font-weight: 800; border-radius: 3px; padding: 0 0.35em; margin-right: 0.2em; color: #0b0e14; }
+.models em.electric { background: #6fe3ea; }
+.models em.combustion { background: #ffb26b; }
 .models input:checked + span { background: #fff; border-color: #fff; color: #0b0e14; }
 
-.specs { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 0.4) var(--u); }
+.specs { display: grid; grid-template-columns: repeat(3, auto); gap: calc(var(--u) * 0.4) var(--u); }
 .specs div { border-top: 1px solid rgb(255 255 255 / 0.28); padding-top: 4px; }
 .specs dt { font-size: max(12px, 0.8em); color: #b9c2d0; }
 .specs dd { font-size: 1.2em; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.menu .concept { font-size: max(11px, 0.75em); color: #b9c2d0; margin-top: calc(var(--u) * -0.6); }
+.concept[hidden] { display: none; }
 
 .colors { display: flex; justify-content: space-between; max-width: calc(var(--u) * 24); }
 .colors label { width: 44px; height: 44px; flex: none; }
@@ -86,6 +98,11 @@
   font-weight: 800;
 }
 .menu .start:hover { background: #ffd94f; }
+.menu .start[aria-busy='true'] { cursor: progress; animation: pending 0.9s ease-in-out infinite alternate; }
+@keyframes pending { to { opacity: 0.7; } }
+@media (prefers-reduced-motion: reduce) {
+  .menu .start[aria-busy='true'] { animation: none; }
+}
 .start kbd { font-family: inherit; font-size: 0.6em; font-weight: 700; line-height: 1; border: 1.5px solid currentColor; border-radius: 3px; padding: 4px 8px; }
 
 /* 키보드가 없는 터치 기기 */
@@ -118,25 +135,31 @@
 }
 .menu dialog::backdrop { background: rgb(3 5 9 / 0.75); }
 .menu dialog h2 { font-size: 1.4em; margin-bottom: 0.5em; }
+.menu dialog h3 { margin: 0.9em 0 0.3em; font-size: 1.1em; }
 .menu dialog p { font-size: 0.95em; }
 .menu dialog ul { padding-left: 1.1em; margin: 0.6em 0; font-size: 0.9em; }
 .menu dialog a { color: #8fd4ff; }
-.menu dialog form { margin-top: 0.8em; text-align: right; }
+/* 긴 출처 목록에서도 닫기가 보이게 한다. */
+.menu dialog form { position: sticky; bottom: calc(var(--u) * -1.2); margin: 0.8em calc(var(--u) * -1.2) calc(var(--u) * -1.2); padding: 8px calc(var(--u) * 1.2) calc(var(--u) * 1.2); background: #0d1220; text-align: right; }
 .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(13em, 1fr)); column-gap: var(--u); margin-bottom: 0.6em !important; }
 .keys div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgb(255 255 255 / 0.2); }
 .keys dt { font-weight: 800; }
 
 /* 낮은 가로 화면(휴대폰) */
 @media (orientation: landscape) and (max-height: 500px) {
-  .menu { --u: 13px; gap: 6px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); padding-right: 16px; }
-  .menu h1 { font-size: 32px; }
-  .menu-head { display: grid; gap: 4px; }
-  .route { margin: 0; padding: 2px 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .menu { --u: 13px; gap: 4px; padding-top: max(4px, env(safe-area-inset-top)); padding-bottom: max(4px, env(safe-area-inset-bottom)); padding-right: 16px; }
+  .menu h1 { font-size: 30px; }
+  .menu-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .route { margin: 0; padding: 2px 8px; }
   .route-name { font-size: 14px; }
   .route-info { font-size: 11px; }
-  .menu-body { gap: 6px; }
-  .models span { min-height: 44px; }
-  .specs { grid-template-columns: repeat(4, auto); gap: 8px; }
+  .menu-body { gap: 4px; }
+  .models { gap: 6px; }
+  .models span { min-height: 44px; padding: 1px 4px; line-height: 1.2; }
+  .models b { font-size: 13px; }
+  .models small { font-size: 11px; }
+  .specs { gap: 8px; }
+  .menu .concept { margin-top: -4px; font-size: 11px; line-height: 1.2; }
   .specs dt { font-size: 10px; }
   .specs dd { font-size: 13px; }
   .specs dt { white-space: nowrap; letter-spacing: -0.04em; }

@@ -1,37 +1,52 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import type { CourseData } from '../core/course';
-import { REFLECTED } from './night';
+import { REFLECTED, rest } from './night';
 
 const SPACING = 55;
+/** 굽는 동안 화면을 멈추는 시간의 한도(ms). */
+const SLICE = 10;
 
 /** 코스를 따라 거리의 주변광과 반사를 미리 구워 두고, 달리는 동안 가까운 둘을 섞는다. */
 export class Probes {
-  private readonly maps: THREE.WebGLRenderTarget[] = [];
+  private readonly maps: THREE.WebGLRenderTarget[];
   /** 두 프로브를 섞은 것. 굽는 결과와 같은 모양(밉이 있는 큐브맵)이다. */
   private readonly blended: THREE.WebGLRenderTarget;
   private last = -1;
   private readonly quad: FullScreenQuad;
   private readonly length: number;
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, course: CourseData, prepare: (at: THREE.Vector3) => void) {
-    this.length = course.length;
+  /** 화면이 멈추지 않도록 조금씩 나눠 굽는다. onProgress는 0~1. */
+  static async bake(renderer: THREE.WebGLRenderer, scene: THREE.Scene, course: CourseData, prepare: (at: THREE.Vector3) => void, onProgress: (ratio: number) => void): Promise<Probes> {
+    const maps: THREE.WebGLRenderTarget[] = [];
     const count = Math.round(course.length / SPACING);
     const cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType });
     const eye = new THREE.CubeCamera(0.5, 900, cube);
     eye.layers.set(REFLECTED);
     for (const side of eye.children) side.layers.set(REFLECTED);
     const pmrem = new THREE.PMREMGenerator(renderer);
+    let start = performance.now();
     for (let i = 0; i < count; i++) {
       const p = course.centerline[Math.round((i / count) * course.centerline.length)];
       eye.position.set(p.x, p.y + 2, p.z);
       prepare(eye.position);
       eye.update(renderer, scene);
-      this.maps.push(pmrem.fromCubemap(cube.texture));
+      maps.push(pmrem.fromCubemap(cube.texture));
+      if (performance.now() - start < SLICE) continue;
+      onProgress((i + 1) / count);
+      await rest(renderer);
+      start = performance.now();
     }
-    this.blended = pmrem.fromCubemap(cube.texture);
+    const blended = pmrem.fromCubemap(cube.texture);
     pmrem.dispose();
     cube.dispose();
+    return new Probes(maps, blended, course.length);
+  }
+
+  private constructor(maps: THREE.WebGLRenderTarget[], blended: THREE.WebGLRenderTarget, length: number) {
+    this.maps = maps;
+    this.blended = blended;
+    this.length = length;
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({
       uniforms: { uA: { value: null }, uB: { value: null }, uMix: { value: 0 }, uFace: { value: 0 }, uLod: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',

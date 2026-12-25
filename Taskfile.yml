@@ -1,7 +1,7 @@
 version: '3'
 
 # package.json 스크립트를 감싼다. 명령을 고칠 때는 package.json만 고친다.
-# 인자는 `--` 뒤에 붙인다. 예: task perf -- --vehicle nexo
+# 인자는 `--` 뒤에 붙인다. 예: task perf -- --vehicle kona
 
 tasks:
   default:

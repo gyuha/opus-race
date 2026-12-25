@@ -71,5 +71,7 @@ export function showLoadError(root: HTMLElement, message: string): void {
   loading.querySelector<HTMLElement>('.loading-run')!.hidden = true;
   error.querySelector('.loading-detail')!.textContent = `자세한 정보: ${message}`;
   error.hidden = false;
+  // 열린 대화상자가 있으면 그 밖의 버튼은 초점을 받지 못한다.
+  for (const dialog of root.querySelectorAll('dialog[open]')) (dialog as HTMLDialogElement).close();
   error.querySelector('button')!.focus();
 }

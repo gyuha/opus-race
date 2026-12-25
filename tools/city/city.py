@@ -361,25 +361,49 @@ def markings(course, crossings, junctions):
     """차선(중앙선, 차로 경계선, 바깥선)과 횡단보도. 교차로 안에는 차선을 긋지 않는다."""
     s = np.append(course.s, course.length)
     half = lambda t: np.interp(t, s, np.append(course.half, course.half[0]))
+    clear = shapely.union_all([junctions, *[LineString(c).buffer(w / 2 + 2, cap_style='flat') for c, w in crossings]])
+    zebras = shapely.union_all([LineString(c).buffer(w / 2 + 2, cap_style='flat') for c, w in crossings])
     shapes = []
+    # 중앙선은 교차로와 횡단보도 앞에서 직각으로 끝난다. 40m 이하의 갈림길에서는 횡단보도만 비우고 지난다.
+    t = np.arange(0, course.length, 0.25)
+    center = np.stack([np.interp(t, s, np.append(course.p[:, i], course.p[0, i])) for i in (0, 1)], -1)
+    shut = shapely.dwithin(clear, shapely.points(center), 0.3)
+    painted = shapely.dwithin(zebras, shapely.points(center), 0.3)
+    turns = [0, *(np.where(np.diff(shut))[0] + 1), len(t)]
+    for a, b in zip(turns, turns[1:]):
+        if shut[a] and b - a < 160:
+            z = np.where(painted[a:b])[0]
+            shut[a:b] = False
+            if len(z):
+                shut[a + z[0]:a + z[-1] + 1] = True
+    turns = [0, *(np.where(np.diff(shut))[0] + 1), len(t)]
+    middle_lines = [ribbon(course, t[a], min(t[b - 1] + 0.25, course.length), sign * 0.12, 0.12) for a, b in zip(turns, turns[1:]) if not shut[a] and b - a > 8 for sign in (-1, 1)]
+    # 횡단보도 앞에서는 정지선을 긋고 중앙선을 거기에 맺는다. 왼쪽 통행이라 가는 길은 왼쪽 반, 오는 길은 오른쪽 반이다.
+    for a, b in zip(turns, turns[1:]):
+        if shut[a] and b - a > 8:
+            for near, at, side in ((painted[a:a + 24].any(), t[a] - 0.45, -1), (painted[max(a, b - 24):b].any(), t[b - 1] + 0.25, 1)):
+                if near and 0 < at < course.length - 1:
+                    wide = half(at) - 0.6
+                    middle_lines.append(ribbon(course, at, at + 0.45, side * (wide / 2 + 0.06), wide - 0.12))
     for start in np.arange(0, course.length - 10, 10):
         width = half(np.array([start, start + 10])).min()
         lanes = max(1, int((width - 0.6) // LANE))
-        lines = [ribbon(course, start, start + 10, sign * 0.12, 0.12) for sign in (-1, 1)]
-        lines += [ribbon(course, start, start + 10, lambda t, k=k: k * (half(t) - 0.5), 0.15) for k in (-1, 1)]
+        lines = [ribbon(course, start, start + 10, lambda t, k=k: k * (half(t) - 0.5), 0.15) for k in (-1, 1)]
         for k in range(1, lanes):
             lines += [ribbon(course, start, start + 5, sign * k * (width - 0.5) / lanes, 0.13) for sign in (-1, 1)]
         shapes += lines
-    clear = shapely.union_all([junctions, *[LineString(c).buffer(w / 2 + 2, cap_style='flat') for c, w in crossings]])
-    shapes = [part for part in shapely.difference(shapes, clear) if not part.is_empty]
-    bars = []
+    shapes = [part for part in shapely.difference(shapes, clear) if not part.is_empty] + middle_lines
+    bars, middle = [], LineString(np.vstack([course.p, course.p[:1]]))
     for c, w in crossings:
         line = LineString(c)
+        # 옆길을 건너는 횡단보도가 코스 노면으로 넘어오면 길 가운데서 끊긴 것처럼 보인다.
+        beside = w == 4.0 and not line.intersects(middle)
         for d in np.arange(0.45, line.length - 0.3, 0.9):
             p, q = (np.array(line.interpolate(v).coords[0]) for v in (d, d + 0.45))
             t = (q - p) / max(np.linalg.norm(q - p), 1e-6)
             n = np.array([-t[1], t[0]]) * w / 2
-            bars.append(Polygon([p - n, q - n, q + n, p + n]))
+            bar = Polygon([p - n, q - n, q + n, p + n])
+            bars.append(bar.difference(course.strip) if beside else bar)
     # 대각선 횡단보도와 겹치는 부분은 합친다.
     return shapes, shapely.union_all(bars)
 

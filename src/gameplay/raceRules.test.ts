@@ -77,7 +77,7 @@ test('메뉴 → 카운트다운 3, 2, 1 → 주행 → 결과 순서로 진행�
   expect(countOf(h, 'finish')).toBe(6);
 }, 30_000);
 
-test('출발 차량은 여섯 대이고 여러 차종이 섞이며 색이 모두 다르다', () => {
+test('출발 차량은 여섯 대이고 네 차종이 모두 나오며 색이 모두 다르다', () => {
   const colors = ['#c8ccd0', '#c0392b', '#1f5fbf', '#23262b'];
   for (const [model, color] of colors.flatMap((c) => MODELS.map((m) => [m, c] as const))) {
     const h = createHarness(course);
@@ -86,7 +86,9 @@ test('출발 차량은 여섯 대이고 여러 차종이 섞이며 색이 모두
     expect(vehicles).toHaveLength(6);
     expect(vehicles[0]).toMatchObject({ model, color });
     expect(new Set(vehicles.map((car) => car.color)).size).toBe(6);
-    expect(new Set(vehicles.map((car) => car.model)).size).toBeGreaterThanOrEqual(3);
+    for (const other of MODELS) {
+      expect(vehicles.slice(1).filter((car) => car.model === other)).toHaveLength(other === model ? 2 : 1);
+    }
     vehicles.forEach((a, i) => vehicles.slice(i + 1).forEach((b) => expect(carOverlap(a, b)).toBe(0)));
   }
 });
@@ -99,6 +101,21 @@ test('도시를 다 읽기 전에는 시작할 수 없다', () => {
   race.state.loadProgress = 1;
   commands.emit('start');
   expect(race.state.phase).toBe('countdown');
+});
+
+test('차를 다 읽기 전에 출발하면 기다렸다가, 다 읽는 즉시 마지막에 고른 차로 출발한다', () => {
+  let ready = false;
+  const { race, commands } = createHarness(course, { ready: () => ready });
+  const { state } = race;
+  commands.emit('start');
+  steps(race, 1);
+  expect(state).toMatchObject({ phase: 'menu', startPending: true });
+  commands.emit('selectVehicle', { model: 'kona', color: '#c0392b' });
+  expect(state.startPending).toBe(true);
+  ready = true;
+  race.step();
+  expect(state).toMatchObject({ phase: 'countdown', startPending: false });
+  expect(state.vehicles[0].model).toBe('kona');
 });
 
 test('일시정지하면 멈추고, 재시작과 메뉴로 나가기는 기록을 지우며 객체 참조를 유지한다', () => {

@@ -8,6 +8,7 @@ run download
 run extract
 run course
 run city
+run skyline
 bash tools/city/look/build.sh
 node tools/city/pack.mjs
 run check

@@ -11,11 +11,13 @@ export type RacePhase = 'menu' | 'countdown' | 'racing' | 'finished';
 
 /** 시뮬레이션(core)만 이 타입으로 상태를 바꾼다. 다른 역할은 RaceState를 쓴다. */
 export interface MutableRaceState {
-  /** 도시와 차량을 읽은 비율 0..1. 1이 되기 전에는 start 명령을 무시한다. */
+  /** 도시와 플레이어 차를 읽은 비율 0..1. 1이 되기 전에는 start 명령을 무시한다. */
   loadProgress: number;
-  /** 도시나 차량을 읽지 못했으면 그 이유. 이때 loadProgress는 1이 되지 않으므로 새로 고침해야 한다. */
+  /** 도시나 지금 필요한 차를 읽지 못했으면 그 이유. 메뉴가 나온 뒤에도 생길 수 있고, 새로 고침해야 한다. */
   loadError: string | null;
   phase: RacePhase;
+  /** 메뉴에서 출발을 눌렀지만 이번 판의 차를 아직 읽는 중이면 true. 다 읽는 즉시 카운트다운이 시작되고 false가 된다. */
+  startPending: boolean;
   paused: boolean;
   /**
    * 시뮬레이션 시작 후 흐른 시간(초). 일시정지 중에는 멈춘다.

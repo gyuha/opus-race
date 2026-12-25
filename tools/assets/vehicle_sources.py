@@ -5,8 +5,11 @@
 """
 import json
 import struct
+from pathlib import Path
 
+import blf
 import bpy
+import imbuf
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -43,7 +46,76 @@ def grid(px):
 
 
 # ---------------------------------------------------------------- 램프 발광: (바탕 그림, 발광 그림) -> (바탕, 발광)
+def plate_ink(text, w, h, size, gap):
+    """번호판 글자의 불투명도(h, w, 1). 원본 그림은 위아래가 뒤집혀 있어 배열에서는 글자가 바로 선다."""
+    ink = imbuf.new((w, h))
+    blf.size(0, size)
+    blf.color(0, 1, 1, 1, 1)
+    width = [blf.dimensions(0, c)[0] for c in text]
+    pen = (w - sum(width) - gap * (len(text) - 1)) / 2
+    with blf.bind_imbuf(0, ink):
+        for c, advance in zip(text, width):
+            for bold in range(-3, 4):  # 내장 글꼴은 보통 굵기라 옆으로 겹쳐 굵게 한다
+                blf.position(0, pen + bold, (h - blf.dimensions(0, 'E')[1]) / 2, 0)
+                blf.draw_buffer(0, c)
+            pen += advance + gap
+    path = Path(__file__).resolve().parents[2] / f'.cache/vehicles/plate_{text}.png'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    imbuf.write(ink, filepath=str(path))
+    img = bpy.data.images.load(str(path))
+    img.colorspace_settings.name = 'Non-Color'
+    ink = np.empty(w * h * 4, 'f')
+    img.pixels.foreach_get(ink)
+    return ink.reshape(h, w, 4)[::-1, :, 3:]
+
+
+def creta_plates(px):
+    """앞뒤 번호판의 'ix25'를 지우고 게임 이름 'CRETA'를 쓴다."""
+    ink = plate_ink('CRETA', 600, 200, 122, 9)
+    px = px.copy()
+    for mid in (918, 710):  # 판의 가운데 줄
+        rows = slice(mid - 55, mid + 55)
+        left, right = px[rows, 190:206].mean(1, keepdims=True), px[rows, 410:426].mean(1, keepdims=True)
+        t = np.linspace(0, 1, 220)[None, :, None]
+        px[rows, 198:418] = left * (1 - t) + right * t
+        plate = px[mid - 100:mid + 100, 8:608]
+        plate[:] = plate * (1 - ink) + 0.02 * ink
+    return px
+
+
+def plain_sidewall(cx, cy, inner, outer):
+    """타이어 옆면(반지름 inner~outer)을 반지름마다 중앙값으로 채워 타이어 회사의 이름과 로고를 지운다."""
+    def bake(px, _):
+        x, y = grid(px)
+        r = np.hypot(x - cx, y - cy)
+        ring = np.floor(r * px.shape[0]).astype(int)
+        px = px.copy()
+        for k in range(int(inner * px.shape[0]), int(outer * px.shape[0])):
+            on = ring == k
+            px[on] = np.median(px[on], 0)
+        return px, 0
+    return bake
+
+
+def creta_tire(px, _):
+    """타이어 옆면의 글자와, 그 옆의 볼트와 빈 구석에 새겨진 다른 회사 이름과 로고를 덮는다."""
+    px, _ = plain_sidewall(0.346, 0.658, 0.225, 0.322)(px, 0)
+    x, y = grid(px)
+    other = (x > 0.6) & (y > 0.32) & (np.hypot(x - 0.346, y - 0.658) > 0.336)
+    return np.where(other[..., None], 0.15, px), 0
+
+
+def kona_plates(px, _):
+    """앞뒤가 함께 쓰는 빈 번호판에 게임 이름 'KONA'를 쓴다."""
+    ink = plate_ink('KONA', 600, 130, 118, 26)
+    px = px.copy()
+    plate = px[537:667, 376:976]
+    plate[:] = plate * (1 - ink) + 0.02 * ink
+    return px, 0
+
+
 def creta_lights(px, e):
+    px = creta_plates(px)
     x, y = grid(px)
     red = (e[..., 0] > 1.8 * e[..., 1]) & (e[..., 0] > 1.8 * e[..., 2])  # 방향지시등(주황)과 반사는 뺀다
     tail = red & (((x > 0.5) & (y > 0.27) & (y < 0.77)) | ((x > 0.27) & (x < 0.43) & (y > 0.89)))
@@ -81,7 +153,7 @@ SOURCES = {
         'colors': {'cladding': (0.55,) * 3}, 'pbr': {'cladding': (0.4, 0.36)},
         'drop': ('inner_map', 'chair_map', 'door_map'), 'drop_objects': ('16_headlight_glass', '26_', '45_'),
         'atlas': {'lights': (0, 0, 1024, 1024), 'tire': (1024, 0, 1024, 1024), 'breaks': (0, 1024, 512, 512)},
-        'atlas_h': 1536, 'bake': {'lights': creta_lights},
+        'atlas_h': 1536, 'bake': {'lights': creta_lights, 'tire': creta_tire},
     },
     'elantran': {
         'src': 'resource/2024_hyundai_elantra_n.glb', 'wheelbase': 2.720,
@@ -89,7 +161,7 @@ SOURCES = {
         'drop': ('EngineA', 'InteriorA', 'InteriorTilling', 'red_glass'), 'drop_objects': ('H:SeatBelt', 'H:WindowInside'),
         'atlas': {'LightA_front': (0, 0, 512, 512), 'LightA': (512, 0, 512, 512), 'LightA_red': (1024, 0, 512, 512),
                   'Wheel2A': (1536, 0, 512, 512), 'ManufacturerPlate': (0, 512, 512, 512), 'Coloured': (512, 512, 256, 256)},
-        'atlas_h': 1024, 'bake': {'LightA_front': elantra_front, 'LightA_red': elantra_red},
+        'atlas_h': 1024, 'bake': {'LightA_front': elantra_front, 'LightA_red': elantra_red, 'Wheel2A': plain_sidewall(0.5, 0.5, 0.25, 0.386)},
         'badge': {'BadgeA_Material': (0, 0, 512, 512), 'CalliperBadge': (512, 0, 256, 256)}, 'badge_h': 512,
     },
     'ioniq5n': {
@@ -100,7 +172,7 @@ SOURCES = {
         'atlas': {'LightA': (0, 0, 512, 512), 'LightA_white': (512, 0, 512, 512), 'LightA_red': (1024, 0, 512, 512), 'Wheel1A': (1536, 0, 512, 512),
                   'ManufacturerPlate': (0, 512, 512, 512), '2024Paint': (512, 512, 256, 256), 'Coloured': (768, 512, 256, 256),
                   'CallipersCallipe_2724': (1024, 512, 256, 256)},
-        'atlas_h': 1024, 'bake': {'LightA': lambda px, _: (px * 0.55, 0), 'LightA_white': npx1_white, 'LightA_red': npx1_red},
+        'atlas_h': 1024, 'bake': {'LightA': lambda px, _: (px * 0.55, 0), 'LightA_white': npx1_white, 'LightA_red': npx1_red, 'Wheel1A': plain_sidewall(0.5, 0.5, 0.25, 0.372)},
         'badge': {'BadgeA_Material': (0, 0, 512, 512), 'Carbon1DetailsB': (0, 512, 1024, 512)},
         'badge_h': 1024,
     },
@@ -111,7 +183,7 @@ SOURCES = {
                  'Display', 'INT_Hair', 'INT_Stitch', 'Glass_Light', 'Red_Glass'),
         'drop_objects': (), 'drop_contains': ('_ANI_', 'ChargingCover_IS'),
         'atlas': {'Tex_s': (0, 0, 1024, 1024), 'INT_Tire': (1024, 0, 512, 512), 'ORM_s': (1536, 0, 256, 256)},
-        'atlas_h': 1024, 'bake': {},
+        'atlas_h': 1024, 'bake': {'Tex_s': kona_plates, 'INT_Tire': plain_sidewall(0.5, 0.5, 0.362, 0.47)},
     },
 }
 
@@ -252,6 +324,29 @@ def split_tiles(p, n, uv):
     return p, n, uv
 
 
+def lift_corners(p, n, uv, rear, ground):
+    """아이오닉 5 N 뒤범퍼 양 끝의 낮은 장식 판을 0.36m 높이까지 잘라, 실제 차처럼 뒤에서 타이어가 보이게 한다."""
+    side = np.repeat(np.sign(p[..., 0].mean(1))[:, None, None], 3, 1)
+    kept, rest = [], np.concatenate([p, n, uv, side], 2)
+    # 면마다 상자 밖의 조각을 남긴다. 끝까지 남는 것이 잘라 낼 상자 안이다.
+    for outside in (lambda t: 0.69 - t[:, 0] * t[:, 8], lambda t: t[:, 1] - (rear - 0.38), lambda t: t[:, 2] - (ground + 0.36)):
+        inside = []
+        for t in rest:
+            d, parts = outside(t), ([], [])
+            for a in range(3):
+                b = (a + 1) % 3
+                parts[int(d[a] < 0)].append(t[a])
+                if d[a] * d[b] < 0:
+                    mid = t[a] + (t[b] - t[a]) * d[a] / (d[a] - d[b])
+                    parts[0].append(mid)
+                    parts[1].append(mid)
+            for q, target in zip(parts, (kept, inside)):
+                target += [[q[0], q[j], q[j + 1]] for j in range(1, len(q) - 1)]
+        rest = np.array(inside).reshape(-1, 3, 9)
+    t = np.array(kept).reshape(-1, 3, 9)
+    return t[..., :3], t[..., 3:6], t[..., 6:8]
+
+
 def load(car, root, Soup, components):
     """차체·바퀴(귀퉁이별)·앞 캘리퍼 묶음과 아틀라스를 만든다."""
     S = Source(car, root)
@@ -277,6 +372,8 @@ def load(car, root, Soup, components):
     front, rear = ys[ys > 0], ys[ys < 0]
     S.scale = C['wheelbase'] / ((front.min() + front.max()) / 2 - (rear.min() + rear.max()) / 2)
     print('SCALE', round(float(S.scale), 5))
+    tail = (rear.min() + rear.max()) / 2 * S.scale  # 뒤축의 위치
+    ground = min(S.read(o)[0][..., 2].min() for o in objs if tire_mat in o.data.materials[0].name)
 
     red = None  # 아반떼 N의 붉은 램프 커버
     if car == 'elantran':
@@ -290,6 +387,9 @@ def load(car, root, Soup, components):
         if any(k in m for k in C['drop']):
             continue
         p, n, uv = S.read(o)
+        if o.name.startswith('49_trunk_metal') and car == 'creta':  # 뒷면의 '北京现代'와 'ix25' 글자를 빼고 가운데 현대 로고만 남긴다
+            logo = np.abs(p[..., 0]).max(1) < 0.2
+            p, n, uv = p[logo], n[logo], uv[logo]
         if not len(p):
             continue
         cls = np.full(len(p), 'matte_black', object)
@@ -308,6 +408,12 @@ def load(car, root, Soup, components):
 
         def soup(sel=slice(None)):
             return Soup(p[sel], n[sel], uv[sel], cls[sel])
+
+        if car == 'ioniq5n' and not is_wheel(o, m) and not is_caliper(m) and not tiled and (ctr[:, 1] < tail).any():
+            p, n, uv = lift_corners(p, n, uv, tail, ground)
+            if not len(p):
+                continue
+            cls, ctr = np.full(len(p), 'matte_black', object), p.mean(1)
 
         # ------------------------------------------------ 바퀴와 캘리퍼
         if is_wheel(o, m):

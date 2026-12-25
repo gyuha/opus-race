@@ -21,7 +21,14 @@ export function createAudio(game: GameView): AudioControl & { update(): void } {
   // setSinkId는 장치를 뒤에서 연다. 지원하지 않는 브라우저에서는 첫 입력 때 만든다.
   if ('setSinkId' in AudioContext.prototype) {
     context = new AudioContext({ sinkId: { type: 'none' } } as AudioContextOptions);
-    void (context as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId('');
+    const silent = context as AudioContext & { setSinkId(id: string): Promise<void> };
+    // 장치를 붙이지 못하면 버리고 보통의 context를 쓴다. 입력이 이미 있었으면 바로 만들 수 있다.
+    silent.setSinkId('').catch(() => {
+      void silent.close();
+      context = null;
+      scape = null;
+      if (navigator.userActivation.hasBeenActive) start();
+    });
   }
 
   // 음량 눈금이 귀에 고르게 들리도록 제곱한다.
@@ -29,15 +36,18 @@ export function createAudio(game: GameView): AudioControl & { update(): void } {
   // resume()은 비동기라 첫 입력이 곧 출발이면 '3' 신호 때 아직 running이 아니다. 예약해 두면 곧 울린다.
   const cues = () => (document.hidden ? null : scape);
 
-  const unlock = () => {
-    // Esc처럼 사용자 동작으로 치지 않는 입력에서 만들면 브라우저가 경고한다.
-    if (navigator.userActivation && !navigator.userActivation.isActive) return;
+  function start(): void {
     context ??= new AudioContext();
     if (!scape) {
       scape = createSoundscape(context, game.course);
       apply();
     }
     if (context.state !== 'running' && !document.hidden) void context.resume();
+  }
+  const unlock = () => {
+    // Esc처럼 사용자 동작으로 치지 않는 입력에서 만들면 브라우저가 경고한다.
+    if (navigator.userActivation && !navigator.userActivation.isActive) return;
+    start();
   };
   for (const type of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(type, unlock, { capture: true });
   document.addEventListener('visibilitychange', () => {

@@ -54,6 +54,17 @@ export function createHud(game: GameView, root: HTMLElement, audio: AudioControl
   pauseButton.addEventListener('click', () => commands.emit('setPaused', { paused: true }));
   // 누른 뒤 초점이 남으면 Space와 방향키가 주행에 쓰이지 않는다.
   tools.addEventListener('click', () => (document.activeElement as HTMLElement | null)?.blur());
+  // 가속을 누른 채 둘째 손가락으로 누르면 브라우저가 click을 만들지 않는다.
+  // 터치는 여기서 누르고, preventDefault로 한 손가락일 때의 click은 막아 두 번 눌리지 않게 한다.
+  tools.addEventListener('touchend', (event) => {
+    // 손가락이 밀려 취소할 수 없게 된 터치는 브라우저에 맡긴다(preventDefault는 콘솔 오류만 남긴다).
+    if (!event.cancelable) return;
+    const button = (event.target as Element).closest('button');
+    const { clientX, clientY } = event.changedTouches[0];
+    event.preventDefault();
+    // 버튼 밖으로 밀어서 뗀 것은 누른 것이 아니다.
+    if (button && button.contains(document.elementFromPoint(clientX, clientY))) button.click();
+  });
   const touch = createTouch(commands, hud);
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -91,13 +102,14 @@ export function createHud(game: GameView, root: HTMLElement, audio: AudioControl
   function drawMap(): void {
     map.clearRect(0, 0, MAP_SIZE, MAP_SIZE);
     map.drawImage(track, 0, 0);
-    map.lineWidth = 5;
+    // 진회색 차도 어두운 지도 판에 묻히지 않게 흰 테두리를 두른다.
+    map.lineWidth = 6;
     for (const car of state.vehicles) {
       if (car.index === state.playerIndex) continue;
       map.beginPath();
       map.arc(mapX(car.position.x), mapY(car.position.z), 13, 0, Math.PI * 2);
       map.fillStyle = car.color;
-      map.strokeStyle = '#05070c';
+      map.strokeStyle = '#fff';
       map.fill();
       map.stroke();
     }
@@ -135,8 +147,7 @@ export function createHud(game: GameView, root: HTMLElement, audio: AudioControl
   events.on('lap', ({ vehicle, lap, lapTime }) => {
     // 마지막 랩이 끝나면 결과 화면이 대신한다.
     if (vehicle !== state.playerIndex || lap >= state.totalLaps) return;
-    const best = lap > 1 && lapTime <= state.vehicles[vehicle].bestLap!;
-    notice.textContent = [`${lap}랩 완료`, formatTime(lapTime), best && '최고 랩 갱신', lap === state.totalLaps - 1 && '마지막 랩']
+    notice.textContent = [`${lap}랩 완료`, formatTime(lapTime), lap === state.totalLaps - 1 && '마지막 랩']
       .filter(Boolean)
       .join(' · ');
     noticeUntil = state.time + NOTICE_SECONDS;

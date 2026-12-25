@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CourseData } from '../core/course';
 import type { RaceState } from '../core/race';
+import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import { Post } from '../effects/post';
 import { GroundReflection } from '../effects/reflection';
 import { createSpray } from '../effects/spray';
@@ -8,9 +9,10 @@ import { loadCity, type CitySurface } from './city';
 import { trackDownloads } from './download';
 import { bakeLightMap, createDress } from './dress';
 import { dressCity } from './facade';
-import { lightByNight, MAX_CARS, night, type Patch, REFLECTED } from './night';
+import { lightByNight, loadedTextures, MAX_CARS, night, type Patch, REFLECTED, rest } from './night';
 import { Probes } from './probes';
 import { createSky } from './sky';
+import { createSkyline } from './skyline';
 import { createWetMaterials } from './wetGround';
 
 export interface StageOptions {
@@ -33,14 +35,14 @@ export interface Stage {
   dispose(): void;
 }
 
-/** 렌더링하는 화소 수의 상한. Apple M5에서 6대가 함께 스크램블을 지날 때 60fps를 지키는 가장 큰 값이다(넥쏘 기준, 3.2M이면 58.7fps). */
+/** 렌더링하는 화소 수의 상한. Apple M5의 1920×1080에서 네 차종 모두 60fps이고, 수직 동기를 풀면 가장 무거운 ioniq5n이 약 96fps다. */
 const MAX_PIXELS = 2_900_000;
 
 /** 노면에 비치는 도시의 면. 옥상과 지면은 비칠 일이 없다. */
 const MIRRORED: CitySurface[] = ['building_wall', 'bridge'];
 
 /**
- * 젖은 금속 도장. 바탕은 넓게 퍼진 금속 반사, 그 위의 클리어코트에는 간판과 창이 또렷하게 비친다.
+ * 젖은 금속성 도장. 색은 넓게 퍼진 바탕 반사가 내고, 그 위의 얇은 클리어코트에만 간판과 창이 옅게 비친다.
  * 환경맵을 그대로 읽으면 평평한 뒤판 전체에 한 점만 비치므로, 거리가 STREET(m) 앞에 있다고 보고 자리마다 다른 방향을 읽는다.
  */
 const CAR_PAINT: Patch = {
@@ -65,30 +67,54 @@ const CAR_PAINT: Patch = {
   light: /* glsl */ `
     {
       vec3 bounce = normalize(vBody * vec3(.6, 1., .6) - vec3(0., 1.9, 0.) + reflect(normalize(vNightPosition - cameraPosition), nightNormal) * STREET);
-      vec3 base = mix(streetGlow(bounce, .12), streetGlow(bounce, .45), .4);
+      float facing = saturate(dot(nightNormal, normalize(cameraPosition - vNightPosition)));
+      // 이음새의 접힌 모서리는 한 화소보다 좁아, 간판을 그대로 비추면 흰 점으로 깜빡인다. 법선이 급히 꺾이는 곳은 흐리고 어둡게 한다.
+      float fold = smoothstep(.08, .5, length(fwidth(vNightNormal)));
+      vec3 base = mix(streetGlow(bounce, .36), streetGlow(bounce, .7), .5);
       // 바탕 반사는 도장 색으로 물든다. 거리의 빛깔이 도장 색을 덮지 않도록 밝기 위주로 받는다.
       float glow = dot(base, vec3(.3, .5, .2));
-      // 어두운 곳은 더 어둡게, 간판이 비친 곳은 더 밝게 해서 금속의 굴곡이 드러나게 한다.
-      base = mix(vec3(glow), base, .35) * mix(.5, 2.8, smoothstep(.02, .5, glow));
-      reflectedLight.indirectSpecular = (base + .025) * material.diffuseColor * nightShade;
+      base = mix(vec3(glow), base, .3) * mix(.95, 2., smoothstep(.02, .5, glow));
+      // 금속 안료는 마주 보는 면이 밝고 비스듬한 면이 어둡다. 은색이 흰색으로 날아가지 않도록 밝은 무채색은 낮춘다.
+      float pale = smoothstep(.3, .6, min(material.diffuseColor.r, min(material.diffuseColor.g, material.diffuseColor.b)));
+      reflectedLight.indirectSpecular = (base + .06) * mix(1., 1.95, facing) * mix(1., .72, pale) * material.diffuseColor * nightShade * mix(1., .45, fold);
       #ifdef USE_CLEARCOAT
-        // 색이 섞이지 않은 반사는 클리어코트만 낸다. 간판처럼 밝은 것만 또렷하게 비치고 나머지는 도장 색에 묻힌다.
-        vec3 coat = streetGlow(bounce, .03);
-        clearcoatSpecularIndirect = coat * (.04 + .96 * pow(1. - saturate(dot(nightNormal, normalize(cameraPosition - vNightPosition))), 5.)) * mix(1., 4., smoothstep(.15, 1.2, dot(coat, vec3(.3, .5, .2)))) * nightShade;
+        // 색이 섞이지 않은 반사는 클리어코트만 낸다. 간판처럼 밝은 것만 비치고 나머지는 도장 색에 묻힌다.
+        vec3 coat = streetGlow(bounce, mix(.06, .6, fold));
+        clearcoatSpecularIndirect = coat * (.04 + .96 * pow(1. - facing, 5.)) * mix(1., 3., smoothstep(.15, 1.2, dot(coat, vec3(.3, .5, .2)))) * nightShade * mix(1., .3, fold);
       #endif
     }`,
 };
 
 /** 도시를 다 읽고 그릴 준비가 되면 이행된다. */
+/** 검은 고무. 젖은 빛은 트레드 홈의 가장자리와 어깨선에만 걸려, 어두운 노면 위에서 둥근 형태가 읽힌다. */
+const TIRE: Patch = {
+  key: 'car-tire',
+  vertexHead: 'varying vec3 vAxle;\nvarying float vAcross;',
+  vertexMain: 'vAxle = normalize(modelMatrix[0].xyz); vAcross = dot((modelMatrix * vec4(transformed, 1.)).xyz - modelMatrix[3].xyz, vAxle);',
+  fragmentHead: 'varying vec3 vAxle;\nvarying float vAcross;\nfloat tireEdge;',
+  surface: /* glsl */ `
+    float sideways = abs(dot(nightNormal, normalize(vAxle)));
+    float tread = 1. - smoothstep(.35, .6, sideways);
+    float groove = abs(fract(vAcross / .052) - .5) * .052, soft = fwidth(vAcross) * .7 + .001;
+    tireEdge = tread * smoothstep(.005, .005 + soft, groove) * (1. - smoothstep(.009, .009 + soft, groove)) * .5
+      + smoothstep(.3, .5, sideways) * (1. - smoothstep(.55, .8, sideways));
+    diffuseColor.rgb *= 1. - .7 * tread * (1. - smoothstep(.005, .005 + soft, groove));
+    nightRoughness = .75;`,
+  light: /* glsl */ `
+    reflectedLight.indirectSpecular *= .35;
+    reflectedLight.indirectDiffuse += (material.diffuseColor * .4 + .027 * tireEdge) * (vec3(.62, .58, .62) + streetIrradiance(vNightPosition, nightNormal) * .12);`,
+};
+
 export async function createStage({ renderer, camera, course, state, onProgress }: StageOptions): Promise<Stage> {
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.info.autoReset = false;
   const scene = new THREE.Scene();
-  trackDownloads((ratio) => onProgress(ratio * 0.9));
-  const [city, wet] = await Promise.all([loadCity(), createWetMaterials()]);
-  const rooms = await dressCity(city);
-  const dress = await createDress(course, wet.lettering, city.index.trees, rooms);
-  onProgress(0.92);
+  trackDownloads((ratio) => onProgress(ratio * 0.8));
+  const [city, wet, skyline] = await Promise.all([loadCity(), createWetMaterials(), createSkyline()]);
+  const rooms = await dressCity(city, course);
+  const dress = await createDress(course, wet.lettering, rooms);
+  onProgress(0.82);
+  await rest(renderer);
 
   // ── 도시 재질 ──
   const ground: THREE.Object3D[] = [];
@@ -104,15 +130,20 @@ export async function createStage({ renderer, camera, course, state, onProgress 
 
   scene.fog = new THREE.FogExp2('#1a151f', 0.0011);
   scene.background = null;
-  scene.add(city.root, dress.root, createSky());
+  scene.add(city.root, dress.root, createSky(), skyline);
+
   scene.updateMatrixWorld(true);
   bakeLightMap(renderer, course, ground, dress.lights);
 
   renderer.setClearColor('#0c0a14', 1);
-  const probes = new Probes(renderer, scene, course, (at) => dress.update(at, 0, null, 1, 90));
+  for (const [i, texture] of loadedTextures.entries()) {
+    renderer.initTexture(texture);
+    onProgress(0.82 + (0.06 * (i + 1)) / loadedTextures.length);
+    await rest(renderer);
+  }
+  const probes = await Probes.bake(renderer, scene, course, (at) => dress.update(at, 0, null, 1, 90), (ratio) => onProgress(0.88 + 0.12 * ratio));
   scene.environment = probes.texture;
   scene.environmentIntensity = 1;
-  onProgress(0.95);
 
   const reflections = new GroundReflection(course);
   const post = new Post();
@@ -133,11 +164,26 @@ export async function createStage({ renderer, camera, course, state, onProgress 
         if (seenMaterials.has(material)) return;
         seenMaterials.add(material);
         if (!(material instanceof THREE.MeshStandardMaterial)) return;
+        if (material.name === 'badge') {
+          // 알파 컷은 멀리서 얇은 글자의 획을 지워 점만 남긴다.
+          material.alphaTest = 0;
+          material.transparent = true;
+          material.depthWrite = false;
+        }
         if (material.name === 'paint') lightByNight(material, CAR_PAINT);
+        else if (material.name === 'tire') lightByNight(material, TIRE);
         else lightByNight(material, {
-          key: 'car', street: 0.3,
+          key: material.name === 'badge' ? 'car-badge' : 'car', street: 0.3,
+          // 한 화소보다 얇은 획은 섞이면서 옅어지므로 진하게 한다.
+          surface: material.name === 'badge' ? 'diffuseColor.a = min(diffuseColor.a * 2., 1.);' : '',
           // 비에 젖은 차체라 간판이 또렷하게 비친다.
-          light: 'reflectedLight.indirectSpecular *= 2.2;\n#ifdef USE_CLEARCOAT\nclearcoatSpecularIndirect *= 2.6;\n#endif',
+          // 범퍼 밑의 검은 부품도 둘레의 매장과 젖은 노면에서 되비친 빛으로 모양이 읽힌다.
+          light: `reflectedLight.indirectSpecular *= 2.2;
+            {
+              vec3 around = streetIrradiance(vNightPosition + nightNormal * 2., nightNormal) * .6 + vec3(.5, .47, .5);
+              float turned = 1. - saturate(dot(nightNormal, normalize(cameraPosition - vNightPosition)));
+              reflectedLight.indirectDiffuse += (material.diffuseColor * .5 + .012 + .03 * turned * turned) * around * (.55 + .45 * abs(nightNormal.y)) * mix(.5, 1., nightShade);
+            }`,
         });
       });
     }
@@ -156,7 +202,9 @@ export async function createStage({ renderer, camera, course, state, onProgress 
       }
       position.set(car.position.x, car.position.y, car.position.z, 1);
       forward.set(0, 0, -1).applyQuaternion(rotation.copy(car.orientation));
-      night.uCarForward.value[i].set(forward.x, forward.y, forward.z, car.brake > 0.01 ? 3.2 : 1);
+      night.uCarForward.value[i].set(forward.x, forward.y, forward.z, car.brake > 0.01 ? 6 : 1.4);
+      const { wheelbase, trackWidth, length, width } = VEHICLE_SPECS[car.model];
+      night.uCarBody.value[i].set(wheelbase / 2, trackWidth / 2, length / 2, width / 2);
     }
   }
 

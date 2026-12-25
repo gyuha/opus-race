@@ -115,7 +115,7 @@ async function run(touch: boolean) {
   await page.waitForTimeout(9000);
   await shot('hud');
   // 알림은 실제로 겹치지 않으므로 하나씩 억지로 띄워 배치만 본다.
-  for (const [name, selector, text] of [['forced_wrongway', '.wrong-way', ''], ['forced_lapnotice', '.lap-notice', '1랩 완료 · 1:54.90 · 최고 랩 갱신 · 마지막 랩']]) {
+  for (const [name, selector, text] of [['forced_wrongway', '.wrong-way', ''], ['forced_lapnotice', '.lap-notice', '1랩 완료 · 1:54.90 · 마지막 랩']]) {
     const style = await page.addStyleTag({ content: `.hud ${selector}[hidden]{display:block!important}` });
     if (text) await page.locator(selector).evaluate((e, t) => (e.textContent = t), text);
     await shot(name);

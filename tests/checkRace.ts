@@ -158,6 +158,12 @@ async function race(page: Page, check: (name: string, ok: boolean, detail: strin
     `phase=${state.phase} 랩 ${state.lapTimes.map((t) => t.toFixed(1)).join(' + ')} 진행 ${state.progress.toFixed(0)}m / ${(course.length * 2).toFixed(0)}m`);
   await page.waitForTimeout(500);
   check('결과 화면', state.phase === 'finished' && (await screen('result')), '[data-screen=result] 표시');
+  // 순위 결과가 확정될 때까지 기다려, 완주하지 못한 차가 없는지 본다.
+  await page.waitForFunction(() => window.__qa!.read().resultsFinal, undefined, { timeout: 90_000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  const rows = await page.locator('[data-screen="result"] tbody tr').allInnerTexts();
+  const table = rows.map((row) => row.replace(/\s+/g, ' ').trim());
+  check('결과표 6대 모두 완주', table.length === 6 && table.every((row) => !/미완주|주행 중/.test(row)), table.join(' / '));
   const telemetry = await page.evaluate(() => (window as unknown as { __pad: { telemetry: Telemetry } }).__pad.telemetry);
   return { rank: state.rank, finishTime: state.finishTime, lapTimes: state.lapTimes, ...telemetry };
 }

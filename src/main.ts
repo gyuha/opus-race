@@ -4,7 +4,10 @@ import type { Quat, Vec3 } from './core/conventions';
 import { EventBus, type GameCommands, type GameEvents, type GameView } from './core/events';
 import { FixedLoop } from './core/loop';
 import { parseUrlParams } from './core/urlParams';
-import { ChaseCamera, type CameraPose } from './gameplay/chaseCamera';
+import type { VehicleModelId } from './core/vehicle';
+import { VEHICLE_SPECS } from './core/vehicleSpecs';
+import { blocksView, ChaseCamera, type CameraPose } from './gameplay/chaseCamera';
+import { Garage } from './gameplay/garage';
 import { MENU_SPOT, menuPose } from './gameplay/menuCamera';
 import { createPlayerInput } from './gameplay/playerInput';
 import { createVehicle, Race } from './gameplay/race';
@@ -37,6 +40,7 @@ const race = new Race({
   commands,
   playerInput: params.autopilot ? null : createPlayerInput(commands),
   menuSlot: MENU_SPOT,
+  ready: () => garage.ready,
 });
 const { state } = race;
 const player = state.vehicles[state.playerIndex];
@@ -73,7 +77,13 @@ if (params.qa) {
 
 state.loadProgress = 0;
 renderer.setAnimationLoop(updateUi);
-const [stage, models] = await Promise.all([
+const loadFailed = (error: unknown) => {
+  state.loadError = messageOf(error);
+  qaFailed(error);
+};
+/** 고른 차종만 먼저 읽는다. 상대와 나머지 차종은 메뉴가 나온 뒤에 읽는다. */
+const firstBody = VehicleModel.load(params.vehicle, state.selection.color);
+const stage = await Promise.all([
   createStage({
     renderer,
     camera,
@@ -82,35 +92,93 @@ const [stage, models] = await Promise.all([
     // 1은 차량까지 모두 준비된 뒤에 알린다.
     onProgress: (ratio) => (state.loadProgress = ratio * 0.99),
   }),
-  // 메뉴에서 차종을 바꾸면 상대의 차종도 바뀌므로 차마다 두 차종을 모두 준비한다. 지오메트리는 공유한다.
-  Promise.all(
-    state.vehicles.map(async ({ color }) => ({
-      ioniq5: await VehicleModel.load('ioniq5', color),
-      nexo: await VehicleModel.load('nexo', color),
-    })),
-  ),
-]).catch((error: unknown) => {
-  state.loadError = messageOf(error);
-  qaFailed(error);
+  firstBody,
+]).then(([result]) => result, (error: unknown) => {
+  loadFailed(error);
   throw error;
 });
 const resize = () => stage.resize(innerWidth, innerHeight);
 addEventListener('resize', resize);
 resize();
 
-stage.scene.add(...models.flatMap(({ ioniq5, nexo }) => [ioniq5.object, nexo.object]));
-
-/** 고른 구성의 차종만 보이게 하고 도장 색을 맞춘다. */
-function applySelection(): void {
-  for (const car of state.vehicles) {
-    const { ioniq5, nexo } = models[car.index];
-    ioniq5.object.visible = car.model === 'ioniq5';
-    nexo.object.visible = car.model === 'nexo';
-    models[car.index][car.model].setColor(car.color);
-  }
+const nextFrame = () => new Promise(requestAnimationFrame);
+const hdrTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+/** 처음 그릴 때 화면이 멈추지 않도록 셰이더를 미리 만든다. 지금 보이지 않는 물체도 포함한다. */
+async function compileShaders(object: THREE.Object3D): Promise<void> {
+  // 셰이더는 걸려 있는 렌더 타깃에 맞춰 만들어지므로, stage처럼 HDR 타깃을 걸어 둔다.
+  renderer.setRenderTarget(hdrTarget);
+  const compiled = renderer.compileAsync(object, camera, stage.scene);
+  renderer.setRenderTarget(null);
+  await compiled;
+  // three는 셰이더를 처음 쓸 때 GPU의 답을 기다리며 링크 결과를 확인한다. 달리는 도중이 아니라 지금 확인하게 한다.
+  for (const program of renderer.info.programs!) program.getUniforms();
 }
-applySelection();
-commands.on('selectVehicle', applySelection);
+/** 같은 차종끼리는 텍스처를 공유하므로 한 번만 올린다. */
+const uploaded = new Set<THREE.Texture>();
+
+/** 시야를 막는 차를 가장 많이 비치게 할 때 남기는 비율. 뒤차가 있다는 것은 보이게 한다. */
+const MIN_COVERAGE = 0.25;
+const gl = renderer.getContext();
+/**
+ * 화소마다 MSAA 표본 일부에만 그려 차를 비치게 한다. 겹친 부품이 모두 같은 표본을 쓰므로 차 속이 드러나지 않고,
+ * 재질을 바꾸지 않아 셰이더도 새로 만들지 않는다. 노면에 비친 모습은 시야를 막지 않으므로 그대로 둔다.
+ */
+function drawByCoverage({ object }: VehicleModel): void {
+  object.userData.coverage = 1;
+  object.traverse((node) => {
+    node.onBeforeRender = (_renderer, _scene, view) => {
+      if (object.userData.coverage === 1 || view !== camera) return;
+      gl.enable(gl.SAMPLE_COVERAGE);
+      gl.sampleCoverage(object.userData.coverage, false);
+    };
+    node.onAfterRender = () => gl.disable(gl.SAMPLE_COVERAGE);
+  });
+}
+
+/** 그리는 도중에 새 차가 들어와도 화면이 멈추지 않도록, 보이지 않는 채로 셰이더와 텍스처를 나눠 준비한다. */
+async function loadBody(model: VehicleModelId): Promise<VehicleModel> {
+  const body = await VehicleModel.load(model, state.selection.color);
+  drawByCoverage(body);
+  if (state.loadProgress < 1) return body;
+  body.object.visible = false;
+  stage.scene.add(body.object);
+  // stage가 다음 render에서 거리의 빛을 입힌 뒤의 재질로 준비해야 한다.
+  await nextFrame();
+  await nextFrame();
+  const textures = new Set<THREE.Texture>();
+  body.object.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    for (const value of Object.values(object.material)) if (value instanceof THREE.Texture) textures.add(value);
+  });
+  for (const texture of textures) {
+    if (uploaded.has(texture)) continue;
+    uploaded.add(texture);
+    renderer.initTexture(texture);
+    await nextFrame();
+  }
+  await compileShaders(body.object);
+  stage.scene.remove(body.object);
+  body.object.visible = true;
+  return body;
+}
+
+/** 정해진 화면으로 바로 시작한다. */
+const preset = params.start || params.time !== null;
+const garage = new Garage<VehicleModel>({
+  cars: state.vehicles,
+  // 주행 중에는 당장 필요 없는 차를 읽느라 끊기지 않게 한다.
+  spare: () => (state.phase === 'menu' && !preset ? (Object.keys(VEHICLE_SPECS) as VehicleModelId[]) : []),
+  load: loadBody,
+  show: ({ object }) => stage.scene.add(object),
+  hide: ({ object }) => stage.scene.remove(object),
+  fail: loadFailed,
+});
+// 메뉴에서 보이지 않는 가로수나 물보라가 주행 중에 처음 나타나며 끊기지 않게 한다.
+await compileShaders(stage.scene);
+commands.on('selectVehicle', () => garage.refresh());
+events.on('phase', () => garage.refresh());
+garage.refresh();
+await garage.whenReady(preset ? undefined : player.index + 1);
 
 // 화면 주사율과 틱이 맞지 않아도 부드럽게 보이도록 마지막 두 틱 사이를 보간한다.
 interface Snapshot {
@@ -165,7 +233,7 @@ function placeModels(alpha: number): void {
   for (const car of state.vehicles) {
     const a = previous.cars[car.index];
     const b = current.cars[car.index];
-    models[car.index][car.model].update({
+    garage.shown[car.index]?.body.update({
       ...car,
       position: position.copy(a.position).lerp(nextPosition.copy(b.position), alpha),
       orientation: rotation.copy(a.orientation).slerp(nextRotation.copy(b.orientation), alpha),
@@ -173,7 +241,9 @@ function placeModels(alpha: number): void {
   }
   if (params.camera) return;
   if (menuCamera && state.phase === 'menu') {
-    const pose = menuPose(player, MENU_SPOT, camera.aspect, reducedMotion.matches ? 0 : state.time);
+    // 고른 차를 읽는 동안에는 앞의 차가 보인다.
+    const shown = { ...player, model: garage.shown[player.index]?.model ?? player.model };
+    const pose = menuPose(shown, MENU_SPOT, camera.aspect, reducedMotion.matches ? 0 : state.time);
     camera.position.copy(pose.position);
     camera.lookAt(position.copy(pose.target));
     camera.fov = pose.fov;
@@ -183,6 +253,13 @@ function placeModels(alpha: number): void {
     camera.fov = THREE.MathUtils.lerp(previous.camera.fov, current.camera.fov, alpha);
   }
   camera.updateProjectionMatrix();
+  const seat = garage.shown[player.index]?.body.object.position;
+  for (const { index, model, orientation } of state.vehicles) {
+    const object = garage.shown[index]?.body.object;
+    if (!seat || !object) continue;
+    const blocking = index === player.index ? 0 : blocksView(camera.position, seat, { model, orientation, position: object.position });
+    object.userData.coverage = 1 - (1 - MIN_COVERAGE) * blocking;
+  }
 }
 
 const timer = new THREE.Timer();
@@ -201,6 +278,7 @@ renderer.setAnimationLoop((now) => {
  */
 async function viewAt(s: number): Promise<void> {
   if (state.loadProgress < 1 || state.phase !== 'menu') throw new Error('viewAt은 다 읽은 뒤 메뉴에서만 쓸 수 있습니다');
+  await garage.whenReady();
   renderer.setAnimationLoop(null);
   const d = track.directionAt(s);
   const slot = { position: track.pointAt(s), yaw: Math.atan2(-d.x, -d.z) };
@@ -213,4 +291,4 @@ async function viewAt(s: number): Promise<void> {
   stage.render(0);
 }
 
-qaReady();
+void garage.whenReady().then(qaReady);

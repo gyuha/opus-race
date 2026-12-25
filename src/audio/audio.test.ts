@@ -5,6 +5,7 @@ import type { CourseData } from '../core/course';
 import type { MutableRaceState } from '../core/race';
 import { babble, crossingSignal, railClacks, splashes, underpassImpulse } from './buffers';
 import { createGearbox, createImpactLimiter, engineSound, ENGINES, motorSound, reverseBeeps, roadSound, spatial } from './params';
+import { createAudio } from './index';
 import { createSoundscape } from './soundscape';
 
 const drive = { speed: 20, throttle: 1, brake: 0, reversing: false };
@@ -219,6 +220,41 @@ describe('소리 그래프', () => {
       for (let i = 0; i < 30; i++) scape.frame(state);
     }
     expect(created).toBe(built);
+  });
+
+  it.each(['입력 전에', '첫 입력 뒤에'])('장치 연결이 %s 실패해도 새 context로 소리가 난다', async (when) => {
+    const contexts: Fake[] = [];
+    let fail = () => {};
+    let active = false;
+    let input = () => {};
+    class Fake {
+      sampleRate = 8000;
+      currentTime = 0;
+      destination = new Node();
+      state = 'suspended';
+      createPeriodicWave = () => ({});
+      constructor() { contexts.push(this); }
+      setSinkId() { return new Promise<void>((_, reject) => (fail = () => reject(new Error('장치 없음')))); }
+      async resume() { this.state = 'running'; }
+      async close() { this.state = 'closed'; }
+    }
+    vi.stubGlobal('AudioContext', Fake);
+    vi.stubGlobal('navigator', { userActivation: { get isActive() { return active; }, get hasBeenActive() { return active; } } });
+    vi.stubGlobal('document', { hidden: false, addEventListener: () => {} });
+    vi.stubGlobal('addEventListener', (type: string, listener: () => void) => { if (type === 'keydown') input = listener; });
+    createAudio({ state, course, events: { on: () => () => {} }, commands: { emit: () => {} } });
+    const press = () => { active = true; input(); };
+
+    if (when === '첫 입력 뒤에') press();
+    const before = sources.length;
+    fail();
+    await new Promise((done) => setTimeout(done));
+    if (when === '입력 전에') {
+      expect(contexts.length).toBe(1);
+      press();
+    }
+    expect(contexts.map((c) => c.state)).toEqual(['closed', 'running']);
+    expect(sources.length).toBeGreaterThan(before);
   });
 
   it('일시정지와 메뉴에서는 주행 소리가 0이고, 음소거는 출력이 0이다', () => {

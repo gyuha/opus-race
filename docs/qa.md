@@ -6,7 +6,7 @@
 
 프로덕션 빌드 → preview 서버 → Chrome 실행 → 렌더러 확인 → 측정 → JSON 저장 → 종료 코드
 
-`perf`는 다른 브라우저 검사와 동시에 돌리지 않는다.
+`check:perf`, `perf`, `perfScramble`, `loading`, `hud/perf`처럼 시간을 재는 검사는 다른 브라우저 검사와 동시에 돌리지 않는다.
 
 ## 명령
 
@@ -15,8 +15,23 @@
 | `npm run capture -- --from 130 --to 730 --count 6 --width 1920 --height 1080 --out tests/results/s4` | 코스 거리 등간격 지점의 추격 카메라 화면(HUD 없음)과 `manifest.json` | 1분 안 |
 | `npm run perf -- [--seconds 20] [--vehicle <id>] [--headless]` | 1920×1080 자동 운전. 수직 동기 켠 패스와 끈 패스의 fps, p95·p99, CPU·GPU 시간, 드로우콜, 콘솔 오류 | 약 1분 |
 | `npm run check:race -- [--vehicle <id>] [--timeout 480]` | C2. 메뉴의 차종·색 선택, 키보드 입력 검사, 2랩 완주(모든 차종 동시) | 약 4분 30초 |
-| `npm run check:collision` | C4. 경계 충돌(모든 차종)과 건물 침범 | 약 15초 |
+| `npm run check:collision` | C4. 경계 충돌(모든 차종)과 건물 침범 | 약 1분 30초 |
 | `npm run check:city` | C3. 중심선, 건물 대조, 랜드마크 가시성(동시 실행) | 약 15초 |
+| `npm run check:perf [-- --vehicle <id>[,<id>]]` | C5. 화면에 보이는 Chrome 1920×1080, AI 5대와 한 랩, 차종을 차례로 측정 | 차종당 약 2분(4종 약 8~9분, 추정) |
+| `npm run check:blind [-- --images <폴더>] [--concurrency 5]` | C6. 등간격 10지점 캡처 후 맥락 없는 AI의 블라인드 판정 | 약 30초, 호출 비용 약 $0.5 |
+| `npm run check:visual [-- --save] [--baseline <폴더>]` | 기준 화면과 비교(16장) | 1분 안 |
+
+### 점검 스크립트
+
+`node <파일>`로 직접 돌린다. 화면에 보이는 Chrome을 쓰고, 통과·실패를 종료 코드로 알리지 않는 것은 출력과 캡처를 사람이 본다.
+
+| 파일 | 내용 | 걸리는 시간 |
+|---|---|---|
+| `tests/perfScramble.ts [--cost]` | 스크램블 구간 fps와 72ms 넘는 끊김(차종별, HUD·소리 켬). `--cost`는 HUD·소리·도장 셰이더·차 모델을 하나씩 끄고 비교 | 약 4분 / 8분 |
+| `tests/loading.ts [--load]` | 로딩 진행률 멈춤, 메뉴 첫 끊김, 메뉴까지의 전송량. `--load`는 GPU를 나눠 쓰는 상태 | 약 1분 |
+| `tests/vehicles/shots.ts` | 차종별 메뉴, 추격, 가까운 상대, 조향, 제동, LOD 거리 캡처 | 약 3분 |
+| `tests/vehicles/switch.ts` | 차 연속 교체, 읽기 전 출발, 재시작 반복 | 약 2분 |
+| `tests/hud/{play,touch,audio,perf}.ts` | HUD 값 대조와 2랩 화면, 터치, 소리 출력 측정, HUD·소리 비용 | 각 1~8분 |
 
 ### check:city의 판정 기준
 
@@ -39,12 +54,46 @@ OSM 새로 받기 → 중심선 · 건물 · 가시성 동시 검사 → `tests/
 
 world이 도색을 `marking` 메시가 아닌 셰이더·텍스처로 옮기거나, 정점을 셰이더에서 움직이는 물체를 넣으면 이 분류를 고쳐야 한다.
 
+### check:perf의 판정 기준
+
+흐름은 다음과 같다.
+
+메뉴에서 Enter로 출발(HUD·소리 켬, 자동 운전) → 첫 랩이 끝날 때까지 rAF 간격 기록 → 차종마다 반복 → `tests/results/check-perf.json`
+
+- 실패(종료 코드 1): 평균 50fps 미만, p95 프레임 33ms 초과, 랩 미완주(360초 제한, 30초 정지), 콘솔 오류, HUD 숨김, 소리 미동작, 캔버스가 1920×1080이 아님.
+- 차종별로 평균 fps, p95, p99, 최대 프레임(위치 s), 가장 느린 50m 구간, 랩 타임을 남긴다.
+- 부하 경고: 시작 전 GPU 사용률 25% 초과, 다른 프로세스 CPU 합계 200%(2코어) 초과. 경고는 판정을 바꾸지 않는다.
+- GPU 사용률은 시작 전 값만 잰다. 주행 중에는 검사 자신의 사용량과 구분할 수 없다. 합격 판정용 측정은 GPU를 쓰는 다른 작업이 없을 때 돌린다.
+
+### check:blind의 판정 기준
+
+흐름은 다음과 같다.
+
+`capture.ts`로 10지점 촬영(HUD 없음, 1600×900, 아이오닉 5 N, s=0부터 등간격) → 이미지마다 `claude -p` 1회(동시 5) → 판정 → `tests/results/check-blind.json`과 `tests/results/blind/<시각>/`
+
+- 실패(종료 코드 1): 도쿄(도쿄 안 지명 포함)라는 답이 8장 미만, 심각 결함 1건 이상, AI 호출 실패 1건 이상. "서울 또는 도쿄" 같은 답은 도쿄로 세지 않는다(`tests/blindVerdict.ts`).
+- 모델은 `claude-opus-5-6`. 질문은 `tests/checkBlind.ts`에 고정했고 `promptSha256`을 결과에 남긴다. 결과를 보고 질문을 바꾸지 않는다.
+- 격리: 저장소 밖의 새 임시 폴더에 무작위 이름의 이미지 한 장, `--safe-mode --restricted --strict-mcp-config --tools Read`, 세션 저장 없음, 자동 메모리 끔, 최소 환경 변수. 호출마다 모델, MCP 0개, 도구 목록, 이미지를 실제로 읽었는지 확인하고 어긋나면 호출 실패로 센다.
+- 한계: 로그인한 계정의 이메일 주소는 판정 AI의 맥락에 들어간다. `--bare`는 OAuth 로그인을 쓰지 못해 제외했다. 도시나 프로젝트를 알려 주는 정보는 아니다.
+- `--images`로 폴더를 지정하면 캡처하지 않고 그 이미지를 판정한다. 결과는 `check-blind-fault.json`에 남는다. 8장 미만인 폴더는 도쿄 기준에서 반드시 실패하므로 장별 이유를 본다.
+
+### 기준 화면 비교
+
+흐름은 다음과 같다.
+
+화면을 눈으로 확인 → `--save`로 `tests/visual/baseline/`에 저장 → 이후 `check:visual`로 비교
+
+- 화면: 코스 등간격 10지점(960×540, HUD 없음, 첫 차종), 메뉴 1280×720 4차종, 844×390, 390×844. 주행 중 HUD·결과 화면은 시점에 따라 값이 달라 넣지 않는다.
+- 판정: 채널 차이가 32를 넘는 픽셀이 1%를 넘거나 기준이 없으면 실패. 현재 화면은 `tests/results/visual/`, 결과는 `tests/results/check-visual.json`.
+- 저장 형식은 JPEG(품질 85), 16장 약 2MB. 저장할 때마다 git 기록에 그만큼 쌓이므로 의도한 화면 변화가 있을 때만 다시 저장한다.
+- 같은 Mac, 같은 Chrome에서 비교한다. 다른 GPU나 Chrome 버전에서의 차이는 확인하지 않았다.
+
 ### perf 읽는 법
 
 - `vsync`는 사용자가 보는 값이다. 60Hz 화면에서는 60fps에서 잘린다.
 - `uncapped`의 `frameMs`는 상한을 껐을 때의 프레임 간격, `cpuMs`는 rAF 콜백 시간, `gpuMs`는 GPU 타이머 쿼리 값이다. 여유는 이 셋으로 본다.
 - `load.underLoad`가 true면 다른 작업이 CPU를 쓰는 중에 잰 값이다. 비교에 쓰지 않는다.
-- fps 기준 미달로는 실패하지 않는다(기준 판정은 C5에서 따로 만든다).
+- fps 기준 미달로는 실패하지 않는다(기준 판정은 `check:perf`가 한다).
 
 ### 고장 주입 (`QA_FAULT`)
 
@@ -61,8 +110,23 @@ world이 도색을 `marking` 메시가 아닌 셰이더·텍스처로 옮기거�
 | `city-shift` | check:city | 중심선을 동쪽으로 15m 옮김 |
 | `city-moved` | check:city | 건물 하나를 5m 옮기고 하나의 gml_id를 바꿈 |
 | `city-occluded` | check:city | 카메라 2m 앞을 판으로 가림 |
+| `slow-frames` | check:perf | rAF마다 40ms를 점유 |
+| `judge-fail` | check:blind | 없는 모델 이름으로 호출 |
 
 완주 실패는 `--timeout 5`로 확인한다.
+
+### 고장 주입 기록 (2026-12-25)
+
+아래 명령은 모두 종료 코드 1을 확인했다. 원본 로그는 `tests/results/fault/`(git 제외)에 있다. 다른 작업이 GPU를 쓰는 중이었으므로 여기의 fps는 성능 값이 아니다.
+
+| 기준 | 명령 | 출력 요점 |
+|---|---|---|
+| C2 | `QA_FAULT=no-keyboard npm run check:race -- --vehicle kona --timeout 5` | 방향키·WASD 8항목, 2랩 완주, 결과 화면, 결과표 실패(11건) |
+| C3 | `QA_FAULT=city-shift npm run check:city` | `[중심선] 실패: 도로 안 61.17%`(기준 95%) |
+| C4 | `QA_FAULT=weak-walls npm run check:collision` | 4차종 모두 관통 11,391~11,405 / 11,430 |
+| C5 | `QA_FAULT=slow-frames npm run check:perf -- --vehicle creta` | 평균 11.9fps < 50, p95 84.4ms > 33ms (주입 없는 같은 차종은 60fps, 17.5ms로 통과) |
+| C6 | `npm run check:blind -- --images tests/results/fault/blind-images` | 파리·기자 그림은 도쿄 아님, 검은 영역 1건과 마젠타 체커·떠 있는 판 2건은 심각 |
+| C6 | 위 명령에 `QA_FAULT=judge-fail` | `AI 호출 실패 4건` |
 
 ## 게임 코드와의 약속
 
@@ -77,4 +141,4 @@ world이 도색을 `marking` 메시가 아닌 셰이더·텍스처로 옮기거�
 
 - 로딩·오류 화면, 대화상자, 화면 배치, 메뉴의 끊김. 점검용 스크립트는 `tests/menu/`에 있고 자동 판정은 일부만 한다.
 - 렌더링하는 노면 메시와 물리 노면 높이의 차이. `check:collision`의 낙하 판정은 중심선 높이 기준이다.
-- C5, C6.
+- C5의 주행 중 GPU 부하. 시작 전 값만 경고한다.

@@ -111,6 +111,13 @@ export function machineLoad(): { load1: number; cores: number; underLoad: boolea
   return { load1: +load1.toFixed(2), cores, underLoad: load1 > cores * 0.5 };
 }
 
+export function stats(samples: number[]) {
+  if (!samples.length) return null;
+  const sorted = [...samples].sort((a, b) => a - b);
+  const at = (q: number) => +sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))].toFixed(2);
+  return { mean: +(samples.reduce((a, b) => a + b, 0) / samples.length).toFixed(2), p50: at(0.5), p95: at(0.95), p99: at(0.99), max: at(1) };
+}
+
 export function writeResult(name: string, result: object): string {
   mkdirSync(RESULTS, { recursive: true });
   const file = join(RESULTS, `${name}.json`);

@@ -28,16 +28,14 @@ const FORM = 0.025;
 const paceAt = (level: number) => ({ corner: 0.5 + 0.36 * level, brake: 0.42 + 0.34 * level, throttle: 0.4 + 0.6 * level });
 
 /**
- * 상대의 차종. 플레이어 차보다 빠른 차종 전부와 플레이어와 같은 차로 앞쪽 세 대를 채우고, 나머지는 느린 차종이 맡는다.
+ * 빠른 순서로 늘어놓은 상대의 차종. 플레이어와 같은 차가 두 대이고, 나머지 세 차종이 한 대씩 나온다.
  * 뒤에서 미리 읽을 수 있도록 고른 차종만으로 정해진다.
  */
 export function opponentModels(line: RacingLine, player: VehicleModelId): VehicleModelId[] {
   const models = Object.keys(VEHICLE_SPECS) as VehicleModelId[];
   const best = new Map(models.map((model) => [model, estimateRace(line, VEHICLE_SPECS[model], AUTOPILOT_SKILL, TOTAL_LAPS)]));
   models.sort((a, b) => best.get(a)! - best.get(b)!);
-  const faster = models.slice(0, models.indexOf(player));
-  const same = Array<VehicleModelId>(Math.max(2, 3 - faster.length)).fill(player);
-  return [...faster, ...same, ...models.slice(faster.length + 1)].slice(0, OPPONENT_COUNT);
+  return models.flatMap((model) => (model === player ? [model, model] : [model]));
 }
 
 /**

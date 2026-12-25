@@ -35,8 +35,9 @@
 .hud-place small { font: 400 1.5em/1 'Opus Sign', Impact, sans-serif; color: #c4ccd9; }
 
 .hud-time { position: absolute; top: var(--top); right: var(--right); padding: 0.35em 0.8em; min-width: 10.5em; }
-.hud-time p { display: flex; justify-content: space-between; align-items: baseline; gap: 0.8em; }
-.hud-time b { font-size: 1.35em; width: 5em; text-align: right; contain: layout paint; }
+/* contain을 b에 두면 baseline이 사라져 글자와 숫자가 어긋나므로 줄에 둔다. */
+.hud-time p { display: flex; justify-content: space-between; align-items: baseline; gap: 0.8em; contain: layout paint; }
+.hud-time b { font-size: 1.35em; width: 5em; text-align: right; }
 .hud-time p + p b { color: #ffcb1f; }
 
 .hud-tools { position: absolute; top: calc(var(--top) + 5em); right: var(--right); display: flex; gap: 8px; pointer-events: auto; }
@@ -113,6 +114,7 @@
 .result .panel-box { width: min(32em, 100%); }
 .result table { border-collapse: collapse; width: 100%; }
 .result th { font-size: max(12px, 0.8em); font-weight: 500; color: #c4ccd9; text-align: left; }
+.result td:nth-child(2) { white-space: normal; }
 .result th, .result td { padding: 0.25em 0.5em; white-space: nowrap; border-bottom: 1px solid rgb(255 255 255 / 0.18); }
 .result th:nth-child(n + 3), .result td:nth-child(n + 3) { text-align: right; }
 .result td i { display: inline-block; width: 0.85em; height: 0.85em; margin-right: 0.5em; border-radius: 50%; box-shadow: 0 0 0 1px #fff; }
@@ -172,4 +174,11 @@
 }
 @media (orientation: portrait) and (pointer: fine) {
   .speed { left: auto; right: var(--right); bottom: var(--bottom); }
+}
+
+/* 좁은 세로 화면: 긴 차 이름이 결과 표에서 한 줄로 읽히게 여백을 줄인다. */
+@media (orientation: portrait) and (max-width: 430px) {
+  .result.panel { font-size: 14px; }
+  .result .panel-box { padding: 14px 10px; }
+  .result th, .result td { padding-left: 0.25em; padding-right: 0.25em; }
 }

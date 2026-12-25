@@ -114,8 +114,16 @@ signal('signal_stop', 'r')
 
 p = Prop('lamp')  # 가로등: 팔은 −y(앞)로 뻗는다
 p.tube((0, 0, 0), (0, 0, 8.6), .1, '#3a3d42', .06, **POLE); p.box(0, 0, 0, .34, .34, .5, '#2e3136', bevel=.03, **POLE)
-p.tube((0, 0, 8.3), (0, -2.1, 8.75), .045, '#3a3d42', **POLE); p.box(0, -2.2, 8.7, .3, .8, .09, '#3a3d42', bevel=.03, **POLE); p.box(0, -2.2, 8.685, .22, .66, .02, '#ffe2b8', glow=1)
-p.tube((0, 0, 4.4), (0, .75, 4.6), .03, '#3a3d42', **POLE); p.box(0, .85, 4.55, .2, .5, .07, '#3a3d42', **POLE); p.box(0, .85, 4.535, .14, .4, .02, '#ffd9a4', glow=.8)
+p.tube((0, 0, 8.25), (0, -2.0, 8.72), .085, '#3a3d42', **POLE); p.box(0, -2.2, 8.68, .32, .9, .13, '#3a3d42', bevel=.03, **POLE)
+p.tube((0, 0, 4.4), (0, .75, 4.6), .05, '#3a3d42', **POLE); p.box(0, .85, 4.55, .22, .55, .09, '#3a3d42', **POLE)
+# 기둥·팔·머리는 같은 색이고 하늘을 보는 면만 밝다. 어두운 하늘에서는 윗면이, 밝은 유리 앞에서는 아랫면이 윤곽을 잇는다.
+p.bm.normal_update()
+for f in p.bm.faces:
+    if f.normal.z > .25 and f.calc_center_median().z > 1:
+        for loop in f.loops:
+            loop[p.color] = (*rgb('#aab0b6'), .012)
+# 아래로 볼록한 등. 옆에서도 빛나 보인다.
+p.box(0, -2.2, 8.63, .24, .7, .06, '#ffe2b8', glow=1); p.box(0, .85, 4.515, .16, .42, .04, '#ffd9a4', glow=.8)
 p.finish()
 
 p = Prop('guardpipe')  # 2m 한 칸, x 방향
@@ -219,7 +227,7 @@ for row, (y, z) in enumerate(((-.2, .65), (0, .72), (.19, .8))):
     for i in range(11):
         c = colors[(i * 5 + row * 3) % 8]
         p.box(-.54 + i * .108, y, z, .095, .15, .17 + (i * 7 % 4) * .012, c, rough=.35); p.box(-.54 + i * .108, y - .077, z + .06, .07, .004, .05, colors[(i * 3 + row) % 8], rough=.35)
-p.box(0, .26, 1.32, 1.1, .02, .32, '#ffe100', glow=.25); p.box(0, .245, 1.42, .8, .01, .12, '#d6001c', glow=.12)
+# 글자가 적힌 표지는 dress.py가 봉 사이에 건다.
 p.finish()
 
 p = Prop('cone')
@@ -233,14 +241,16 @@ for r, z in ((.02, .98), (.2, .95), (.36, .87), (.48, .74), (.53, .64)):
 p.loft(rings, '#e8f2f6', caps=False, rough=.08)
 p.finish()
 p = Prop('umbrella_shaft')  # 대와 손잡이
-p.tube((0, 0, -.12), (0, 0, 1.06), .009, '#e8e8e8', n=6, rough=.3); p.tube((0, 0, -.2), (0, 0, 0), .016, '#f4f4f4', n=6)
+p.tube((0, 0, -.12), (0, 0, 1.06), .015, '#3c4147', n=6, rough=.3); p.tube((0, 0, -.22), (0, 0, .02), .021, '#f4f4f4', n=6)
+for a, b in (((0, 0, -.22), (0, -.02, -.27)), ((0, -.02, -.27), (0, -.07, -.28)), ((0, -.07, -.28), (0, -.1, -.23))):
+    p.tube(a, b, .017, '#f4f4f4', n=6)
 p.finish()
 p = Prop('umbrella_ribs')
 for t in range(8):
     a = t * math.pi / 4
     pts = [(r * math.cos(a), r * math.sin(a), z - .006) for r, z in ((.02, .98), (.36, .87), (.53, .64))]
     for q, w in zip(pts, pts[1:]):
-        p.tube(q, w, .005, '#d8dcde', n=4)
+        p.tube(q, w, .006, '#8b9298', n=4)
 p.finish()
 
 p = Prop('conduit')  # 고가 밑 벽의 전선관 3m 한 칸. 벽이 +y

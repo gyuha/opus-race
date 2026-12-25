@@ -2,7 +2,8 @@
 
 blender -b <human_base_meshes_bundle.blend> --python tools/city/look/people.py -- <출력 폴더>
 people.glb(선 자세), walkers.glb + walkers.bin(걷기 12프레임의 위치·법선 int16)과 people.blend(실내 렌더용)를 쓴다.
-정점 색은 옷 구분 가중치다: R 상의, G 하의, B 피부, 모두 0이면 머리카락·신발·가방.
+정점 색은 옷 구분 가중치다: R 상의, G 하의, B 피부, 모두 0이면 A에 따라 머리카락 0, 신발 .5, 가방 1.
+UV 두 벌은 자세를 잡기 전의 위치 (x, 높이), (앞뒤, 목에서 잰 높이)다. 얼굴과 옷의 무늬는 게임의 셰이더가 이 위치로 그린다.
 """
 import json
 import math
@@ -34,6 +35,9 @@ PEOPLE = {
     'woman_jacket': ('female', .78, 'pants', .10, 'long', 'backpack'),
 }
 WALKERS = ['man_jacket', 'man_coat', 'woman_coat', 'woman_skirt']
+# 우산을 쓰고 걷는 사람. 나머지는 두 팔을 흔든다.
+SHELTERED = {'man_coat', 'woman_coat'}
+IDLE = {'man_jacket': 'phone', 'man_coat': 'pocket', 'man_hood': 'talk', 'woman_coat': 'talk', 'woman_skirt': 'phone', 'woman_jacket': 'pocket'}
 
 
 def body(kind):
@@ -138,7 +142,7 @@ def ring_solid(levels, segments_=20):
     return v, f
 
 
-def person(name, triangles=2400):
+def person(name, triangles):
     kind, hem, lower, cuff, hair, prop = PEOPLE[name]
     j = JOINTS[kind]
     bones = segments(j)
@@ -208,7 +212,10 @@ def person(name, triangles=2400):
     skin = np.maximum(hand, face)
     if cuff > .15:
         skin = np.maximum(skin, np.where(arm, 0, soft(cuff - z) * soft(z - .1)) * (.55 if lower == 'skirt' else 1))
-    color = np.stack([top, bottom, skin], -1)
+    kind_ = np.where((z < .13) & ~arm, .5, 0)
+    if prop == 'backpack':
+        kind_ = np.where((y > .1) & (z > .94) & (z < neck + .02) & (x < .18), 1, kind_)
+    color = np.stack([top, bottom, skin, kind_], -1)
     w, names = weights(p, bones)
     # 치마·긴 외투 자락은 두 다리 사이에 걸쳐 부드럽게 따라온다.
     if hem < .75 or lower == 'skirt':
@@ -228,16 +235,21 @@ def d(x, y, z):
     return v / np.linalg.norm(v)
 
 
-UMBRELLA = {'armR': d(-.25, -.1, -1), 'foreR': d(.12, -.85, .35), 'handR': d(.1, -.7, .6)}
+# 팔꿈치를 옆으로 벌려, 뒤에서도 우산을 쥔 손이 몸통 밖으로 보인다.
+UMBRELLA = {'armR': d(-.55, -.02, -1), 'foreR': d(-.12, -.7, .62), 'handR': d(0, -.5, .85)}
 STANDS = {
     'umbrella': {**UMBRELLA, 'armL': d(.12, .05, -1), 'foreL': d(.05, -.18, -1), 'thighL': d(.05, 0, -1), 'shinL': d(.03, .05, -1), 'thighR': d(-.08, -.05, -1), 'shinR': d(-.03, .08, -1)},
     'phone': {'armL': d(.16, -.12, -1), 'foreL': d(-.25, -.85, .35), 'handL': d(-.3, -.7, .5), 'armR': d(-.12, .02, -1), 'foreR': d(-.02, -.2, -1),
               'thighL': d(.07, -.06, -1), 'shinL': d(.03, .1, -1), 'thighR': d(-.04, .0, -1), 'shinR': d(-.02, .04, -1), 'head': d(0, -.42, 1)},
+    'pocket': {'armL': d(.34, .2, -1), 'foreL': d(-.3, -.5, -1), 'handL': d(-.35, -.35, -1), 'armR': d(-.1, .04, -1), 'foreR': d(-.02, -.16, -1),
+               'thighL': d(.1, -.1, -1), 'shinL': d(.05, .06, -1), 'thighR': d(-.03, .02, -1), 'shinR': d(-.01, .03, -1), 'head': d(.12, -.1, 1)},
+    'talk': {'armL': d(.22, -.05, -1), 'foreL': d(.12, -.95, .1), 'handL': d(.25, -.9, .3), 'armR': d(-.12, .06, -1), 'foreR': d(.02, -.28, -1),
+             'thighL': d(.04, .02, -1), 'shinL': d(.02, .05, -1), 'thighR': d(-.09, -.08, -1), 'shinR': d(-.04, .1, -1), 'head': d(-.1, -.12, 1)},
 }
 
 
-def walk(t):
-    out = {**UMBRELLA}
+def walk(t, sheltered):
+    out = {**UMBRELLA} if sheltered else {}
     for side, x, phase in (('L', 1, 0), ('R', -1, math.pi)):
         a = t + phase
         swing = .42 * math.sin(a)
@@ -246,9 +258,10 @@ def walk(t):
         out[f'shin{side}'] = d(.02 * x, -math.sin(swing - knee), -math.cos(swing - knee))
         toe = .28 * max(0, -math.sin(a)) + swing * .25
         out[f'foot{side}'] = d(.12 * x, -math.cos(toe), -.32 - math.sin(toe) * .7)
-    s = -.38 * math.sin(t)
-    out['armL'] = d(.12, -math.sin(s), -math.cos(s))
-    out['foreL'] = d(.05, -math.sin(s + .28), -math.cos(s + .28))
+    for side, x in (('L', 1), ('R', -1))[:1 if sheltered else 2]:
+        s = -.38 * x * math.sin(t)
+        out[f'arm{side}'] = d(.12 * x, -math.sin(s), -math.cos(s))
+        out[f'fore{side}'] = d(.05 * x, -math.sin(s + .28), -math.cos(s + .28))
     return out
 
 
@@ -260,40 +273,50 @@ def add_prop(o, prop, wrist):
     bm = bmesh.new()
     bm.from_mesh(o.data)
     layer = bm.loops.layers.float_color.get('Color')
-    made = bmesh.ops.create_cube(bm, size=1, matrix=Matrix.Translation(c) @ Matrix.Diagonal((sx * 2, sy * 2, sz * 2, 1)))
-    for q in {q for v in made['verts'] for q in v.link_faces}:
-        for loop in q.loops:
-            loop[layer] = (0, 0, 0, 1)
+    first, second = (bm.loops.layers.uv[k] for k in ('rest', 'more'))
+    handle = c + np.array([0, 0, sz + .07])
+    for at, size in ((c, (sx * 2, sy * 2, sz * 2)), (handle + [0, .06, 0], (.014, .014, .16)), (handle - [0, .06, 0], (.014, .014, .16))):
+        made = bmesh.ops.create_cube(bm, size=1, matrix=Matrix.Translation(at) @ Matrix.Diagonal((*size, 1)))
+        for q in {q for v in made['verts'] for q in v.link_faces}:
+            for loop in q.loops:
+                loop[layer] = (0, 0, 0, 1)
+                p = np.array(loop.vert.co) - c
+                loop[first].uv, loop[second].uv = (p[1], 1 - (p[2] + 1)), (p[0], 1)
     bm.to_mesh(o.data)
     bm.free()
 
 
-def finish(name, p, f, color):
+def finish(name, p, f, color, rest, neck):
     o = make(name, p, f)
     layer = o.data.color_attributes.new('Color', 'FLOAT_COLOR', 'CORNER')
     corner = np.array([v for q in f for v in q])
-    layer.data.foreach_set('color', np.c_[color[corner], np.ones(len(corner))].astype(np.float32).ravel())
+    layer.data.foreach_set('color', color[corner].astype(np.float32).ravel())
+    # glTF로 쓸 때 v가 1 − v로 뒤집힌다.
+    for label, uv in (('rest', np.c_[rest[:, 0], 1 - rest[:, 2]]), ('more', np.c_[rest[:, 1], 1 - (rest[:, 2] - neck)])):
+        o.data.uv_layers.new(name=label).data.foreach_set('uv', uv[corner].astype(np.float32).ravel())
     o.data.shade_smooth()
     return o
 
 
-made, walkers, clips = [], [], {}
-for name, triangles in [(n, t) for n in PEOPLE for t in (2400, 520)]:
+made, walkers, clips, rests = [], [], {}, {}
+for name, triangles in [(n, t) for n in PEOPLE for t in (3600, 900)]:
     base, p, f, color, w, names, bones, prop = person(name, triangles)
     detailed = triangles > 1000
-    for stand, directions in STANDS.items():
+    neck = JOINTS[PEOPLE[name][0]]['neck']
+    for stand, directions in (('umbrella', STANDS['umbrella']), ('idle', STANDS[IDLE[name]])):
         q = pose(p, w, names, bones, directions)
         q[:, 2] -= q[:, 2].min()
-        o = finish(f'{name}_{stand}' + ('' if detailed else '_lod'), q, f, color)
+        o = finish(f'{name}_{stand}' + ('' if detailed else '_lod'), q, f, color, p, neck)
         side = names.index('handL' if stand == 'umbrella' else 'handR')
         add_prop(o, prop, q[w[:, side] > .8].mean(0))
         made.append(o)
     if name in WALKERS and detailed:
-        o = finish(f'walk_{name}', p, f, color)
+        o = finish(f'walk_{name}', p, f, color, p, neck)
+        rests[o.name] = np.c_[p[:, 0], p[:, 2], p[:, 1], p[:, 2] - neck]
         walkers.append(o)
         frames = []
         for k in range(FRAMES):
-            q = pose(p, w, names, bones, walk(2 * math.pi * k / FRAMES), lean=.05)
+            q = pose(p, w, names, bones, walk(2 * math.pi * k / FRAMES, name in SHELTERED), lean=.05)
             q[:, 2] -= q[:, 2].min()
             o.data.vertices.foreach_set('co', q.astype(np.float32).ravel())
             o.data.update()
@@ -311,20 +334,21 @@ def export(objects, path):
     for o in bpy.data.objects:
         o.select_set(o in objects)
     bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', use_selection=True, export_materials='NONE', export_vertex_color='ACTIVE',
-                              export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_texcoords=False, export_apply=False)
+                              export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_texcoords=True, export_apply=False)
 
 
 export(made, OUT / 'people.glb')
-# 걷기는 정점 순서를 직접 정해 우리 형식으로 쓴다: 색(u8×4), 삼각형, 프레임별 위치(mm, int16)·법선(int8×3+0). 축은 glTF와 같다(+Y 위, 얼굴은 +Z).
+# 걷기는 정점 순서를 직접 정해 우리 형식으로 쓴다: 색(u8×4), 자세 잡기 전의 위치(mm, int16×4: x, 높이, 앞뒤, 목에서 잰 높이), 삼각형, 프레임별 위치(mm, int16)·법선(int8×3+0). 축은 glTF와 같다(+Y 위, 얼굴은 +Z).
 index, blob = {}, b''
 for o in walkers:
     faces = np.array([q.vertices for q in o.data.polygons]).astype(np.uint16)
-    corner = np.array([c.color for c in o.data.color_attributes['Color'].data])[:, :3]
-    color = np.zeros((len(o.data.vertices), 3))
+    corner = np.array([c.color for c in o.data.color_attributes['Color'].data])
+    color = np.zeros((len(o.data.vertices), 4))
     color[faces.ravel()] = corner
     index[o.name] = {'vertices': len(color), 'indices': faces.size, 'frames': FRAMES, 'offset': len(blob)}
     swap = lambda q: np.stack([q[:, 0], q[:, 2], -q[:, 1]], -1)
-    blob += np.c_[np.round(color * 255), np.full(len(color), 255)].astype(np.uint8).tobytes()
+    blob += np.round(color * 255).astype(np.uint8).tobytes()
+    blob += np.round(rests[o.name] * 1000).astype(np.int16).tobytes()
     blob += faces.tobytes() + bytes(-faces.nbytes % 4)
     for q, n in clips[o.name]:
         blob += np.c_[np.round(swap(q) * 1000), np.zeros(len(q))].astype(np.int16).tobytes()

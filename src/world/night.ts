@@ -15,6 +15,8 @@ export const night = {
   uCarPosition: { value: Array.from({ length: MAX_CARS }, () => new THREE.Vector4(0, -1e4, 0, 0)) },
   /** 차량 전방(xyz)과 후미등 밝기(w). */
   uCarForward: { value: Array.from({ length: MAX_CARS }, () => new THREE.Vector4(0, 0, -1, 0)) },
+  /** 축간거리, 윤거, 길이, 폭의 절반. */
+  uCarBody: { value: Array.from({ length: MAX_CARS }, () => new THREE.Vector4()) },
   uTime: { value: 0 },
 };
 
@@ -23,6 +25,7 @@ uniform sampler2D uLightMap;
 uniform vec4 uLightRect;
 uniform vec4 uCarPosition[${MAX_CARS}];
 uniform vec4 uCarForward[${MAX_CARS}];
+uniform vec4 uCarBody[${MAX_CARS}];
 uniform float uTime;
 
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -53,13 +56,17 @@ vec3 carIrradiance(vec3 p, vec3 n, inout float shade) {
     vec3 rightward = normalize(vec3(-f.z, 0., f.x));
     float side = dot(r, rightward);
     float up = r.y - ahead * f.y;
-    // 차체 바로 밑과 둘레의 그늘
-    if (far2 < 14.) {
-      vec2 q = abs(vec2(side, ahead)) - vec2(.78, 2.15);
+    // 차체 밑의 부드러운 그늘과, 타이어 네 개가 닿는 자리의 짙은 그늘. 차 자신의 옆면은 어두워지지 않는다.
+    if (far2 < 20.) {
+      vec4 b = uCarBody[i];
+      vec2 at = abs(vec2(side, ahead)), q = at - b.wz + .2, w = abs(at - b.yx) - vec2(.1, .1);
       float edge = length(max(q, 0.)) + min(max(q.x, q.y), 0.);
-      shade *= mix(mix(.1, 1., smoothstep(-.25, .75, edge)), 1., smoothstep(.15, .6, abs(up)));
+      float level = smoothstep(.2, .7, abs(n.y));
+      shade *= mix(1., mix(.05, 1., smoothstep(-.3, .95, edge)), level * smoothstep(.6, .15, abs(up)));
+      shade *= mix(1., mix(.08, 1., smoothstep(0., .32, length(max(w, 0.)))), level * smoothstep(.2, .08, abs(up)));
     }
-    if (c.w > 0. && ahead > 2. && abs(side) < ahead * 1.2 + 2.) {
+    // 자기 범퍼는 비추지 않는다. 앞 끝은 가장 긴 차가 2.49m이고 바닥에서 0.14m 넘게 떠 있다.
+    if (c.w > 0. && ahead > (up > .12 ? 2.55 : 2.) && abs(side) < ahead * 1.2 + 2.) {
       float d = ahead - 2.1;
       for (int k = -1; k <= 1; k += 2) {
         vec3 l = vec3(side - float(k) * .68, up - .68, d);
@@ -72,7 +79,10 @@ vec3 carIrradiance(vec3 p, vec3 n, inout float shade) {
         vec3 toLamp = -(rightward * l.x + vec3(0., l.y, 0.) + f.xyz * d) * inv;
         // 노면은 거의 스치듯 비추므로 람베르트로는 너무 어둡다. 거친 아스팔트와 도색의 되비침을 근사한다.
         float facing = max(dot(n, toLamp), 0.);
-        sum += vec3(1., .95, .86) * beam * c.w * mix(420. * facing / dist2, 3400. * sqrt(facing) / (dist2 + 45.), smoothstep(.5, .9, n.y));
+        // 바짝 붙은 뒤차의 빛에 앞차 범퍼가 하얗게 날아가지 않도록 선 면의 빛은 어느 밝기부터 눌러 준다.
+        float near = 420. * facing / dist2;
+        near /= 1. + near * beam * mix(1.5, .1, smoothstep(30., 400., dist2));
+        sum += vec3(1., .95, .86) * beam * c.w * mix(near, 3400. * sqrt(facing) / (dist2 + 45.), smoothstep(.5, .9, n.y));
       }
     }
     if (ahead < -1.9 && far2 < 200.) {
@@ -145,23 +155,34 @@ export function lightByNight<T extends THREE.MeshStandardMaterial>(material: T, 
   return material;
 }
 
-/** 그림을 받아 load에 넘긴다. <img>로 바로 읽으면 받은 양을 알 수 없다. */
-async function loadImage<T>(name: string, load: (url: string) => Promise<T>): Promise<T> {
-  const url = URL.createObjectURL(await (await download(`textures/${name}`)).blob());
-  return load(url).finally(() => URL.revokeObjectURL(url));
+/** 다음 작업 전에 화면을 그릴 틈을 주고, 시킨 일을 GPU가 끝낼 때까지 기다린다. 기다리지 않으면 밀린 일이 마지막에 화면을 한꺼번에 멈춘다. */
+export async function rest(renderer: THREE.WebGLRenderer): Promise<void> {
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!;
+  gl.flush();
+  do await new Promise((resolve) => setTimeout(resolve)); while (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED);
+  gl.deleteSync(fence);
 }
 
+/** loadTexture가 만든 것. stage가 처음 그리기 전에 하나씩 GPU에 올린다. */
+export const loadedTextures: THREE.Texture[] = [];
+
 export async function loadTexture(name: string, { srgb = false, repeat = false } = {}): Promise<THREE.Texture> {
-  const texture = await loadImage(name, (url) => new THREE.TextureLoader().loadAsync(url));
+  // <img>는 GPU에 올릴 때 메인 스레드를 멈추고 압축을 푼다. ImageBitmap은 미리 밖에서 푼다.
+  const image = await createImageBitmap(await (await download(`textures/${name}`)).blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const texture = new THREE.Texture(image);
+  texture.flipY = false;
   if (srgb) texture.colorSpace = THREE.SRGBColorSpace;
   if (repeat) texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  loadedTextures.push(texture);
   return texture;
 }
 
 /** 정사각형 그림을 세로로 이어 붙인 이미지를 텍스처 배열로 나눈다. */
 export async function loadTextureArray(name: string, srgb: boolean): Promise<THREE.DataArrayTexture> {
-  const image = await loadImage(name, (url) => new THREE.ImageLoader().loadAsync(url));
+  const image = await createImageBitmap(await (await download(`textures/${name}`)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const size = image.width;
   const canvas = document.createElement('canvas');
   canvas.width = size;

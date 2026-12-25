@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { CourseData } from '../core/course';
 import type { City } from './city';
 import { download } from './download';
 import { lightByNight, loadTexture, loadTextureArray } from './night';
@@ -23,6 +24,18 @@ function buildingType(id: string, usage: string, height: number, seed: number): 
   if (usage === '店舗等併用住宅' || usage === '不明' || usage === '作業所併用住宅') return TYPE.mixed;
   if (usage === '宿泊施設') return TYPE.apartment;
   return TYPE.office;
+}
+
+/** 거리의 성격. 셰이더의 상수, tools/city/dress.py의 zone()과 같다. */
+const ZONE = { busy: 0, meiji: 1, omotesando: 2, aoyama: 3 } as const;
+
+function zoneAt(course: CourseData, x: number, z: number): number {
+  let s = 0, best = Infinity;
+  for (const p of course.centerline) {
+    const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+    if (d < best) [best, s] = [d, p.s];
+  }
+  return s < 130 || s > 2502 ? ZONE.aoyama : s < 1200 ? ZONE.busy : s < 1764 ? ZONE.meiji : ZONE.omotesando;
 }
 
 /** 방 그림(rooms.webp, 8×4칸) 안을 들여다본다. half는 개구부의 절반 크기(m), depth는 방 깊이(m). */
@@ -77,6 +90,8 @@ const SURFACE = /* glsl */ `
   float width = max(vWall.x, .5), u = vWallUv.x, v = vWallUv.y - vWall.y, top = vWall.z - vWall.y;
   float flags = vWall.w;
   bool blind = flags >= 4., street = mod(flags, 2.) > .5;
+  float zone = vStyle.w;
+  bool omotesando = zone > 1.5 && zone < 2.5, aoyama = zone > 2.5;
   vec3 pick = hash32(vec2(seed * 917., seed * 331. + 7.));
   vec2 fw = max(fwidth(vec2(u, v)), 1e-4);
 
@@ -102,7 +117,7 @@ const SURFACE = /* glsl */ `
   vec3 cellRandom = hash32(vec2(column + seed * 517., level * 3.7 + wallId));
   vec3 floorRandom = hash32(vec2(level * 1.7 + seed * 211., 5.));
   // 매장이 통째로 쓰는 층은 창이 없는 간판 벽일 때가 많다.
-  bool panelFloor = !silver && kind > .5 && kind < 1.5 && floorRandom.x < .62;
+  bool panelFloor = !silver && kind > .5 && kind < 1.5 && floorRandom.x < (vWall.x < 3.6 ? .3 : .62);
   if (silver) blind = false;
   bool windows = !blind && level >= 0. && v < top - .5 && width > 1.5 && (first + (level + 1.) * storey) < top + .4 && !panelFloor;
   float glass = windows ? band(x, margin, bay - margin, fw.x) * band(y, sill, head, fw.y) : 0.;
@@ -113,6 +128,7 @@ const SURFACE = /* glsl */ `
   float tile = layer < .5 ? .9 : layer < 1.5 ? 1.7 : layer < 2.5 ? 1.5 : 2.6;
   vec3 wallUv = vec3(u / tile, v / tile, layer);
   vec3 paint = pick.z < .3 ? vec3(.78, .74, .66) : pick.z < .5 ? vec3(.62, .62, .63) : pick.z < .64 ? vec3(.46, .3, .22) : pick.z < .8 ? vec3(.9, .9, .88) : pick.z < .9 ? vec3(.3, .31, .34) : vec3(.55, .5, .42);
+  if (omotesando && !silver) { layer = pick.y < .55 ? 3. : 4.; tile = 2.6; paint = pick.z < .7 ? vec3(.92, .87, .78) : vec3(.3, .29, .28); }
   if (layer > 1.5 && layer < 2.5) paint = vec3(1.4);
   vec3 body = texture(uWallColor, wallUv).rgb * paint;
   vec3 detail = texture(uWallDetail, wallUv).rgb;
@@ -141,6 +157,7 @@ const SURFACE = /* glsl */ `
     body = metal * mix(.9, 1.06, tilt) * mix(.4, 1., joint) * mix(.8, 1.05, grime);
     detail = vec3(.5, .5, .35);
     vec3 lamp = silver ? vec3(1., .97, .92) : pick.z < .3 ? vec3(1., .72, .42) : pick.z < .6 ? vec3(.75, .85, 1.) : pick.z < .8 ? vec3(1., .45, .62) : vec3(.5, .6, 1.);
+    if (zone > .5) lamp = vec3(1., .76, .5);
     float spot = silver ? 1. : .55 + .45 * cos((fract(u / 4.8) - .5) * 6.28);
     if (silver) {
       float roof = vWall.z - vWall.y;
@@ -160,6 +177,8 @@ const SURFACE = /* glsl */ `
       wash += lamp * strip * 1.6;
     }
   }
+  // 고급 매장 거리: 이름판 위에서 외벽을 은은하게 올려 비춘다.
+  if (omotesando && street && v > 5.) wash += body * vec3(1., .74, .46) * .34 * exp(-(v - 5.) / 5.) * (.5 + .5 * cos((fract(u / 3.6) - .5) * 6.28));
   diffuseColor.rgb = body;
   nightGlow = wash;
   nightRoughness = mix(.5, .9, detail.b);
@@ -172,6 +191,7 @@ const SURFACE = /* glsl */ `
     // 켜진 창: 밤 10시. 업소는 층 단위로, 집은 칸 단위로 켜진다.
     float tenant = kind < .5 || kind > 1.5 && kind < 2.5 || kind > 3.5 ? floorRandom.y : cellRandom.x;
     float chance = kind < .5 ? .5 : kind < 1.5 ? .7 : kind < 2.5 ? .3 : kind < 3.5 ? .42 : .34;
+    if (aoyama && kind > 1.5) chance = kind < 2.5 || kind > 3.5 ? .55 : .42;
     bool on = lobby || tenant < chance && cellRandom.y < (kind < .5 ? .9 : .82);
     vec3 view = normalize(vNightPosition - cameraPosition);
     vec3 ray = vec3(dot(view, T), view.y, max(-dot(view, N), .02));
@@ -179,8 +199,10 @@ const SURFACE = /* glsl */ `
     float suite = floor(column / 3.);
     float choice = fract(floorRandom.z * 7. + (kind > 2.5 && kind < 3.5 ? cellRandom.z * 5. : hash12(vec2(suite, level + seed * 90.)) * 3.));
     float room;
-    if (kind < .5) { float k = floor(choice * 11.); room = k < 1. ? 20. : k < 2. ? 21. : k < 4. ? 22. : k < 6. ? 23. : k < 7. ? 24. : k < 8. ? 25. : k < 9. ? 27. : k < 10. ? 17. : 6.; }
-    else if (kind < 1.5) room = choice < .4 ? 4. : choice < .7 ? 7. : 8.;
+    if (kind < .5 && zone > .5 && zone < 1.5) { float k = floor(choice * 8.); room = k < 2. ? 7. : k < 4. ? 4. : k < 5. ? 5. : k < 6. ? 6. : k < 7. ? 10. : 27.; }
+    else if (kind < .5 && zone > 1.5) room = omotesando ? (choice < .35 ? 12. : choice < .7 ? 4. : 6.) : choice < .6 ? 16. + floor(choice * 6.) : choice < .8 ? 26. : 6.;
+    else if (kind < .5) { float k = floor(choice * 11.); room = k < 1. ? 20. : k < 2. ? 21. : k < 4. ? 22. : k < 6. ? 23. : k < 7. ? 24. : k < 8. ? 25. : k < 9. ? 27. : k < 10. ? 17. : 6.; }
+    else if (kind < 1.5) room = choice < .4 ? 4. : choice < .7 ? 7. : zone > 1.5 ? 12. : 8.;
     else if (kind < 2.5 || kind > 3.5) room = 16. + floor(choice * 4.);
     else room = 26. + floor(choice * 5.);
     vec2 rooms = vec2(bay, storey);
@@ -265,10 +287,14 @@ const FAR_SURFACE = /* glsl */ `
   float glow = mix(window * on, .13, far);
   nightGlow = mix(vec3(1., .78, .5), vec3(.82, .92, 1.), step(.5, row.y)) * glow * mix(.18, .6, r.y) * smoothstep(1., 6., vWallUv.y);
   diffuseColor.rgb = mix(vec3(.12, .12, .14), vec3(.3, .28, .27), vSeed) * (1. - window * .7);
+  // 거리의 안개를 그대로 받으면 1km 밖에서 불빛까지 사라진다. 밤하늘 아랫단의 빛에 조금씩만 묻는다.
+  float haze = 1. - exp(-length(vNightPosition - cameraPosition) / 2600.);
+  diffuseColor.rgb *= 1. - haze;
+  nightGlow = mix(nightGlow, vec3(.05, .042, .048), haze);
 `;
 
 /** 방 그림은 가게 안을 그리는 데도 쓰도록 돌려준다. */
-export async function dressCity(city: City): Promise<THREE.Texture> {
+export async function dressCity(city: City, course: CourseData): Promise<THREE.Texture> {
   const [buildings, rooms, wallColor, wallDetail] = await Promise.all([
     download('data/buildings.json').then((r) => r.json() as Promise<Buildings>),
     loadTexture('rooms.webp', { srgb: true }), loadTextureArray('walls_c.webp', true), loadTextureArray('walls_n.webp', false),
@@ -282,6 +308,7 @@ export async function dressCity(city: City): Promise<THREE.Texture> {
     key: 'facade', uniforms, vertexHead: VERTEX_HEAD, fragmentHead: HEAD, surface: SURFACE,
     vertexMain: 'vWallUv = uv; vWall = vec4(_wall.xyz / 64. - vec3(0., 16., 0.), _wall.w); vStyle = aStyle;',
   });
+  city.materials.get('far_wall')!.fog = false;
   lightByNight(city.materials.get('far_wall')!, {
     key: 'far', vertexHead: 'attribute float _feature;\nvarying vec2 vWallUv;\nflat varying float vSeed;', fragmentHead: FAR_HEAD, surface: FAR_SURFACE,
     vertexMain: 'vWallUv = uv; vSeed = fract(sin(_feature * 12.9898 + modelMatrix[3].x * .37) * 43758.5453);',
@@ -307,7 +334,7 @@ export async function dressCity(city: City): Promise<THREE.Texture> {
     const list = buildings.tiles[object.parent!.name];
     const styles = list.map(([id, usage, height, , x, z]) => {
       const seed = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
-      return [buildingType(id, usage, height, (seed * 13) % 1), seed, height, 0];
+      return [buildingType(id, usage, height, (seed * 13) % 1), seed, height, zoneAt(course, x, z)];
     });
     const feature = object.geometry.getAttribute('_feature');
     const data = new Float32Array(feature.count * 4);

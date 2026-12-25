@@ -14,7 +14,10 @@
     "perf": "node tests/perf.ts",
     "check:race": "node tests/checkRace.ts",
     "check:collision": "vitest run -c tests/collision/vitest.config.ts",
-    "check:city": "node tests/checkCity.ts"
+    "check:city": "node tests/checkCity.ts",
+    "check:perf": "node tests/checkPerf.ts",
+    "check:blind": "node tests/checkBlind.ts",
+    "check:visual": "node tests/visual/check.ts"
   },
   "dependencies": {
     "three": "^0.188.0"

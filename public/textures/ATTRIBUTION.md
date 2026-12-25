@@ -17,7 +17,6 @@
 
 | 생성 도구 | 파일 |
 |---|---|
-| Gemini (8장) | `ad_beer`, `ad_burger`, `ad_cosmetics`, `ad_greentea`, `ad_perfume`, `ad_phone`, `ad_sneaker`, `ad_soda` |
-| 로컬 Draw Things의 `qwen_image_2.1_turbo` (13장, 교체 예정) | `ad_fashion`, `ad_music`, `ad_travel`, `shop_arcade`, `shop_cafe`, `shop_cosmetics`, `shop_drug`, `shop_fashion`, `shop_izakaya`, `shop_konbini`, `shop_luxury`, `shop_ramen`, `shop_shoes` |
+| Gemini Neon (21장) | `ad_beer`, `ad_burger`, `ad_cosmetics`, `ad_fashion`, `ad_greentea`, `ad_music`, `ad_perfume`, `ad_phone`, `ad_sneaker`, `ad_soda`, `ad_travel`, `shop_arcade`, `shop_cafe`, `shop_cosmetics`, `shop_drug`, `shop_fashion`, `shop_izakaya`, `shop_konbini`, `shop_luxury`, `shop_ramen`, `shop_shoes` |
 
 만드는 방법은 `tools/city/look/build.sh`에 있습니다.

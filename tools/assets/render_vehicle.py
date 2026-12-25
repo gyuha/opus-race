@@ -2,7 +2,7 @@
 
 blender -b --python tools/assets/render_vehicle.py -- <glb> <출력 접두사> [--hide 이름,이름] [--steer 도] [--spin 도] [--tint r,g,b] [--views 이름,이름]
     [--scale 배율] [--turn 도]
-결과와 기존 두 차의 원본은 전방 +Y, 오른쪽 +X이다. 다른 원본은 --scale과 --turn으로 맞춰 같은 카메라를 쓴다.
+변환 결과는 전방 +Y, 오른쪽 +X이다. 원본은 --scale과 --turn으로 맞춰 같은 카메라를 쓴다.
 """
 import argparse
 import math

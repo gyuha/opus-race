@@ -3,7 +3,7 @@
 blender -b --python tools/assets/build_vehicle.py -- <creta|elantran|ioniq5n|kona> [출력 폴더]
 
 원본 읽기·재질 병합·아틀라스(vehicle_sources.py) → 바깥에서 보이지 않는 면 제거(광선 검사)
-→ LOD별 감축과 법선 복원 → 노드 규칙(src/core/vehicle.ts)에 맞춰 내보내기.
+→ LOD별 감축과 법선 복원, 안쪽 가림 속 추가 → 노드 규칙(src/core/vehicle.ts)에 맞춰 내보내기.
 Blender 좌표에서 전방은 +Y이고 glTF로 내보내면 −Z가 된다.
 """
 import hashlib
@@ -226,6 +226,28 @@ def drop_inner_panels(s, openness):
     area = np.linalg.norm(np.cross(s.p[:, 1] - s.p[:, 0], s.p[:, 2] - s.p[:, 0]), axis=1)
     mean = np.bincount(comp, area * openness) / np.bincount(comp, area)
     return s.take(np.nonzero((mean[comp] >= 0.4 * OPEN) | ~np.isin(s.cls.astype(str), ('paint', 'cladding')))[0])
+
+
+def core(s, step):
+    """차체 안쪽을 채우는 검은 속. 안쪽 면을 버려 비어 있으므로, 없으면 문과 보닛 이음새로 차 뒤의 밝은 배경이 비친다."""
+    v, tri = weld(s.p)
+    bvh = BVHTree.FromPolygons(v.tolist(), tri.tolist())
+    lo, hi = v.min(0), v.max(0)
+    y, z = (np.arange(a, b + step, step) for a, b in zip(lo[1:], hi[1:]))
+    sides = []
+    for sx in (-1, 1):
+        hit = [[bvh.ray_cast(Vector((0, b, c)), Vector((sx, 0, 0)))[3] or 0 for c in z] for b in y]
+        w = np.pad(np.maximum(np.array(hit) - 0.05, 0), 1)
+        # 이웃 칸 중 가장 좁은 폭을 써서 겉면을 뚫고 나오지 않게 한다.
+        w = np.min([np.roll(w, (i, j), (0, 1)) for i in (-1, 0, 1) for j in (-1, 0, 1)], 0)[1:-1, 1:-1]
+        wheel = np.hypot(np.abs(y[:, None]) - half_base, z - radius) < radius + 0.15
+        w = np.where(wheel, np.minimum(w, half_track - 0.25), w)
+        q = np.stack([sx * w, *np.meshgrid(y, z, indexing='ij')], 2)
+        a, b, c, d = q[:-1, :-1], q[1:, :-1], q[1:, 1:], q[:-1, 1:]
+        t = np.concatenate([np.stack(k, 2).reshape(-1, 3, 3) for k in ((a, b, c), (a, c, d))])
+        sides.append((t if sx > 0 else t[:, ::-1])[np.abs(t[..., 0]).max(1) > 0])
+    p = np.concatenate(sides)
+    return Soup(p, np.repeat(geo_normals(p)[:, None], 3, 1), np.zeros((len(p), 3, 2)), np.full(len(p), 'matte_black', object))
 
 
 def make_mesh(name, s):
@@ -474,13 +496,15 @@ LAMPS = ('glass', 'headlight', 'taillight')
 for level, L in enumerate(LODS):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats = make_materials(atlas, L['atlas'])
-    s, cells = body, []
+    s, cells = body, [core(body, 0.09)]
     if level:
         s, cells = lamp_cells(drop_inner_panels(body, body_open), atlas[1], lit_only=level == 2)
         s = drop_small(s, L['min_part'])
         if level == 2:
             s = s.take(np.nonzero(s.cls != 'badge')[0])
-    s = Soup.join([decimate(merge(s, L), L['body'] - 2 * len(cells)), *cells])
+        else:
+            cells.append(core(body, 0.18))
+    s = Soup.join([decimate(merge(s, L), L['body'] - sum(map(len, cells))), *cells])
     groups = {'body': s.take(np.nonzero(~np.isin(s.cls.astype(str), LAMPS))[0])}
     for n in LAMPS:
         groups[n] = s.take(np.nonzero(s.cls == n)[0])

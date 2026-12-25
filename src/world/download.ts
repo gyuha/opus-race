@@ -2,7 +2,7 @@
  * createStage가 받는 파일의 압축을 푼 크기 합(바이트). 진행률의 분모다.
  * 압축해 보내는 서버에서는 Content-Length로 알 수 없어 적어 둔다. 파일을 다시 만들어 크게 어긋나면 download.test.ts가 실패한다.
  */
-export const TOTAL_BYTES = 22_541_868;
+export const TOTAL_BYTES = 23_952_124;
 
 let received = 0;
 let report: ((ratio: number) => void) | null = null;

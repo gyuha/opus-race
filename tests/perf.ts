@@ -6,7 +6,7 @@
  */
 import { parseArgs } from 'node:util';
 import type { Page } from 'playwright-core';
-import { launch, machineLoad, openPage, requireGpu, serve, waitForHook, writeResult, VEHICLES } from './lib.ts';
+import { launch, machineLoad, openPage, requireGpu, serve, waitForHook, writeResult, VEHICLES, stats } from './lib.ts';
 
 const WIDTH = 1920;
 const HEIGHT = 1080;
@@ -65,13 +65,6 @@ function probe(): void {
       }
       if (w.__perf.record) w.__perf.frames.push(frame);
     });
-}
-
-function stats(samples: number[]) {
-  if (!samples.length) return null;
-  const sorted = [...samples].sort((a, b) => a - b);
-  const at = (q: number) => +sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))].toFixed(2);
-  return { mean: +(samples.reduce((a, b) => a + b, 0) / samples.length).toFixed(2), p50: at(0.5), p95: at(0.95), p99: at(0.99), max: at(1) };
 }
 
 const progress = (page: Page) =>

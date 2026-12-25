@@ -102,6 +102,40 @@ export class ChaseCamera {
   }
 }
 
+/**
+ * car가 카메라와 플레이어 차 사이에 끼어 시야를 막는 정도 0..1. 두 차의 자리만으로 정해지고 매끄럽게 변하므로,
+ * 이 값만큼 car를 비치게 그리면 카메라를 움직이지 않고도 앞이 보인다.
+ */
+export function blocksView(
+  camera: Vec3,
+  player: Vec3,
+  car: Pick<VehicleState, 'model' | 'position' | 'orientation'>,
+): number {
+  const reach = Math.max(Math.hypot(player.x - camera.x, player.z - camera.z), 0.01);
+  const lookX = (player.x - camera.x) / reach;
+  const lookZ = (player.z - camera.z) / reach;
+  const x = car.position.x - camera.x;
+  const z = car.position.z - camera.z;
+  const ahead = x * lookX + z * lookZ;
+  const aside = Math.abs(x * lookZ - z * lookX);
+  const { length, width } = VEHICLE_SPECS[car.model];
+  const turn = yawFromQuat(car.orientation) - Math.atan2(-lookX, -lookZ);
+  const cos = Math.abs(Math.cos(turn)) / 2;
+  const sin = Math.abs(Math.sin(turn)) / 2;
+  // 차 앞끝이 카메라보다 앞으로 나와야 화면에 보이고, 플레이어와 나란해지면 더는 사이에 있지 않다.
+  const entered = ramp(ahead + length * cos + width * sin, 1.5, 3.5);
+  const behindPlayer = ramp(reach - ahead, 1, 3);
+  // 옆 차로로 비켜난 차는 그대로 둔다.
+  const inTheWay = 1 - ramp(aside - width * cos - length * sin, 0.7, 1.7);
+  return entered * behindPlayer * inTheWay;
+}
+
+/** from에서 0, to에서 1이 되는 매끄러운 값. */
+function ramp(value: number, from: number, to: number): number {
+  const t = clamp((value - from) / (to - from), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
 /** 카메라에서 p를 보는 각도. 수평에서 아래로 재며, 카메라 바로 밑보다 뒤쪽이면 90도를 넘는다. */
 function pitchTo({ position }: CameraPose, p: Vec3, backX: number, backZ: number): number {
   return Math.atan2(position.y - p.y, (position.x - p.x) * backX + (position.z - p.z) * backZ);

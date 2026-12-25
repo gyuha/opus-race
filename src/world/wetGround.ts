@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lightByNight, loadTexture } from './night';
+import { lightByNight, loadTexture, MAX_CARS } from './night';
 
 /** 노면의 반사 그림. effects/reflection.ts가 매 프레임 채운다. */
 export const reflection = {
@@ -14,6 +14,40 @@ uniform sampler2D uReflection;
 uniform mat4 uReflectionMatrix;
 float nightPuddle;
 float nightWet;
+float nightGap;
+float detailGrain;
+
+/** 가장 가까운 차의 바닥 둘레까지의 거리(m). 가까운 것일수록 젖은 노면에 또렷하게 비친다. */
+float carGap(vec3 p) {
+  float gap = 9.;
+  for (int i = 0; i < ${MAX_CARS}; i++) {
+    vec3 r = p - uCarPosition[i].xyz, f = uCarForward[i].xyz;
+    if (dot(r, r) > 80.) continue;
+    vec2 q = abs(vec2(dot(r.xz, normalize(vec2(-f.z, f.x))), dot(r, f))) - uCarBody[i].wz;
+    gap = min(gap, length(max(q, 0.)));
+  }
+  return gap;
+}
+
+/** 젖은 노면에 길게 번지는 후미등. 거친 면의 반사(GGX)라 보는 쪽으로 늘어진다. */
+vec3 tailGlow(vec3 p, vec3 n, vec3 v, float roughness) {
+  float sum = 0., a = roughness * roughness, a2 = a * a;
+  for (int i = 0; i < ${MAX_CARS}; i++) {
+    vec4 f = uCarForward[i], b = uCarBody[i];
+    vec3 r = p - uCarPosition[i].xyz;
+    float back = -dot(r, f.xyz) - b.z;
+    if (dot(r, r) > 900. || back < -.4) continue;
+    vec3 rightward = normalize(vec3(-f.z, 0., f.x));
+    float side = dot(r, rightward);
+    for (int k = -1; k <= 1; k += 2) {
+      vec3 l = rightward * (float(k) * (b.w - .3) - side) + f.xyz * (back + .05) + vec3(0., .6, 0.);
+      vec3 h = normalize(normalize(l) + v);
+      float nh = clamp(dot(n, h), 0., 1.), d = nh * nh * (a2 - 1.) + 1.;
+      sum += f.w * a2 / (d * d) / (dot(l, l) + 1.5) * (.05 + .95 * pow(1. - clamp(dot(v, h), 0., 1.), 5.)) * smoothstep(-.4, .1, back);
+    }
+  }
+  return vec3(1., .05, .025) * sum;
+}
 
 /**
  * 젖은 거친 면의 반사. 비스듬히 보면 반사 방향이 위아래로 넓게 퍼지므로 화면에서 세로로 길게 늘여 모은다.
@@ -62,18 +96,25 @@ const surface = ({ tile, tint, rough, puddles, extra = '', plane = 'vNightPositi
   vec3 base = texture2D(uColorMap, tileUv).rgb;
   vec3 detail = texture2D(uDetailMap, tileUv).rgb;
   // 넓게 보면 되풀이되는 무늬가 드러나므로 큰 얼룩과 보수한 자국을 겹친다.
-  float blotch = noise(at * .11) * .6 + noise(at * .57) * .4;
-  diffuseColor.rgb = base * vec3(${tint}) * mix(.72, 1.22, blotch);
-  float pool = noise(at * .19 + 3.) * .55 + noise(at * .53 + 9.) * .3 + noise(at * 2.3) * .15;
-  nightPuddle = smoothstep(${(0.625 - puddles * 0.2).toFixed(3)}, ${(0.715 - puddles * 0.2).toFixed(3)}, pool + (.5 - detail.b) * .12);
-  nightWet = mix(.75, 1., smoothstep(.3, .6, pool));
+  float blotch = noise(at * .09);
+  // 골재: 3cm 안팎의 알갱이마다 밝기가 조금씩 다르다. 멀어지면 평균만 남는다.
+  float stones = clamp(1.3 - fwidth(at.x + at.y) * 45., 0., 1.);
+  float grit = noise(at * 47.) * .6 + noise(at * 113.) * .4;
+  diffuseColor.rgb = base * vec3(${tint}) * mix(.95, 1.04, blotch) * mix(1., .62 + .76 * grit, stones);
+  // 크고 완만한 얼룩만 써서 작은 조각이 외따로 생기지 않게 하고, 가장자리는 젖은 아스팔트로 넓게 풀어 준다.
+  float pool = noise(at * .15 + 3.) * .72 + noise(at * .34 + 9.) * .28;
+  nightPuddle = smoothstep(${(0.6 - puddles * 0.2).toFixed(3)}, ${(0.86 - puddles * 0.2).toFixed(3)}, pool + (.5 - detail.b) * .05) * smoothstep(.95, .985, vNightNormal.y); // 비탈에는 물이 고이지 않는다
+  nightWet = mix(.88, 1., smoothstep(.3, .6, pool));
   ${extra}
   diffuseColor.rgb *= mix(1., .48, nightWet);
   float slope = mix(.55, .0, nightPuddle);
   vec2 bump = (detail.rg * 2. - 1.) * slope;
-  vec2 ripple = (vec2(noise(at * 5. + uTime * .7), noise(at * 5. + 40. - uTime * .6)) - .5) * .012 * nightPuddle;
+  vec2 ripple = (vec2(noise(at * 1.7 + uTime * .5), noise(at * 1.7 + 40. - uTime * .4)) - .5) * .005 * nightPuddle;
   nightNormal = normalize(nightNormal + vec3(bump.x + ripple.x, 0., -bump.y + ripple.y));
-  nightRoughness = mix(${rough.toFixed(3)} * mix(1.25, .85, nightWet), .008, nightPuddle);
+  nightRoughness = mix(${rough.toFixed(3)} * mix(1.25, .85, nightWet), .05, nightPuddle);
+  detailGrain = mix(detail.b, 1., nightPuddle);
+  nightGap = carGap(vNightPosition);
+  nightRoughness *= mix(.5, 1., smoothstep(.2, 1.6, nightGap));
 `;
 
 const LIGHT = /* glsl */ `
@@ -85,7 +126,12 @@ const LIGHT = /* glsl */ `
     vec3 mirrored = wetReflection(vNightPosition, flatNormal, nightRoughness);
     // 거친 면은 골이 서로 가려 비스듬한 각도의 반사가 약하다.
     float rough = clamp(nightRoughness * 1.6, 0., 1.);
-    reflectedLight.indirectSpecular = mirrored * mix(fresnel, fresnel * .85 + .03, rough) * mix(nightShade, 1., .35) * nightWet * smoothstep(.75, .97, vNightNormal.y);
+    reflectedLight.indirectSpecular = mirrored * mix(fresnel, fresnel * .85 + .03, rough) * mix(nightShade, 1., .12) * nightWet * smoothstep(.88, .98, vNightNormal.y);
+    // 차 바로 둘레에는 차체와 등이 옅게라도 비쳐야 노면에 붙어 보인다.
+    reflectedLight.indirectSpecular *= mix(2., 1., smoothstep(.2, 1.6, nightGap));
+    reflectedLight.indirectSpecular += tailGlow(vNightPosition, normalize(mix(vec3(0., 1., 0.), nightNormal, .3)), toEye, mix(.58, .4, nightPuddle)) * mix(.1, .34, detailGrain) * nightShade;
+    // 구름에 되비친 도심의 빛. 가게와 가로등에서 먼 차로 가운데도 아스팔트의 결이 보인다.
+    reflectedLight.indirectDiffuse += material.diffuseColor * vec3(.95, .88, .92) * nightShade;
     reflectedLight.indirectDiffuse *= mix(1., .55, nightPuddle);
   }
 `;
