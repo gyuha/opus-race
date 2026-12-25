@@ -151,6 +151,14 @@ def brackets(q, y, h, yaw):
         blocks.append([q[0], y + h * t, q[1], yaw, .1, .1, .5, CONCRETE])
 
 
+hung = []  # 벽을 따라 옮길 수 있는 간판 묶음: (벽, 벽에서의 자리, 간판들, 받침들)
+
+
+def hang(k, t, signs_from, blocks_from):
+    if len(signs) > signs_from:
+        hung.append((k, t, signs[signs_from:], blocks[blocks_from:]))
+
+
 class Deck:
     """섞은 카드처럼 뽑아, 같은 그림이 가까이서 되풀이되지 않게 한다."""
 
@@ -313,6 +321,7 @@ def busy_front(k):
         if w < 3.4 or rng.random() > (.9 if main else .55):
             continue
         y, limit = g + rng.uniform(4.5, 5.2), min(top - .6, g + 32)
+        marks = len(signs), len(blocks)
         size = rng.uniform(.95, 1.35) if main else rng.uniform(.75, 1.05)
         if rng.random() < .3:
             card = directories.draw(*p(t), 60)
@@ -331,6 +340,7 @@ def busy_front(k):
             sign(card, s[0], y + h / 2, s[1], yaw_of(a), size, h, .24, rng.choice([1, 1, 1, 1.15, .8, .06], p=[.3, .2, .2, .12, .13, .05]), True)
             brackets(p(t, .22), y, h, yaw)
             y += h + rng.choice([.12, .3, 1.2])
+        hang(k, t, *marks)
     # 층 사이의 가로 간판과 벽면 광고
     step = floor_height(u, tall)
     if near_course[k] < 60 and tall < 45:
@@ -341,8 +351,10 @@ def busy_front(k):
                 card = fascias.draw(*p(w / 2), 60)
                 sw = min(rng.uniform(3.2, 6.0), w * .75)
                 sh = sw * SPRITES[card]['h'] / SPRITES[card]['w']
-                s = p(rng.uniform(sw / 2 + .4, w - sw / 2 - .4) if w > sw + 1 else w / 2, .14)
+                t = rng.uniform(sw / 2 + .4, w - sw / 2 - .4) if w > sw + 1 else w / 2
+                s, marks = p(t, .14), (len(signs), len(blocks))
                 sign(card, s[0], y, s[1], yaw, sw, sh, .2, rng.uniform(.6, 1.0) * (.4 if max(SPRITES[card]['light']) > .5 else 1))
+                hang(k, t, *marks)
             level += 1
     if w > 9 and top - g > 15 and k not in taken and rng.random() < (.5 if main else .2):
         card = boards.draw(*p(w / 2), 130)
@@ -448,15 +460,17 @@ def calm_front(k, where):
         card, size = youth_blades.draw(*p(.55), 120), calm.uniform(.75, .95)
         h = size * SPRITES[card]['h'] / SPRITES[card]['w']
         if g + 5 + h < top:
-            s = p(.55, size / 2 + .2)
+            s, marks = p(.55, size / 2 + .2), (len(signs), len(blocks))
             sign(card, s[0], g + 5 + h / 2, s[1], yaw_of(a), size, h, .2, .9, True)
             brackets(p(.55, .22), g + 5, h, yaw)
+            hang(k, .55, *marks)
     if w > 5 and calm.random() < .15:
         card = selects.draw(*p(w / 2), 80)
         sw = min(4.2, w * .7)
-        s = p(w / 2, .14)
+        s, marks = p(w / 2, .14), (len(signs), len(blocks))
         if g + 8.6 < top:
             sign(card, s[0], g + 7.8, s[1], yaw, sw, sw * SPRITES[card]['h'] / SPRITES[card]['w'], .15, .8 if max(SPRITES[card]['light']) < .5 else .3)
+            hang(k, w / 2, *marks)
 
 
 def billboard(k):
@@ -1068,6 +1082,71 @@ for s in np.arange(0, course.length, 1.0):
 # 역 앞 광장
 for _ in range(260):
     stand(np.array([rng.uniform(2, 44), rng.uniform(16, 62)]), rng.uniform(-3.14, 3.14))
+# ── 달리는 차에서 볼 때 기둥이 글자를 세로로 가르는 간판을 옮긴다 ─────────────────────────
+# 코스 중심선의 1m마다 놓은 눈에서 40m 안의 간판을 본다. 앞에 선 기둥이 간판 폭의 가운데 84%에 들고, 그 폭의 7%보다 굵게 보이면 가른 것이다.
+POLES = {'lamp': (8.6, .09), 'signal_go': (6.6, .1), 'gantry': (7.6, .13), 'utility_pole': (11.0, .15)}
+poles = np.array([[p[0], p[1], p[2], *POLES[name]] for name in POLES for p in props[name]])
+sight = [at(s, 0) for s in np.arange(0, course.length, 1.0)]
+sight, ways = np.array([q for q, _ in sight]), np.array([d for _, d in sight])
+road = terrain(sight) + 2.6
+
+
+def split(v):
+    """기둥이 간판 v를 가르는 눈의 수."""
+    c, half_w = np.array([v[1], v[3]]), np.array([math.cos(v[4]), -math.sin(v[4])]) * v[5] / 2
+    front = np.array([math.sin(v[4]), math.cos(v[4])])
+    away = c - sight
+    far = np.linalg.norm(away, axis=1)
+    e = np.where((far < 40) & (far > 5) & ((away * ways).sum(1) > far * .7) & ((away @ front < -.15 * far) | (v[9] > 0)))[0]
+    near = poles[np.hypot(*(poles[:, [0, 2]] - c).T) < 40]
+    if not len(e) or not len(near):
+        return 0
+    eye, to = sight[e][:, None], near[None][:, :, [0, 2]] - sight[e][:, None]
+    turn = lambda q: np.arctan2(q[..., 0] * away[e][:, None, 1] - q[..., 1] * away[e][:, None, 0], (q * away[e][:, None]).sum(-1))
+    a, b = turn((c - half_w)[None, None] - eye), turn((c + half_w)[None, None] - eye)
+    low, high, pole = np.minimum(a, b), np.maximum(a, b), turn(to)
+    reach = np.linalg.norm(to, axis=-1)
+    rise = road[e][:, None] + (near[None, :, 1] + near[None, :, 3] - road[e][:, None]) * far[e][:, None] / reach
+    wide = high - low
+    return int(((reach < far[e][:, None] - .5) & (pole > low + wide * .08) & (pole < high - wide * .08) & (near[None, :, 4] * 2 / reach > wide * .07) & (rise > v[2] - v[6] * .4)).any(1).sum())
+
+
+def cuts(group):
+    return sum(split(v) for v in group)
+
+
+tally = {'처음': 0, '옆으로': 0, '위로': 0, '뺌': 0}
+places = [(k, t, id(group[0])) for k, t, group, _ in hung]
+for k, t, group, holds in hung:
+    if not cuts(group):
+        continue
+    tally['처음'] += 1
+    a, w, edge_ = walls['along'][k], walls['width'][k], .55 if group[0][9] else group[0][5] / 2 + .3
+    others = [u for j, u, i in places if j == k and i != id(group[0])] if group[0][9] else []
+    was = [(v[1], v[2], v[3]) for v in group]
+    top = max(v[2] + v[6] / 2 for v in group)
+    roof = walls['base'][k] + walls['high'][k] - .4
+    moves = sorted((m for m in np.arange(-t + edge_, w - edge_ - t + .01, .5) if all(abs(t + m - u) > 1.6 for u in others)), key=abs)
+    for m, up in [*((m, 0) for m in moves), *((m, up) for up in np.arange(1, 12) if top + up < roof for m in (0, *moves[1::4]))]:
+        for v, (x, y, z) in zip(group, was):
+            v[1], v[2], v[3] = x + a[0] * m, y + up, z + a[1] * m
+        if not cuts(group):
+            for h in holds:
+                h[0], h[1], h[2] = h[0] + a[0] * m, h[1] + up, h[2] + a[1] * m
+            places = [(j, u + m if i == id(group[0]) else u, i) for j, u, i in places]
+            tally['위로' if up else '옆으로'] += 1
+            break
+    else:
+        # 옮길 자리가 없으면 갈라지는 것만 뗀다.
+        for v, q in zip(group, was):
+            v[1], v[2], v[3] = q
+        gone = [v for v in group if split(v)]
+        signs[:] = [v for v in signs if not any(v is u for u in gone)]
+        blocks[:] = [b for b in blocks if not any(b is h and any(abs(h[1] - u[2]) < u[6] / 2 for u in gone) for h in holds)]
+        tally['뺌'] += len(gone)
+print(sorted((SPRITES[v[0]]['id'], round(v[5], 1), round(v[2], 1), round(float(course.s[course.tree.nearest(shapely.Point(v[1], v[3]))])), split(v)) for v in signs if v[5] > .8 and v[6] > .8 and split(v)))
+print('기둥이 가른 간판 묶음', tally, '남은 돌출·대형 간판', sum(split(v) > 0 for v in signs if SPRITES[v[0]]['kind'] in ('blade', 'directory', 'board', 'totem')))
+
 # 노면 안에 선 것이 없는지 모든 기둥과 간판을 검사한다.
 for name in ('lamp', 'signal_go', 'gantry', 'post', 'utility_pole', 'bollard', 'guardpipe', 'barricade', 'water_barrier', 'beacon', 'hoarding'):
     inside = [p for p in props.get(name, []) if strip.distance(shapely.Point(p[0], p[2])) < .3]

@@ -174,7 +174,7 @@ export async function loadTexture(name: string, { srgb = false, repeat = false }
   texture.flipY = false;
   if (srgb) texture.colorSpace = THREE.SRGBColorSpace;
   if (repeat) texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = 8;
+  texture.anisotropy = name === 'signs.webp' ? 16 : 8; // 비스듬히 보는 간판과 노면 글자가 뭉개지지 않게 한다
   texture.needsUpdate = true;
   loadedTextures.push(texture);
   return texture;

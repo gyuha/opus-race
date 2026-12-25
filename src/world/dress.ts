@@ -671,7 +671,7 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
     vertexHead: 'varying vec2 vFoot;\nvarying float vHalo;', fragmentHead: 'varying vec2 vFoot;\nvarying float vHalo;',
     // 크게 키운 것은 가로등의 빛무리다. 드로우콜을 아끼려고 그늘과 한 묶음으로 그리며 늘 카메라를 본다.
     vertexMain: 'vFoot = uv * 2. - 1.; vHalo = step(1.5, instanceMatrix[1].y); if (vHalo > .5) transformed = transpose(mat3(viewMatrix)) * vec3(vFoot, 0.);',
-    surface: 'float near = length(vFoot * vec2(1.25, 1.)); diffuseColor.a = .3 * smoothstep(1., .0, length(vFoot)) + .5 * smoothstep(.5, .1, near); if (vHalo > .5) { float ring = max(1. - length(vFoot), 0.); diffuseColor.a = .21 * ring * ring; nightGlow = vec3(2.6, 2.05, 1.35); }',
+    surface: 'float near = length(vFoot * vec2(1.25, 1.)); diffuseColor.a = .3 * smoothstep(1., .0, length(vFoot)) + .5 * smoothstep(.5, .1, near); if (vHalo > .5) { float ring = max(1. - length(vFoot), 0.); diffuseColor.a = .12 * ring * ring * ring; nightGlow = vec3(2.6, 2.05, 1.35); }',
     light: 'reflectedLight.indirectDiffuse *= 0.; reflectedLight.indirectSpecular *= 0.;',
   });
   scatter(new Scatter(footprint, shade, people.map(([x, y, z, yaw]) => ({ x, y, z, matrix: matrixAt(x, y, z, yaw) })), 0, 45), 'shades', false);
@@ -682,23 +682,23 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
     fragmentHead: 'varying vec3 vRib;\nvarying vec3 vPaint;',
     surface: /* glsl */ `
       if (vRib.z < .5) {
-        // 비닐은 맑고, 테두리의 흰 단과 어두운 살 여덟 줄이 갓의 모양을 그린다. 겹쳐도 하얗게 쌓이지 않도록 막은 옅게 둔다.
+        // 옅은 우윳빛 비닐이 갓의 모양을 채우고 테두리와 비스듬한 면이 밝다. 살은 비닐보다 약하게 비친다.
         vec3 n = normalize(vNightNormal), eye = normalize(cameraPosition - vNightPosition);
         n *= sign(dot(n, eye));
         float edge = pow(1. - dot(n, eye), 3.), out_ = length(vRib.xy);
         float turn = atan(vRib.y, vRib.x) / .785398, rib = abs(turn - floor(turn + .5)) * .785398 * out_;
         float w = fwidth(out_) + fwidth(rib) * .5 + .001;
         float hem = smoothstep(.488 - w, .5, out_) * min(1., .03 / w), spoke = clamp((.007 + w * .6 - rib) / w, 0., 1.) * min(1., .02 / w);
-        diffuseColor.rgb = mix(vec3(.5, .54, .57), vec3(.72, .75, .77), hem);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .13, .14), spoke * .85);
-        diffuseColor.a = max(max(.1 + .22 * edge, hem * .7), spoke * .7);
+        diffuseColor.rgb = mix(vec3(.62, .66, .69), vec3(.85, .88, .9), max(hem, edge));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .32, .34), spoke * .6);
+        diffuseColor.a = max(max(.4 + .35 * edge, hem * .85), spoke * .5);
         // 젖은 비닐에 비친 거리의 빛
         vec3 bounce = reflect(-eye, n);
-        nightGlow = streetIrradiance(vNightPosition + vec3(bounce.x, 0., bounce.z) * 5., vec3(0., 1., 0.)) * .02 * smoothstep(.35, .8, noise(vRib.xy * 7. + vNightPosition.xz)) * (1. + 3. * edge);
+        nightGlow = streetIrradiance(vNightPosition + vec3(bounce.x, 0., bounce.z) * 5., vec3(0., 1., 0.)) * (.025 + .06 * hem) * smoothstep(.25, .8, noise(vRib.xy * 7. + vNightPosition.xz)) * (1. + 3. * edge);
       } else diffuseColor.rgb = vPaint;`,
   });
   // 우산을 쥔 주먹의 위치(people.glb에서 잰 값, 남자와 여자). 갓이 머리 위에 오도록 대를 기울인다. 사람의 앞은 +Z다.
-  const [manGrip, womanGrip] = [[-0.3, 1.385, 0.19], [-0.321, 1.32, 0.187]].map(([x, y, z]) => {
+  const [manGrip, womanGrip] = [[-0.204, 1.42, 0.152], [-0.232, 1.36, 0.145]].map(([x, y, z]) => {
     // 갓은 손에서 0.9m 위에 있다.
     const tilt = new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(-x, 0.86, 0.02 - z).normalize());
     return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), tilt, new THREE.Vector3(1, 1, 1)).multiply(new THREE.Matrix4().makeTranslation(0, -0.06, 0));
@@ -758,7 +758,7 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
   walkUmbrellas.forEach((mesh, i) => add(root, mesh, `walking_umbrellas${i}`));
   const lamps = rows(dress.props.lamp, 5);
   const shades = new THREE.InstancedMesh(footprint, shade, lamps.length + strolls);
-  lamps.forEach(([x, y, z, yaw], i) => shades.setMatrixAt(i, new THREE.Matrix4().makeScale(1.7, 1.7, 1.7).setPosition(x + Math.sin(yaw) * 2.2, y + 8.6, z + Math.cos(yaw) * 2.2)));
+  lamps.forEach(([x, y, z, yaw], i) => shades.setMatrixAt(i, new THREE.Matrix4().makeScale(2.4, 2.4, 2.4).setPosition(x + Math.sin(yaw) * 2.2, y + 8.6, z + Math.cos(yaw) * 2.2)));
   add(root, shades, 'walking_shades', false);
 
   const spot = new THREE.Vector3();

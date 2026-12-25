@@ -1,20 +1,40 @@
-# opus-race
+# OPUS RACE
 
-실제 도쿄 시부야~하라주쿠 도로를 바탕으로 만든 브라우저 3D 레이싱 게임입니다(Three.js, TypeScript, Vite). 비 갠 밤거리를 AI 5대와 2랩 달립니다. **비상업 용도로만** 쓸 수 있습니다(아래 라이선스).
+실제 도쿄 시부야~하라주쿠 도로를 바탕으로 만든 브라우저 3D 레이싱 게임입니다. 비 갠 밤거리를 AI 5대와 함께 달립니다(Three.js, TypeScript, Vite).
+
+![비 갠 밤의 시부야 교차로를 달리는 주행 화면](docs/images/hero.jpg)
+
+| 시부야 번화가 | 오모테산도 | 메뉴 |
+|---|---|---|
+| ![네온 간판이 늘어선 미야마스자카](docs/images/shibuya.jpg) | ![가로수가 늘어선 오모테산도](docs/images/omotesando.jpg) | ![차량과 색을 고르는 메뉴](docs/images/menu.jpg) |
+
+## 특징
+
+- 실제 시부야~하라주쿠 도로를 잇는 약 3.17km 순환 코스: 아오야마도리, 미야마스자카, 구 오야마 가도, 진구도리, 메이지도리, 오모테산도
+- 비가 갠 뒤의 밤거리
+- AI 5대와 겨루는 2랩 레이스
+- 차량 4종과 색 선택
+- 키보드와 터치 조작
 
 ## 실행
 
-Node.js 24를 씁니다. 흐름은 설치 → 개발 서버 또는 빌드 → 브라우저에서 열기입니다.
+Node.js 24가 필요합니다(24.13.0에서 확인). 저장소를 받은 폴더에서 설치한 뒤 개발 서버를 띄우거나, 빌드해서 미리보기를 엽니다. 터미널에 나오는 주소를 브라우저로 엽니다.
 
 ```sh
 npm install
-npm run dev                            # 개발 서버
-npm run build && npx vite preview      # 프로덕션 빌드 확인
+npm run dev        # 개발 서버
 ```
+
+```sh
+npm run build      # 프로덕션 빌드
+npx vite preview   # 빌드 결과 미리보기
+```
+
+권장 브라우저는 **Chrome**입니다. Safari, Firefox, 실제 휴대폰에서는 확인하지 않았습니다. 터치 조작은 Chrome의 터치 화면 에뮬레이션으로만 확인했습니다.
 
 ## 조작
 
-메뉴에서 차종과 색을 고르고 Enter나 시작 버튼으로 출발합니다. 결과 화면에서는 Enter로 다시 시작합니다.
+메뉴에서 차종과 색을 고르고 `Enter`나 시작 버튼으로 출발합니다. 결과 화면에서는 `Enter`로 다시 시작합니다.
 
 | 동작 | 키보드 | 터치 |
 |---|---|---|
@@ -28,23 +48,48 @@ npm run build && npx vite preview      # 프로덕션 빌드 확인
 
 ## 차종
 
-크레타, 아반떼 N, 아이오닉 5 N NPX1, 코나 일렉트릭.
+| 이름 | 동력 | 최고 출력 | 구동 | 게임 최고 속도 |
+|---|---|---|---|---|
+| 크레타 | 엔진 | 84kW | 전륜 | 170km/h |
+| 아반떼 N | 엔진 | 206kW | 전륜 | 250km/h |
+| 아이오닉 5 N NPX1 | 전기 | 448kW | 4륜 | 260km/h |
+| 코나 일렉트릭 | 전기 | 160kW | 전륜 | 172km/h |
 
-## 검사
+게임에서 쓰는 값입니다([`src/core/vehicleSpecs.ts`](src/core/vehicleSpecs.ts)). 일부는 추정하거나 대조하지 못한 값이며, NPX1은 콘셉트 차라 양산형 아이오닉 5 N의 제원을 따릅니다.
 
-```sh
-npm run check            # 타입 검사, 단위 테스트, 프로덕션 빌드
-npm run check:race       # 메뉴부터 2랩 완주, 결과 화면
-npm run check:city       # 실제 지도·건물 데이터와 대조
-npm run check:collision  # 경계 충돌, 건물 침범
-npm run check:perf       # 프레임 속도
-npm run check:blind      # 맥락 없는 AI의 화면 판정
-npm run check:visual     # 저장한 기준 화면과 비교
-```
+## 폴더 구조
 
-`check`와 `check:collision`을 뺀 명령은 설치된 Chrome과 GPU가 필요하고, `check:blind`는 로그인한 `claude` CLI도 필요합니다. 옵션과 판정 기준은 [docs/qa.md](docs/qa.md)에 있습니다.
+| 폴더 | 내용 |
+|---|---|
+| `src/` | 게임 소스와 단위 테스트 |
+| `public/` | 게임이 읽는 도시 데이터, 모델, 텍스처 |
+| `tools/` | 도시 데이터와 에셋을 만드는 변환 스크립트 |
+| `tests/` | 브라우저 검사, 충돌 검사, 화면 캡처 스크립트 |
+| `resource/` | 차량 모델 원본(GLB) |
+| `docs/` | 검사 문서와 README 이미지 |
+
+## 개발
+
+| 명령 | 통과하면 확인되는 것 |
+|---|---|
+| `npm run check` | 타입 검사, 단위 테스트, 프로덕션 빌드가 성공한다 |
+| `npm run check:race` | 네 차종 모두 메뉴에서 출발해 2랩을 완주하고 결과 화면이 나오며, 키보드 입력이 동작하고 콘솔 오류가 없다 |
+| `npm run check:city` | 코스와 주변 건물이 실제 지도·도시 데이터와 맞고, 주요 랜드마크가 화면에 보인다 |
+| `npm run check:collision` | 차가 코스 경계를 뚫거나 노면 아래로 떨어지지 않고, 건물이 노면을 침범하지 않는다 |
+| `npm run check:perf` | 네 차종의 한 랩 프레임 속도가 기준(평균 50fps 이상, p95 33ms 이하) 안이다 |
+| `npm run check:blind` | 맥락을 모르는 AI가 화면을 도쿄로 알아보고 심각한 화면 결함을 찾지 못한다 |
+| `npm run check:visual` | 화면이 저장해 둔 기준 이미지와 같다(기준 이미지를 아직 저장하지 않아 지금은 실패한다) |
+
+- `check`와 `check:collision`을 뺀 명령은 설치된 Chrome과 GPU가 필요합니다.
+- `check:city`는 PLATEAU 원본 타일(`tools/city/download.py`로 받음)과 OpenStreetMap 접속이 필요합니다.
+- `check:blind`는 **로그인한 `claude` CLI를 쓰며 사용량이 듭니다.**
+
+옵션과 판정 기준은 [docs/qa.md](docs/qa.md)에 있습니다.
 
 ## 출처와 라이선스
+
+> [!IMPORTANT]
+> 차량 모델은 **비상업 조건**(CC BY-NC 4.0, CC BY-NC-SA 4.0)입니다. 이 게임과 모델을 **상업적으로 이용할 수 없습니다.** 배포할 때는 저작자를 표시해야 하고, BY-NC-SA 모델의 변환본은 같은 라이선스로 배포해야 합니다.
 
 | 대상 | 출처 | 이용 조건 |
 |---|---|---|
@@ -53,3 +98,7 @@ npm run check:visual     # 저장한 기준 화면과 비교
 | 텍스처·거리 소품 | ambientCG, Blender Human Base Meshes, Google Fonts, AI 생성 이미지 | CC0 1.0, SIL OFL 1.1 등. [상세](public/textures/ATTRIBUTION.md) |
 
 화면에 표시할 문구: 3D 도시 모델(Project PLATEAU, 국토교통성)을 가공하여 제작 · © OpenStreetMap contributors · 국토지리원 표고 타일을 가공하여 제작
+
+**코드 라이선스는 아직 정해지지 않았습니다.**
+
+이 게임은 실제 상호·상표와 무관합니다. 지명과 도로 표지는 실제 이름이지만 간판과 광고의 상호·제품은 가상입니다. 차량 이름과 로고는 각 소유자의 것입니다.

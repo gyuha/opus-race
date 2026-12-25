@@ -316,8 +316,8 @@ for (const [i, [text, sub]] of [['特売', '本日限り'], ['半額', 'SALE'], 
   sprites.push({ id: `sale${i}`, kind: 'sale', w: 224, h: 72, html: `<div style="width:224px;height:72px;background:#ffe100;color:#d0001c;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 0 0 5px #d0001c">${fit(text, 122, 56, font('Dela'))}${fit(sub, 68, 24, `${font('Zen')};font-weight:700`)}</div>` });
 // 노면 글자: 한 줄에 두 글자. 놓을 때 세로로 길게 늘인다(tools/city/dress.py).
 for (const [id, text] of [['paint40', '40'], ['paintSlow', '徐行'], ['paintSchool', '学校'], ['paintCaution', '注意']]) {
-  const html = `<div style="width:200px;height:118px;display:flex;align-items:center;justify-content:space-around;font:${text === '40' ? "700 118px 'Oswald'" : "700 94px 'Zen'"};line-height:1;color:#fff">${[...text].map((c) => `<span>${c}</span>`).join('')}</div>`;
-  sprites.push({ id, kind: 'paint', w: 200, h: 118, html });
+  const html = `<div style="width:304px;height:180px;display:flex;align-items:center;justify-content:space-around;font:${text === '40' ? "700 180px 'Oswald'" : "700 143px 'Zen'"};line-height:1;color:#fff">${[...text].map((c) => `<span>${c}</span>`).join('')}</div>`;
+  sprites.push({ id, kind: 'paint', w: 304, h: 180, html });
 }
 // ── 구역별 간판. 상호는 모두 가상이다 ─────────────────────────────────
 // 오모테산도: 벽에 붙인 작은 글자만. 바탕이 없어 벽이 그대로 보인다.

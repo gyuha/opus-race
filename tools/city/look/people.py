@@ -235,8 +235,8 @@ def d(x, y, z):
     return v / np.linalg.norm(v)
 
 
-# 팔꿈치를 옆으로 벌려, 뒤에서도 우산을 쥔 손이 몸통 밖으로 보인다.
-UMBRELLA = {'armR': d(-.55, -.02, -1), 'foreR': d(-.12, -.7, .62), 'handR': d(0, -.5, .85)}
+# 손을 어깨 앞에 두어 우산대가 거의 곧게 서고 갓이 머리 위에 온다.
+UMBRELLA = {'armR': d(-.3, -.05, -1), 'foreR': d(.02, -.6, .8), 'handR': d(.02, -.35, .94)}
 STANDS = {
     'umbrella': {**UMBRELLA, 'armL': d(.12, .05, -1), 'foreL': d(.05, -.18, -1), 'thighL': d(.05, 0, -1), 'shinL': d(.03, .05, -1), 'thighR': d(-.08, -.05, -1), 'shinR': d(-.03, .08, -1)},
     'phone': {'armL': d(.16, -.12, -1), 'foreL': d(-.25, -.85, .35), 'handL': d(-.3, -.7, .5), 'armR': d(-.12, .02, -1), 'foreR': d(-.02, -.2, -1),
@@ -309,6 +309,8 @@ for name, triangles in [(n, t) for n in PEOPLE for t in (3600, 900)]:
         o = finish(f'{name}_{stand}' + ('' if detailed else '_lod'), q, f, color, p, neck)
         side = names.index('handL' if stand == 'umbrella' else 'handR')
         add_prop(o, prop, q[w[:, side] > .8].mean(0))
+        if stand == 'umbrella' and detailed:
+            print('손', name, np.round(q[w[:, names.index('handR')] > .8].mean(0), 3))
         made.append(o)
     if name in WALKERS and detailed:
         o = finish(f'walk_{name}', p, f, color, p, neck)
@@ -320,6 +322,8 @@ for name, triangles in [(n, t) for n in PEOPLE for t in (3600, 900)]:
             q[:, 2] -= q[:, 2].min()
             o.data.vertices.foreach_set('co', q.astype(np.float32).ravel())
             o.data.update()
+            if name in SHELTERED:
+                print('걷는 손', name, k, np.round(q[w[:, names.index('handR')] > .8].mean(0), 3))
             frames.append((q, np.array([v.normal for v in o.data.vertices])))
         clips[o.name] = frames
     bpy.data.objects.remove(base)
