@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" href="data:," />
+    <title>OPUS RACE</title>
+    <script>
+      // 게임 스크립트를 받지 못하면 createUi가 없으므로 여기서 오류를 보여 준다. 빌드가 모듈 태그를 head로 옮기므로 그보다 앞에 둔다.
+      addEventListener('error', (event) => {
+        if (!(event.target instanceof HTMLScriptElement)) return;
+        const { src } = event.target;
+        const show = () => {
+          document.querySelector('.loading-run').hidden = true;
+          document.querySelector('.loading-detail').textContent = `자세한 정보: ${src} 을(를) 받지 못했습니다.`;
+          document.querySelector('.loading-error').hidden = false;
+          document.querySelector('.loading-error button').focus();
+        };
+        if (document.readyState === 'loading') addEventListener('DOMContentLoaded', show);
+        else show();
+      }, true);
+    </script>
+    <style>html,body{background:#05070c;height:100%;margin:0;overflow:hidden}#view{touch-action:none;width:100%;height:100%;display:block}@font-face{font-family:Opus Sign;src:url(/opus-race/assets/bebas-neue-subset-DCDibARp.woff2)format("woff2");font-display:swap}.loading{z-index:2;color:#fff;word-break:keep-all;background:#05070c;align-items:flex-end;font-family:Apple SD Gothic Neo,Noto Sans KR,Malgun Gothic,system-ui,sans-serif;transition:opacity .35s,visibility;display:flex;position:fixed;inset:0;overflow:hidden}.loading.done{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}.loading-shot{object-fit:cover;width:100%;height:100%;position:absolute;inset:0}.loading-body{box-sizing:border-box;width:100%;padding:96px max(5vw, env(safe-area-inset-right)) max(6vh, env(safe-area-inset-bottom), 20px) max(5vw, env(safe-area-inset-left));background:linear-gradient(#0000,#05070ce6 96px,#05070c);position:relative}.loading p{margin:0}.loading .brand{letter-spacing:.02em;font:400 clamp(52px,11vmin,120px)/.95 Opus Sign,Impact,sans-serif}.loading-route{font-size:clamp(18px,2.6vmin,28px);font-weight:700;margin-top:6px!important}.loading-bar{background:#ffffff38;height:8px;margin-top:20px;overflow:hidden}.loading-bar i{transform-origin:0;background:#ffcb1f;height:100%;transition:transform .4s ease-out;display:block;transform:scaleX(0)}.loading-lane{height:4px;margin-top:8px;overflow:hidden}.loading-lane i{background:repeating-linear-gradient(90deg,#fff 0 36px,#0000 36px 64px);width:calc(100% + 64px);height:100%;animation:.8s linear infinite lane;display:block}@keyframes lane{0%{transform:translate(-64px)}to{transform:translate(0)}}.loading-status{justify-content:space-between;font-size:clamp(15px,2vmin,22px);display:flex;margin-top:12px!important}.loading-percent{font:400 clamp(28px,4vmin,44px)/1 Opus Sign,Impact,sans-serif}.loading-error{max-width:640px;margin-top:20px}.loading-error h2{margin:0 0 6px;font-size:20px}.loading-error p{font-size:15px;line-height:1.5}.loading-error .loading-detail{color:#b9c2d0;overflow-wrap:anywhere;max-height:18vh;margin-top:6px;font-size:12px;overflow:auto}.loading-error button{color:#111;cursor:pointer;background:#ffcb1f;border:0;border-radius:4px;min-height:48px;margin-top:16px;padding:0 28px;font-family:inherit;font-size:17px;font-weight:800}.loading-error button:focus-visible{outline-offset:3px;outline:3px solid #fff}.loading [hidden]{display:none}@media (prefers-reduced-motion:reduce){.loading,.loading.done,.loading-bar i{transition:none}.loading-lane i{animation:none}}</style>
+    <script type="module" crossorigin src="/opus-race/assets/index-D3eY1mTx.js"></script>
+    <link rel="stylesheet" crossorigin href="/opus-race/assets/index-iTiyw3uG.css">
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <!-- UI 역할이 이 요소 안에 그린다. ?hud=0이면 core가 이 요소를 숨긴다. -->
+    <div id="ui">
+      <div class="loading" data-screen="loading">
+        <img class="loading-shot" src="/opus-race/assets/loading-C2eP-K3Y.webp" alt="" fetchpriority="high" />
+        <div class="loading-body">
+          <p class="brand">OPUS RACE</p>
+          <p class="loading-route">시부야·하라주쿠 순환</p>
+          <div class="loading-run">
+            <div class="loading-bar" role="progressbar" aria-label="불러오기 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+            <div class="loading-lane" aria-hidden="true"><i></i></div>
+            <p class="loading-status"><span>도시를 불러오는 중</span><span class="loading-percent">0%</span></p>
+          </div>
+          <div class="loading-error" role="alert" hidden>
+            <h2>불러오지 못했습니다</h2>
+            <p>게임 데이터를 받지 못했습니다. 인터넷 연결을 확인하고 다시 불러와 주세요.</p>
+            <p class="loading-detail"></p>
+            <button type="button" onclick="location.reload()">다시 불러오기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
