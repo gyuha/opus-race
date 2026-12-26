@@ -123,21 +123,70 @@ def nameplate():
     return p
 
 
+SPAN, REACH, BAYS = 1.62, 6.9, 5                             # 유리벽의 자리(가운데에서), 계단실의 길이, 유리의 칸 수
+
+
 def subway():
-    """지하철 출입구: 유리 지붕을 얹은 계단실. 앞에서 내려간다. 폭 3.4, 길이 7m."""
-    p, frame, stone = Prop(), '#4b5055', '#a9a59b'
+    """지하철 출입구: 돌 난간벽 위의 유리벽과 얇은 금속 틀, 등을 단 얇은 지붕, 역 이름 기둥. 앞(+Z)에서 내려간다. 유리와 계단은 subway_glass가 그린다."""
+    p, frame, stone, dark = Prop(), '#a9aeb2', '#b4b2ac', '#2e3236'
+    metal = dict(rough=.28, metal=.75)
     for s in (-1, 1):
-        p.add(box(s * 1.65, 0, -3.5, .16, 1.05, 7), stone, rough=.7)
-        for z in (-.1, -2.3, -4.6, -6.9):
-            p.add(box(s * 1.65, 1.05, z, .09, 1.75 - z * .02, .09), frame, **STEEL)
-        p.add(box(s * 1.65, 1.1, -3.5, .02, 1.55, 6.7), '#93a9b0', glow=.02, rough=.08)
-    p.add(box(0, 0, -7, 3.4, 2.8, .16), stone, rough=.7)
-    p.add(beam((0, 2.84, .7), (0, 2.98, -7.3), 3.8, .1), frame, **STEEL)
-    p.add(beam((0, 2.77, .4), (0, 2.91, -7.0), .3, .03), '#fff2dc', glow=.9)
-    p.add(np.array([[(-1.57, .03, 0), (1.57, .03, 0), (1.57, .03, -6.9)], [(-1.57, .03, 0), (1.57, .03, -6.9), (-1.57, .03, -6.9)]]), '#0a0a0b')
-    for i in range(7):  # 땅을 파지 않으므로 내려가는 단은 밝은 디딤판으로만 그린다
-        p.add(box(0, .03, -.25 - i * .42, 3.1, .012, .26), '#8f8a80', glow=.02 * (7 - i) / 7)
-    p.add(box(0, 2.95, .72, 3.8, .62, .1), '#dcdcd8', rough=.4)
+        p.add(box(s * SPAN, 0, -REACH / 2, .2, .62, REACH), stone, glow=.014, rough=.6)
+        p.add(box(s * SPAN, .62, -REACH / 2, .26, .06, REACH + .06), '#8d8b86', glow=.014, rough=.4)
+        for i in range(BAYS + 1):
+            p.add(box(s * SPAN, .68, -.06 - i * (REACH - .12) / BAYS, .05, 2.02, .06), frame, glow=.012, **metal)
+        p.add(box(s * SPAN, .68, -REACH / 2, .05, .05, REACH), frame, glow=.012, **metal)
+        p.add(box(s * SPAN, 2.66, -REACH / 2, .07, .08, REACH), frame, glow=.012, **metal)
+        p.add(rod((s * 1.42, .95, .35), (s * 1.42, .95, -.5), .024), frame, glow=.012, **metal)
+        p.add(rod((s * 1.42, .95, .35), (s * 1.42, 0, .35), .024), frame, glow=.012, **metal)
+        p.add(rod((s * 1.42, .95, -.5), (s * 1.42, 0, -2.0), .024), frame, glow=.012, **metal)
+        p.add(box(s * 1.3, 2.80, -REACH / 2 + .1, .1, .025, REACH - .4), '#fff1da', glow=.95)       # 처마 밑의 줄조명
+    for x in (-SPAN, 0, SPAN):
+        p.add(box(x, .68, -REACH, .05, 2.02, .05), frame, glow=.012, **metal)
+    p.add(box(0, 0, -REACH, 3.44, .62, .2), stone, glow=.014, rough=.6)
+    p.add(box(0, 2.66, -REACH, 3.3, .08, .07), frame, glow=.012, **metal)
+    # 가운데가 살짝 솟은 지붕
+    x = np.linspace(-1.95, 1.95, 7)
+    y = 2.84 + .16 * (1 - (x / 1.95) ** 2)
+    for a, b, c, d in zip(x, x[1:], y, y[1:]):
+        top = np.array([[a, c + .07, .85], [b, d + .07, .85], [b, d + .07, -REACH - .25], [a, c + .07, -REACH - .25]])
+        low = top - [0, .07, 0]
+        for q, color in ((top, '#5b6166'), (low[::-1], '#d9d8d2')):
+            p.add(np.array([[q[0], q[1], q[2]], [q[0], q[2], q[3]]]), color, rough=.35, metal=.3)
+        for z, turn in ((.85, 1), (-REACH - .25, -1)):
+            q = np.array([[a, c - .02, z], [b, d - .02, z], [b, d + .09, z], [a, c + .09, z]])[::turn]
+            p.add(np.array([[q[0], q[1], q[2]], [q[0], q[2], q[3]]]), dark, **metal)
+    for s in (-1, 1):
+        p.add(box(s * 1.95, 2.80, -REACH / 2 + .3, .05, .13, REACH + 1.1), dark, **metal)
+    p.add(box(0, 2.30, .06, 3.2, .5, .1), dark, rough=.4)                                            # 이름판의 상자
+    p.add(box(0, 2.27, .06, 3.2, .03, .12), frame, glow=.012, **metal)
+    # 앞에 선 역 이름 기둥
+    p.add(box(2.15, 0, .55, .3, .06, .3), dark, **metal)
+    p.add(box(2.15, 0, .55, .09, 3.0, .07), frame, glow=.012, **metal)
+    p.add(box(2.15, 2.3, .55, .56, 1.5, .14), dark, rough=.4)
+    return p
+
+
+def subway_glass():
+    """계단실의 바닥(내려가는 계단은 dress.ts의 셰이더가 그린다)과 유리."""
+    p = Prop()
+    quad = lambda a, b, c, d: p.add(np.array([[a, b, c], [a, c, d]], float), '#ffffff')
+    quad((-1.52, .05, 0), (1.52, .05, 0), (1.52, .05, -REACH + .1), (-1.52, .05, -REACH + .1))
+    step = (REACH - .12) / BAYS
+    for s in (-1, 1):
+        for i in range(BAYS):
+            z0, z1 = -.10 - i * step, -.02 - (i + 1) * step
+            quad((s * SPAN, .73, z0), (s * SPAN, .73, z1), (s * SPAN, 2.66, z1), (s * SPAN, 2.66, z0))
+        quad((s * SPAN, .73, -REACH), (0, .73, -REACH), (0, 2.66, -REACH), (s * SPAN, 2.66, -REACH))
+    return p
+
+
+def jet():
+    """바닥분수의 물줄기 하나. 엇갈린 판 두 장이고 물결은 dress.ts의 셰이더가 그린다."""
+    p = Prop()
+    for a in (.4, .4 + math.pi / 2):
+        x, z = .22 * math.cos(a), .22 * math.sin(a)
+        p.add(np.array([[(-x, 0, -z), (x, 0, z), (x, 1, z)], [(-x, 0, -z), (x, 1, z), (-x, 1, -z)]]), '#000000')
     return p
 
 
@@ -173,4 +222,4 @@ def write(props):
 
 if __name__ == '__main__':
     write({'lamp': lamp(), 'signal_go': signal('g'), 'signal_stop': signal('r'), 'mast': mast(), 'barrier_orange': barrier('#f2660f'), 'barrier_white': barrier('#f0eee6'),
-           'warning': beacon(), 'stand': stand(), 'nameplate': nameplate(), 'subway': subway()})
+           'warning': beacon(), 'stand': stand(), 'nameplate': nameplate(), 'subway': subway(), 'subway_glass': subway_glass(), 'jet': jet()})

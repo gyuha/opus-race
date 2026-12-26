@@ -149,7 +149,8 @@ async function measure(url: string, vehicle: string) {
     const key = Math.floor(s / BIN) * BIN;
     bins.set(key, [...(bins.get(key) ?? []), ms]);
   }
-  const slowest = [...bins].map(([s, list]) => ({ s, fps: +(1000 / mean(list)).toFixed(1), frames: list.length })).sort((a, b) => a.fps - b.fps)[0] ?? null;
+  const sections = [...bins].map(([s, list]) => ({ s, fps: +(1000 / mean(list)).toFixed(1), frames: list.length })).sort((a, b) => a.s - b.s);
+  const slowest = [...sections].sort((a, b) => a.fps - b.fps)[0] ?? null;
   const worst = located.reduce((a, b) => (b.ms > a.ms ? b : a), { ms: 0, s: 0 });
   const frame = stats(gaps);
   const fps = frame ? +(1000 / mean(gaps)).toFixed(1) : null;
@@ -174,7 +175,7 @@ async function measure(url: string, vehicle: string) {
   return {
     vehicle, pass: failures.length === 0, failures, warnings,
     avgFps: fps, p95: frame?.p95 ?? null, p99: frame?.p99 ?? null, maxFrame: frame ? { ms: +worst.ms.toFixed(1), s: Math.round(worst.s) } : null,
-    slowest, lapTime: data.laps[0] ?? null, frames: gaps.length,
+    slowest, sections, lapTime: data.laps[0] ?? null, frames: gaps.length,
     load: { gpuBefore: before.gpu, cpuOthersBefore: before.cpu, cpuOthersDuring: cpuDuring, load1Before: before.load.load1 }, errors,
   };
 }

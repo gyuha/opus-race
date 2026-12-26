@@ -102,6 +102,8 @@ export const SEOUL_FACADE: Pick<Patch, 'key' | 'fragmentHead' | 'surface' | 'lig
     float mode = body.w, seed = vStyle.y, flags = vWall.w;
     float width = max(vWall.x, .5), u = vWallUv.x, v = vWallUv.y - vWall.y, top = vWall.z - vWall.y;
     vec2 fw = max(fwidth(vec2(u, v)), 1e-4);
+    // 이름 없는 건물은 같은 외벽이라도 칸의 폭과 층고, 창의 폭을 조금씩 바꾼다. tools/city/seoul/street.py의 facades()가 같은 식을 쓴다.
+    if (vStyle.x > ${(names.indexOf('granite') - 0.5).toFixed(1)}) grid.xyz = vec3(grid.x * (.84 + .42 * fract(seed * 7.)), grid.y * (.94 + .16 * fract(seed * 11.)), min(grid.z * (.82 + .36 * fract(seed * 17.)), .95));
     float first = plinth.w, bays = max(1., floor(width / grid.x + .5)), bay = width / bays;
     float column = clamp(floor(u / bay), 0., bays - 1.), level = floor((v - first) / grid.y);
     float x = u - column * bay, y = v - first - level * grid.y;
@@ -126,24 +128,43 @@ export const SEOUL_FACADE: Pick<Patch, 'key' | 'fragmentHead' | 'surface' | 'lig
     paint *= 1. - .3 * smoothstep(1.1, .9, top - v) * step(.6, top - v) ;
     if (v > top - .6) paint = body.rgb * 1.1;
 
+    // 불빛 띠: 어떤 건물은 모서리나 꼭대기에 가는 줄조명을 두른다
+    vec3 trim = vec3(0.);
+    if (mod(flags, 2.) > .5 && top > 22. && !blind) {
+      vec3 tint = fract(seed * 23.) < .55 ? vec3(1., .8, .52) : fract(seed * 23.) < .8 ? vec3(.7, .86, 1.) : vec3(.45, .7, 1.);
+      float edge = min(u, width - u), soft = max(fw.x, .02);
+      if (fract(seed * 41.) < .34) trim += tint * 1.6 * smoothstep(.16 + soft, .16, edge) * step(first, v) * min(1., .16 / soft);
+      if (fract(seed * 53.) < .38) trim += tint * (1.5 * band(v, top - .5, top - .34, fw.y) + .22 * smoothstep(3.2, 0., top - .5 - v) * step(v, top - .5));
+    }
     // 저층부: 기둥 사이의 높은 유리와 로비
     bool ground = v < first && first > 2. && !blind;
     float lobby = 0.;
+    bool mezzanine = false;
     if (v < first) {
       paint = plinth.rgb * mix(.75, 1.1, grime) * (1. - .45 * seen * (1. - smoothstep(.006, .012 + fw.y, abs(fract(v / .9) - .5) * -.9 + .45)));
       if (ground) {
         float span = max(bay, 1.) * ceil(5. / max(bay, 1.)), px = mod(u, span);
-        bool open = hash12(vec2(floor(u / span) + seed * 77., 2.)) < (mod(flags, 2.) > .5 ? .8 : .3);
-        lobby = open ? band(px, .55, span - .55, fw.x) * band(v, .25, first - 1.3, fw.y) : 0.;
+        bool open = hash12(vec2(floor(u / span) + seed * 77., 2.)) < (mod(flags, 2.) > .5 ? .85 : .6);
+        // 높은 저층부는 로비 위에 중이층의 창을 한 줄 낸다
+        float head_ = first > 6.2 ? 4.3 : first - 1.1;
+        lobby = open ? band(px, .55, span - .55, fw.x) * band(v, .25, head_, fw.y) : 0.;
         float bars = 1. - .85 * (1. - band(mod(px - .55, 1.6), .035, 1.565, fw.x)) - .85 * band(v, 2.75, 2.85, fw.y);
         x = px; y = v; glass = max(lobby * bars, 0.);
+        if (first > 6.2) {
+          float bx = mod(u, bay), upper_ = band(bx, bay * .14, bay * .86, fw.x) * band(v, 5.15, first - .75, fw.y);
+          paint *= 1. - .4 * band(v, 4.7, 4.82, fw.y);
+          if (lobby < .003 && upper_ > .003) {
+            x = bx; y = v - 5.; glass = upper_; mezzanine = true;
+            cell = hash32(vec2(floor(u / bay) + seed * 311., 9.)); row = hash32(vec2(floor(u / bay / 3.) + seed * 71., 2.));
+          }
+        }
       }
     }
     // 아래에서 올려 비추는 조명
     vec3 warm = mix(vec3(.86, .93, 1.), vec3(1., .74, .46), lamp.x);
     float wash = lamp.y * (mod(flags, 2.) > .5 ? 1. : .35) * exp(-max(v - 1., 0.) / 11.) * (.72 + .28 * cos((fract(u / 6.) - .5) * 6.283));
     diffuseColor.rgb = paint;
-    nightGlow = paint * warm * wash;
+    nightGlow = paint * warm * wash + trim;
     nightRoughness = .72;
     nightNormal = N;
 
@@ -151,16 +172,45 @@ export const SEOUL_FACADE: Pick<Patch, 'key' | 'fragmentHead' | 'surface' | 'lig
       vec3 view = normalize(vNightPosition - cameraPosition);
       vec3 ray = vec3(dot(view, T), view.y, max(-dot(view, N), .02));
       // 사무실은 층이나 층의 일부가 통째로 켜진다.
-      float suite = floor(column / 4.), chance = pane.w;
-      bool on = lobby > 0. || row.x < chance * 1.25 && hash12(vec2(suite + seed * 33., level + 7.)) < .72 || cell.x < chance * .22;
+      // 건물마다 늦게까지 일하는 정도가 다르고, 층마다 밝기와 색이 다르다.
+      float suite = floor(column / (2. + floor(fract(seed * 19.) * 4.))), chance = clamp(pane.w * mix(.45, 1.7, fract(seed * 37.)), .08, .75);
+      bool on = lobby > 0. || row.x < chance * 1.25 && hash12(vec2(suite + seed * 33., level + 7.)) < mix(.45, .95, row.y) || cell.x < chance * .22;
+      if (mezzanine) on = row.x < .6;
+      // 한 칸 폭으로 켜져 있는 계단실
+      bool stairs = lobby <= 0. && !mezzanine && fract(seed * 61.) < .4 && abs(column - floor(bays * mix(.15, .85, fract(seed * 5.)))) < .5;
+      if (stairs) on = true;
       vec3 light = mix(vec3(.86, .94, 1.), vec3(1., .74, .46), clamp(lamp.x + (lobby > 0. ? .35 : 0.) + (cell.y - .5) * .3 + (row.z - .5) * .5, 0., 1.));
-      vec2 room = lobby > 0. ? vec2(6., first) : vec2(bay, grid.y);
-      vec3 inside = officeRoom(lobby > 0. ? vec2(x, y) : vec2(x + mod(column, 4.) * bay, y), room, ray, lobby > 0. ? seed : fract(row.y + suite * .37), light);
+      vec2 room = vec2(bay, grid.y);
+      vec3 inside = officeRoom(vec2(x + mod(column, 4.) * bay, y), room, ray, fract(row.y + suite * .37), light);
+      if (lobby > 0.) {
+        // 로비: 위에서 훑는 빛이 떨어지는 돌벽이나 나무벽, 기둥, 안내대, 천장의 작은 등, 비치는 바닥
+        vec3 r = ray / max(ray.z, .05);
+        float far = 5.5, t = far, H = first > 6.2 ? 4.4 : first - .9;
+        if (r.y > 0.) t = min(t, (H - y) / max(r.y, 1e-3)); else t = min(t, y / max(-r.y, 1e-3));
+        vec3 hit = vec3(u + r.x * t, y + r.y * t, t);
+        vec3 wood = fract(seed * 13.) < .5 ? vec3(.46, .27, .14) : fract(seed * 13.) < .75 ? vec3(.52, .5, .46) : vec3(.16, .2, .22);
+        if (t >= far) {
+          vec2 plank = vec2(fract(hit.x / 1.2), fract(hit.y / 2.2));
+          inside = wood * (.35 + 1.5 * smoothstep(.2, 1., hit.y / H) * (.6 + .4 * cos(hit.x * 2.6))) * (.8 + .2 * step(.02, plank.x) * step(.012, plank.y)) * light;
+          inside = mix(inside, vec3(.05), .8 * step(hit.y, 2.5) * step(abs(fract(hit.x / 9. + seed) - .5), .10));                        // 승강기 문
+          inside += light * .5 * step(hit.y, 1.12) * step(1.04, hit.y) * step(abs(fract(hit.x / 13. + seed * 3.) - .5), .13);           // 안내대의 줄조명
+        } else if (r.y > 0.) {
+          vec2 q = abs(fract(hit.xz / vec2(1.8, 1.6)) - .5);
+          inside = light * (.22 + 3.2 * smoothstep(.10, .05, length(q * vec2(1.8, 1.6))));
+        } else inside = mix(vec3(.17, .16, .15), wood, .3) * light * (.45 + .4 * noise(hit.xz * .8)) * (.9 + .1 * step(.03, fract(hit.x / 1.2)) * step(.03, fract(hit.z / 1.2)));
+        float post = abs(fract((u + r.x * 2.2) / 6. + seed) - .5) * 6.;
+        if (t > 2.2 && post < .3) inside = vec3(.42, .4, .36) * light * (.5 + .5 * smoothstep(.3, 0., post));
+      }
+      if (stairs) inside = light * (.5 + .4 * step(.5, fract((y / grid.y + x / bay * (mod(level, 2.) < .5 ? 1. : -1.)))));
       // 멀면 방의 모양은 화소보다 작다. 평균만 남긴다.
       inside = mix(inside, light * .5, clamp(max(fw.x, fw.y) * 1.8 - .4, 0., 1.));
-      if (lobby <= 0. && cell.z > .7) inside *= mix(1., .4, step(head - (head - sill) * fract(cell.x * 9.), y)); // 블라인드
-      float frame = lobby > 0. ? 0. : max(1. - band(x, side + .05, bay - side - .05, fw.x), grid.x > 2. ? band(x, bay * .5 - .03, bay * .5 + .03, fw.x) : 0.);
-      nightGlow = mix(nightGlow, inside * (on ? mix(.5, 1.15, cell.y) * (lobby > 0. ? 1.5 : .9) : .012) * (1. - .9 * frame), glass);
+      if (lobby <= 0. && !stairs) {
+        // 블라인드와 커튼: 층마다 내린 정도가 비슷하고 몇 칸만 다르다
+        float drop = cell.z > .8 ? fract(cell.x * 9.) : row.z > .45 ? row.x * .6 : 0., line = head - (head - sill) * drop;
+        inside = mix(inside, light * .30 * (.85 + .15 * sin(y * 60.) * clamp(1.5 - fw.y * 40., 0., 1.)), step(line, y) * step(.02, drop));
+      }
+      float frame = lobby > 0. || mezzanine ? 0. : max(1. - band(x, side + .05, bay - side - .05, fw.x), grid.x > 2. ? band(x, bay * .5 - .03, bay * .5 + .03, fw.x) : 0.);
+      nightGlow = mix(nightGlow, inside * (on ? lobby > 0. ? .95 : mix(.55, 1.1, cell.y) * mix(.45, 1.2, row.y) : .012) * (1. - .9 * frame), glass);
       diffuseColor.rgb = mix(paint, mix(pane.rgb, body.rgb * .5, frame), glass);
       nightRoughness = mix(nightRoughness, .08, glass * (1. - frame));
     }`,

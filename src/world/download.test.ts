@@ -10,7 +10,7 @@ it.each(COURSE_IDS)('%s: 진행률의 분모가 실제로 받는 파일의 크�
   const files = globSync([
     `public/${coursePath(course, '{city,buildings,dress,skyline,mountains}.json')}`, `public/${coursePath(course, 'city/*.glb')}`, 'public/textures/*.webp', 'public/models/street/*.{glb,json,bin}',
   ]).filter((file) => course === 'shibuya' || !(file.includes('textures') && SHIBUYA_ONLY.test(file)));
-  if (course === 'gwanghwamun') files.push(...['landmarks.glb', 'props.glb', 'signs.webp'].map((name) => `public/${coursePath(course, name)}`));
+  if (course === 'gwanghwamun') files.push(...['landmarks.glb', 'props.glb', 'signs.webp', ...['admiral', 'king', 'plates', 'haetae'].flatMap((statue) => [`${statue}_c.webp`, `${statue}_n.webp`, `${statue}_m.webp`])].map((name) => `public/${coursePath(course, name)}`));
   const size = files.reduce((sum, file) => sum + statSync(file).size, 0);
   expect(Math.abs(TOTAL_BYTES[course] / size - 1), `실제 크기 ${size}`).toBeLessThan(0.02);
 });

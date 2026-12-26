@@ -1,8 +1,16 @@
 import * as THREE from 'three';
+import type { CourseId } from '../core/course';
 import { night, REFLECTED } from './night';
 
-/** 비구름이 걷히는 도심의 밤하늘. 아래쪽은 거리의 불빛에 물들고 위로 갈수록 어두운 남보라다. */
-export function createSky(): THREE.Mesh {
+/** 하늘의 색(선형). ground와 bounce는 환경맵에만 보이는 지평선 아래의 빛이다. */
+const SKIES = {
+  shibuya: { zenith: '.011, .013, .024', low: '.085, .064, .068', lit: '.07, .06, .074', ground: '.022, .019, .02', bounce: '.05, .036, .028' },
+  gwanghwamun: { zenith: '.009, .043, .113', low: '.020, .076, .166', lit: '.008, .016, .026', ground: '.016, .019, .025', bounce: '.030, .034, .042' },
+};
+
+/** 비구름이 걷히는 도심의 밤하늘. 시부야는 아래쪽이 거리의 불빛에 물든 남보라, 광화문은 맑고 깊은 남청색이다. */
+export function createSky(id: CourseId): THREE.Mesh {
+  const { zenith, low, lit, ground, bounce } = SKIES[id];
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -21,11 +29,11 @@ export function createSky(): THREE.Mesh {
         float up = max(d.y, 0.);
         vec2 at = d.xz / (up + .16) * 1.5 + uTime * .004;
         float cloud = fbm(at + fbm(at * .7) * .8);
-        vec3 zenith = vec3(.011, .013, .024), low = vec3(.085, .064, .068), lit = vec3(.07, .06, .074);
+        vec3 zenith = vec3(${zenith}), low = vec3(${low}), lit = vec3(${lit});
         vec3 color = mix(low, zenith, smoothstep(0., .62, up));
         color += lit * smoothstep(.38, .78, cloud) * mix(1., .28, smoothstep(.1, .8, up));
         // 지평선 아래는 환경맵에만 보인다. 젖은 노면의 어두운 빛이다.
-        color = mix(color, vec3(.022, .019, .02) + vec3(.05, .036, .028) * exp(d.y * 5.), smoothstep(0., -.03, d.y));
+        color = mix(color, vec3(${ground}) + vec3(${bounce}) * exp(d.y * 5.), smoothstep(0., -.03, d.y));
         gl_FragColor = vec4(color, 1.);
       }`,
   });

@@ -6,7 +6,7 @@ import type { CourseId } from '../core/course';
  */
 export const TOTAL_BYTES: Record<CourseId, number> = {
   shibuya: 23_948_246,
-  gwanghwamun: 15_261_193,
+  gwanghwamun: 20_284_944,
 };
 
 let received = 0;

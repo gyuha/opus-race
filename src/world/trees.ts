@@ -124,11 +124,16 @@ export function ginkgoGeometry(cards: number, cardSize: number, seed = 11): THRE
 export function treeMaterial(glow = 0): THREE.MeshStandardMaterial {
   return lightByNight(new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide, alphaToCoverage: true }), {
     key: glow ? 'tree-lit' : 'tree',
-    light: glow ? `reflectedLight.indirectDiffuse += material.diffuseColor * ${glow.toFixed(2)};` : '',
+    // 광화문광장의 나무는 밑에서 투광등이 비춘다(tools/city/seoul/plaza.py).
+    light: glow ? `reflectedLight.indirectDiffuse += material.diffuseColor * ${glow.toFixed(2)};
+      if (vRoot.x > -62. && vRoot.x < 6. && vRoot.z > -596. && vRoot.z < -60.) {
+        float up = vNightPosition.y - vRoot.y;
+        reflectedLight.indirectDiffuse += material.diffuseColor * vec3(1., .78, .46) * 1.5 * exp(-max(up - 1.5, 0.) / 3.6) * (.45 + .55 * saturate(.3 - nightNormal.y));
+      }` : '',
     uniforms: { uLeaf: { value: leafTexture() } },
-    vertexHead: 'varying vec2 vLeaf;',
-    vertexMain: 'vLeaf = uv;',
-    fragmentHead: 'uniform sampler2D uLeaf;\nvarying vec2 vLeaf;',
+    vertexHead: `varying vec2 vLeaf;${glow ? '\nflat varying vec3 vRoot;' : ''}`,
+    vertexMain: `vLeaf = uv;${glow ? ' vRoot = instanceMatrix[3].xyz;' : ''}`,
+    fragmentHead: `uniform sampler2D uLeaf;\nvarying vec2 vLeaf;${glow ? '\nflat varying vec3 vRoot;' : ''}`,
     surface: /* glsl */ `
       nightNormal = normalize(vNightNormal);
       if (vLeaf.x > -.5) {

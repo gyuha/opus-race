@@ -146,19 +146,35 @@ export async function createStage({ renderer, camera, courseId, course, state, o
     if (['road', 'carriageway', 'sidewalk', 'ground', 'lawn', 'far_ground'].includes(name)) ground.push(object);
   });
 
-  scene.fog = new THREE.FogExp2('#1a151f', 0.0011);
+  scene.fog = new THREE.FogExp2(seoul ? '#14233a' : '#1a151f', 0.0011);
   scene.background = null;
-  scene.add(city.root, dress.root, createSky(), skyline);
+  scene.add(city.root, dress.root, createSky(courseId), skyline);
   if (seoul) scene.add(...seoul);
 
   scene.updateMatrixWorld(true);
   await bakeLightMap(renderer, course, ground, dress.lights);
 
-  renderer.setClearColor('#0c0a14', 1);
+  renderer.setClearColor(seoul ? '#081424' : '#0c0a14', 1);
   for (const [i, texture] of loadedTextures.entries()) {
     renderer.initTexture(texture);
     onProgress(0.82 + (0.06 * (i + 1)) / loadedTextures.length);
     await rest(renderer);
+  }
+  if (seoul) {
+    // 광화문 모형의 정점도 하나씩 GPU에 올린다. 두면 첫 프로브를 그릴 때 한꺼번에 올라가 화면이 멈춘다.
+    const target = new THREE.WebGLRenderTarget(1, 1), copy = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial());
+    const shapes = new Set<THREE.BufferGeometry>();
+    seoul[1].traverse((object) => { if (object instanceof THREE.Mesh) shapes.add(object.geometry); });
+    copy.frustumCulled = false;
+    for (const shape of shapes) {
+      copy.geometry = shape;
+      renderer.setRenderTarget(target);
+      renderer.render(copy, camera);
+      await rest(renderer);
+    }
+    renderer.setRenderTarget(null);
+    target.dispose();
+    copy.material.dispose();
   }
   const probes = await Probes.bake(renderer, scene, course, (at) => dress.update(at, 0, null, 1, 90), (ratio) => onProgress(0.88 + 0.12 * ratio));
   scene.environment = probes.texture;

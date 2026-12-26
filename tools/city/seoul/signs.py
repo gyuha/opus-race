@@ -16,17 +16,28 @@ FONTS = CACHE / 'fonts'
 SOURCES = {'sans': 'notosanskr/NotoSansKR%5Bwght%5D.ttf', 'serif': 'notoserifkr/NotoSerifKR%5Bwght%5D.ttf', 'black': 'blackhansans/BlackHanSans-Regular.ttf', 'jua': 'jua/Jua-Regular.ttf',
            'gowun': 'gowunbatang/GowunBatang-Bold.ttf', 'song': 'songmyung/SongMyung-Regular.ttf', 'brush': 'nanumbrushscript/NanumBrushScript-Regular.ttf', 'dohyeon': 'dohyeon/DoHyeon-Regular.ttf'}
 BLUE, GREEN, WHITE = '#0b4da2', '#00713d', '#f6f8f8'
-# 지어낸 상호. 갈래마다 가게 안의 그림(rooms.webp의 번호)이 다르다.
+# 지어낸 상호. 갈래는 가게 안의 그림(rooms.webp)에 맞춘 것이라, 그림에 없는 업종은 1층 상호로 쓰지 않는다(street.py의 INSIDE).
 SHOPS = {
-    'food': '온담국밥 뚝배기마당 솔내칼국수 종지기전집 두레박불고기 달구지곱창 밀밭손만두 청솔골냉면 옛골순두부 구름국수 장독대찌개 참숯골목 바다섬횟집 고갯마루갈비 돌담보쌈 다솜분식 새참김밥 작은소반 굴뚝집통닭 늦가을포차',
+    'food': '온담국밥 뚝배기마당 솔내칼국수 종지기전집 두레박불고기 달구지곱창 밀밭손만두 청솔골냉면 뭉근순두부 구름국수 장독대찌개 참숯골목 바다섬횟집 고갯마루갈비 돌담보쌈 다솜분식 새참김밥 작은소반 굴뚝집통닭 늦가을포차',
     'cafe': '첫눈커피 골목안다방 달무리찻집 느린오후 은행잎커피 호두나무제과 모란떡집 보리밭빵집',
-    'store': '보름달문구 책가람서점 새벽안경 단정한양복 푸른꽃집 별채공방 붓과종이 소리골악기 연두화장품 걸음신발 자락한복 나래가방 손끝도장 초침시계방 오누이옷집 산너머등산 바늘땀수선 찰칵사진관',
-    'health': '해든약국 맑은눈안과 고른이치과 솔숲한의원 참봄의원',
-    'office': '번개복사 두루여행사 든든부동산 세움행정사 말끔세탁 단비미용실 가위소리이발 손톱달네일 열린환전 하늘채통신',
-    'mart': '모퉁이편의점 불빛마트 이웃슈퍼',
+    'clothes': '단정한양복 자락한복 오누이옷집 바늘땀옷수선 누비솜옷 한땀맞춤옷',
+    'shoes': '걸음신발 산너머등산화 발자국구두 댓돌신발',
+    'bag': '나래가방 보자기가방 매듭가죽공방',
+    'beauty': '분꽃화장품 살결화장품 고운빛화장대',
+    'pharmacy': '해든약국 새솔약국 단풍약국',
+    'clinic': '맑은눈안과 고른이치과 솔숲한의원 참봄의원',
+    'office': '번개복사 두루여행사 든든부동산 세움행정사 열린환전 바른셈세무 곧은법무사 말문영어학원',
+    'mart': '모퉁이편의점 불빛마트 이웃슈퍼 별별잡화',
+    'bank': '도토리은행 물결은행 너른들은행',
 }
+# 2~4층 창에 붙인 글자(업종과 지어낸 이름)
+WINDOWS = '노래연습장 당구클럽 영어회화 수학교실 한의원 치과 피부관리 네일아트 헬스장 요가 바둑교실 스터디룸 법무사 세무회계 미용실 만화카페 보드게임 사진관 통증의학과 안과 댄스학원 피아노 여행사 직업소개소'.split()
+# 옥상 광고: (큰 글자, 작은 글자, 바탕 위, 바탕 아래, 그림)
+ADS = [('물결은행', '오늘도 잔잔하게', '#0a2a5e', '#2f8fd0', 'wave'), ('첫눈커피', '겨울밤, 따뜻한 한 잔', '#2b1a12', '#8a4a24', 'cup'), ('구름항공', '퇴근하고 구름 위로', '#15204a', '#e58a6a', 'plane'),
+       ('소리골악기', '당신의 첫 기타', '#3a0f1e', '#c23a2e', 'bars'), ('별빛노래방', '새벽까지 반짝', '#1a0b3c', '#8a2fc0', 'star'), ('달구지곱창', '종로 삼대째', '#4a0d08', '#e0601a', 'fire'),
+       ('너머등산', '산 너머 산', '#0c3a34', '#58a878', 'hill'), ('새벽안경', '선명한 하루', '#0d1c22', '#1f9aa6', 'ring'), ('모란떡집', '갓 쪄낸 아침', '#5a1f3e', '#e9a0b0', 'moon'), ('솔바람통신', '끊김 없이, 밤새', '#071a3a', '#1a6bd8', 'bars')]
 TALL = ('고른이치과 단골노래방 참봄내과 큐소리당구 달구지곱창 말문영어 솔숲한의원 돌소리기원 거품호프 붓길서예 맑은눈안과 불티숯불 온돌사우나 몰입독서실 두루여행 밀밭만두 골목주점 새벽안경 누렁소갈비 곧은법무사 '
-        '장작통닭 별빛노래방 파도횟집 초침시계 달무리찻집 건반피아노 바른셈세무 첫눈커피 해든약국 찰칵사진 든든부동산 책벌레만화 단비미용 번쩍PC방 자락한복 옛골순두부 가람서점 반짝금은방 솔향여관 종지기전집').split()
+        '장작통닭 별빛노래방 파도횟집 초침시계 달무리찻집 건반피아노 바른셈세무 첫눈커피 해든약국 찰칵사진 든든부동산 책벌레만화 단비미용 번쩍PC방 자락한복 뭉근순두부 가람서점 반짝금은방 솔향여관 종지기전집').split()
 INKS = [('#7d1a14', '#fff0d8'), ('#f4f1e8', '#1d1a18'), ('#1d3b34', '#f0ead8'), ('#f5c518', '#15171a'), ('#17407a', '#ffffff'), ('#e9e2d2', '#7a1f16'), ('#2b211b', '#ffd9a0'), ('#f4f5f2', '#1c7a47'), ('#c8372b', '#ffffff'),
         ('#22262b', '#f2f2ee'), ('#f2ead6', '#23508a'), ('#0f6b4c', '#ffffff'), ('#e8792b', '#ffffff'), ('#3b2a52', '#f4e6c8')]
 FACES = ('black', 'dohyeon', 'jua', 'gowun', 'sans', 'song', 'dohyeon', 'black', 'brush')
@@ -113,6 +124,50 @@ def tall(text, back, fore, name):
     return im.resize((112, 400), Image.LANCZOS)
 
 
+def advert(text, sub, top, low, motif):
+    """옥상 광고판 2:1. 두 배로 그려 줄인다."""
+    w, h = 1280, 640
+    rgb = lambda c: np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], float)
+    t = np.linspace(0, 1, h)[:, None, None]
+    x = np.linspace(0, 1, w)[None, :, None]
+    im = Image.fromarray(np.uint8(np.clip(rgb(top) * (1 - t) + rgb(low) * t + 26 * np.exp(-((x - .78) / .25) ** 2 - ((t - .5) / .4) ** 2), 0, 255))).convert('RGBA')
+    d, pale = ImageDraw.Draw(im), '#fff3dc'
+    if motif == 'wave':
+        for k in range(5):
+            d.line([(q, 250 + k * 62 + 26 * np.sin(q / 90 + k)) for q in range(740, 1281, 8)], fill=pale if k % 2 else '#9fd4f2', width=20)
+    elif motif == 'cup':
+        d.rounded_rectangle((870, 260, 1080, 460), 50, fill=pale)
+        d.arc((1040, 290, 1160, 410), -100, 100, fill=pale, width=26)
+        d.ellipse((820, 450, 1130, 500), fill=pale)
+        for k in range(3):
+            d.line([(920 + k * 55 + 14 * np.sin(q / 18), q) for q in range(130, 235, 6)], fill='#e8b98a', width=12)
+    elif motif == 'plane':
+        d.ellipse((880, 90, 1120, 330), fill='#ffd9a0')
+        d.polygon([(780, 400), (1180, 250), (1210, 275), (1050, 380), (1080, 500), (1040, 505), (960, 420), (860, 450), (800, 430)], fill='white')
+    elif motif == 'bars':
+        for k, v in enumerate((120, 230, 330, 200, 280, 150, 90)):
+            d.rounded_rectangle((800 + k * 62, 320 - v / 2, 836 + k * 62, 320 + v / 2), 18, fill=pale if k % 2 else '#ffb45a')
+    elif motif == 'star':
+        for (a, b), r in zip(((1000, 300), (840, 170), (1150, 440), (1130, 150)), (150, 60, 70, 40)):
+            d.polygon([(a + r * (1 if k % 2 == 0 else .42) * np.sin(k * np.pi / 5), b - r * (1 if k % 2 == 0 else .42) * np.cos(k * np.pi / 5)) for k in range(10)], fill='#ffe06a')
+    elif motif == 'fire':
+        for r, q in ((190, '#ffb02a'), (125, '#ffe07a'), (60, '#fff6d8')):
+            d.polygon([(1000 + r * np.sin(k) * (.75 + .25 * np.cos(5 * k)), 470 - r * 1.05 - r * np.cos(k) * (1.0 if np.cos(k) < 0 else 1.55)) for k in np.linspace(0, 2 * np.pi, 60)], fill=q)
+    elif motif == 'hill':
+        for k, q in enumerate(('#bfe3c4', '#6fb98c', '#1d6b55')):
+            d.polygon([(700 + k * 70, 640), (900 + k * 90, 180 + k * 110), (1130 + k * 90, 640)], fill=q)
+    elif motif == 'ring':
+        for q in (890, 1110):
+            d.ellipse((q - 95, 215, q + 95, 405), outline=pale, width=24)
+        d.arc((960, 270, 1040, 340), 180, 360, fill=pale, width=20)
+    else:
+        d.ellipse((860, 160, 1140, 440), fill=pale)
+        d.ellipse((930, 130, 1190, 390), fill=low)
+    write(d, (60, 270), text, 'black', 190, 'white', anchor='lm', fit=700)
+    write(d, (66, 440), sub, 'sans', 72, pale, 700, anchor='lm', fit=680)
+    return im.resize((640, 320), Image.LANCZOS)
+
+
 def clear(w, h):
     im = Image.new('RGBA', (w, h), (255, 255, 255, 0))
     return im, ImageDraw.Draw(im)
@@ -165,6 +220,18 @@ def sprites():
         write(d, (335, 66), k, 'sans', 64, '#15171a', 800, fit=400)
         write(d, (335, 120), e, 'sans', 30, '#15171a', 600)
         out[key] = im
+        im, d = board(224, 600, '#f3f3ef', None)            # 출입구 앞 기둥: 노선 번호와 세로로 쓴 역 이름
+        d.rectangle((0, 0, 223, 190), fill=color)
+        d.ellipse((38, 22, 186, 170), fill='#f3f3ef')
+        write(d, (112, 94), line, 'sans', 112, color, 900)
+        for i, c in enumerate(k):
+            step = min(390 / len(k), 104)
+            write(d, (112, 395 + (i - (len(k) - 1) / 2) * step), c, 'sans', int(step * .92), '#15171a', 800)
+        out[f'pole_{key}'] = im.resize((149, 400), Image.LANCZOS)
+    for i in range(1, 13):                                   # 출구 번호
+        im, d = board(150, 150, '#f6c614', None)
+        write(d, (75, 72), str(i), 'sans', 118, '#15171a', 900)
+        out[f'exit_{i}'] = im
     im, d = board(560, 700, '#e8f0f2', None)
     d.rectangle((0, 0, 559, 130), fill='#0a5a9c')
     write(d, (280, 65), '버스 노선 안내', 'sans', 62, weight=800)
@@ -178,7 +245,7 @@ def sprites():
     out['routes'] = im.resize((272, 340), Image.LANCZOS)
     # 가상 상호
     for key, row in {
-        's_cafe': ('달빛한잔', 'COFFEE & TEA', '#2b211b', '#ffd9a0', 'gowun'), 's_soup': ('온기국밥', None, '#7d1a14', '#fff0d8', 'black'), 's_book': ('느루책방', 'BOOKS', '#1d3b34', '#f0ead8', 'song'),
+        's_cafe': ('달빛한잔', 'COFFEE & TEA', '#2b211b', '#ffd9a0', 'gowun'), 's_soup': ('온기국밥', None, '#7d1a14', '#fff0d8', 'black'), 's_bag': ('느루가방', 'BAGS', '#1d3b34', '#f0ead8', 'song'),
         's_pharmacy': ('해솔약국', None, '#f4f5f2', '#1c8a4d', 'dohyeon'), 's_bakery': ('소담빵집', 'BAKERY', '#f0e2c6', '#5a3218', 'jua'), 's_mart': ('늘곁편의점', '24', '#17588f', '#ffffff', 'dohyeon'),
         's_noodle': ('고운면옥', None, '#e9e2d2', '#1d1a18', 'brush'), 's_print': ('바른인쇄 · 복사', None, '#f5c518', '#15171a', 'sans'),
     }.items():
@@ -188,6 +255,24 @@ def sprites():
         out[f'h_{kind}_{i}'] = shop(n, None, *INKS[i * 5 % len(INKS)], FACES[i * 4 % len(FACES)]).resize((448, 98), Image.LANCZOS)
     for i, n in enumerate(TALL):
         out[f'v_{i}'] = tall(n, *INKS[(i * 3 + 1) % len(INKS)], FACES[i * 2 % 8])
+    for i, n in enumerate(WINDOWS):                          # 바탕 없이 창유리에 붙인 글자
+        im, d = clear(512, 150)
+        write(d, (256, 72), n, ('dohyeon', 'black', 'jua')[i % 3], 128, ('#ffffff', '#ffd23a', '#ff6a4a', '#7fe08a', '#7ac8ff')[i * 2 % 5], fit=496)
+        out[f'w_{i}'] = im.resize((256, 75), Image.LANCZOS)
+    for i, row in enumerate(ADS):
+        out[f'ad_{i}'] = advert(*row)
+    for i, (big, small, top, low) in enumerate((('한글의밤', '광화문광장', '#17305c', '#4a78b8'), ('겨울빛길', '걷고 싶은 서울', '#5a1a2c', '#c86a4a'), ('밤의궁궐', '달빛 산책', '#12382f', '#5a9a72'), ('광장음악회', '토요일 저녁', '#3a2458', '#a070b8'))):
+        t = np.linspace(0, 1, 720)[:, None, None]             # 광장의 배너
+        rgb = lambda c: np.array([int(c[k:k + 2], 16) for k in (1, 3, 5)], float)
+        im = Image.fromarray(np.uint8(np.broadcast_to(rgb(top) * (1 - t) + rgb(low) * t, (720, 240, 3)))).convert('RGBA')
+        d = ImageDraw.Draw(im)
+        d.ellipse((60, 40, 180, 160), fill='#fff0c8')
+        d.ellipse((90, 26, 200, 136), fill=top)
+        for j, c in enumerate(big):
+            step = min(420 / len(big), 100)
+            write(d, (120, 215 + (j + .5) * step), c, 'song', int(step * 1.0), WHITE)
+        write(d, (120, 676), small, 'sans', 32, WHITE, 700, fit=216)
+        out[f'ban_{i}'] = im.resize((160, 480), Image.LANCZOS)
     # 노면 글자: 흰 칠. 멀리서 보이게 길이로 늘려 칠하므로 여기서는 납작하다.
     im, d = clear(300, 300)
     d.ellipse((14, 14, 286, 286), outline='white', width=22)

@@ -38,9 +38,9 @@ export async function createMountains(id: CourseId): Promise<THREE.Mesh> {
       void main() {
         // 도심(원점)을 향한 비탈이 조금 더 밝다.
         float toCity = max(dot(normalize(vNormalAt), normalize(vec3(-vAt.x, 260., -vAt.z))), 0.);
-        vec3 forest = vec3(.012, .014, .016) * (.35 + 1.3 * toCity);
+        vec3 forest = vec3(.002, .008, .018) * (.35 + 1.3 * toCity);
         // 하늘 아랫단의 빛에 거리만큼 묻힌다. 하늘보다는 늘 어둡다.
-        gl_FragColor = vec4(mix(forest, vec3(.05, .04, .046), 1. - exp(-vFar / 7000.)), 1.);
+        gl_FragColor = vec4(mix(forest, vec3(.003, .030, .082), 1. - exp(-vFar / 7000.)), 1.);
       }`,
   }));
   mesh.name = 'mountains';

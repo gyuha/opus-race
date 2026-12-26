@@ -135,27 +135,30 @@ function createSigns(dress: Dress, map: THREE.Texture, lights: Lights): THREE.Me
 function createShops(dress: Dress, roomMap: THREE.Texture, lights: Lights, seoul: boolean): THREE.Mesh {
   // 방 그림은 정사각형이다. 서울에서는 방의 폭을 높이에 맞추고 얕게 잡아 그림이 늘어나지 않게 한다.
   const square = seoul ? 'floor(W / H + .5)' : null, shallow = seoul ? '2.6' : null;
+  const room = seoul ? '(mod(floor(vShop.x / span), 2.) > .5 ? vKind.y : vRoom.z)' : 'vRoom.z', level = seoul ? ' * vKind.z' : '';
   const list = rows(dress.shops, 9);
   const place: number[] = [], extent: number[] = [], more: number[] = [];
-  for (const [x, y, z, yaw, w, h, room, seed, kind] of list) {
+  for (const [x, y, z, yaw, w, h, code, seed, kind] of list) {
+    // 서울은 방 번호에 옆 칸의 방과 밝기를 함께 담는다(tools/city/seoul/street.py의 furnish).
+    const room = seoul ? code % 32 : code, level = seoul ? 0.6 + 0.1 * Math.floor(code / 1024) : 1;
     place.push(x, y, z, yaw);
     extent.push(w, h, room, seed);
-    more.push(kind, 0, 0, 0);
+    more.push(kind, seoul ? Math.floor(code / 32) % 32 : 0, level, 0);
     if (kind === 1) continue;
     const [r, g, b] = dress.atlas.rooms[room];
-    const power = w * h * SHOP_LIGHT * [1.3, 0, 0.6, 1.1, 0.8, 0.5][kind];
+    const power = w * h * SHOP_LIGHT * level * [1.3, 0, 0.6, 1.1, 0.8, 0.5][kind];
     lights.push(x, y + 1.8, z, Math.sin(yaw), Math.cos(yaw), 0, r * power, g * power, b * power, 0);
   }
   const material = lightByNight(new THREE.MeshStandardMaterial({ roughness: 0.3 }), {
     key: seoul ? 'shop-seoul' : 'shop',
     uniforms: { uRooms: { value: roomMap } },
-    vertexHead: `${PLACE}\nvarying vec2 vShop;\nflat varying vec4 vRoom;\nflat varying vec2 vKind;`,
+    vertexHead: `${PLACE}\nvarying vec2 vShop;\nflat varying vec4 vRoom;\nflat varying vec3 vKind;`,
     vertexNormal: 'objectNormal = turned(normal);',
     vertexMain: `
       vShop = vec2(uv.x * iSize.x, uv.y * iSize.y);
       transformed = turned(vec3(position.x * iSize.x, (position.y + .5) * iSize.y, 0.)) + iPlace.xyz;
-      vRoom = iSize; vKind = iMore.xy;`,
-    fragmentHead: `varying vec2 vShop;\nflat varying vec4 vRoom;\nflat varying vec2 vKind;\n${ROOM_GLSL}\n${BAND}`,
+      vRoom = iSize; vKind = iMore.xyz;`,
+    fragmentHead: `varying vec2 vShop;\nflat varying vec4 vRoom;\nflat varying vec3 vKind;\n${ROOM_GLSL}\n${BAND}`,
     surface: /* glsl */ `
       vec2 fw = max(fwidth(vShop), 1e-4);
       float W = vRoom.x, H = vRoom.y, seed = vRoom.w;
@@ -188,9 +191,9 @@ function createShops(dress: Dress, roomMap: THREE.Texture, lights: Lights, seoul
         float rooms = max(1., ${square ?? 'floor(W / (H * 2.2) + .5)'}), span = W / rooms;
         vec2 size = vec2(span, H), at = vec2(mod(vShop.x, span), vShop.y) / size * 2. - 1.;
         if (mod(floor(vShop.x / span) + floor(seed * 2.), 2.) > .5) { at.x = -at.x; ray.x = -ray.x; }
-        vec3 inside = roomColor(vRoom.z, at, dFdx(vShop) / size * 2., dFdy(vShop) / size * 2., ray, size, ${shallow ?? '6.5'});
+        vec3 inside = roomColor(${room}, at, dFdx(vShop) / size * 2., dFdy(vShop) / size * 2., ray, size, ${shallow ?? '6.5'});
         vec3 metal = seed < .35 ? vec3(.3, .21, .12) : seed < .7 ? vec3(.05, .052, .056) : vec3(.55, .53, .49);
-        nightGlow = inside * ${SHOP_LIGHT.toFixed(2)} * open * (lobby ? .8 : .78);
+        nightGlow = inside * ${SHOP_LIGHT.toFixed(2)} * open * (lobby ? .8 : .78)${level};
         nightGlow += vec3(1., .78, .5) * 2.2 * band(vShop.y, H - .1, H - .05, fw.y) * (lobby ? .4 : 1.);
         diffuseColor.rgb = mix(metal, vec3(.01), open);
         nightRoughness = mix(.28, .04, open);
@@ -208,8 +211,8 @@ function createShops(dress: Dress, roomMap: THREE.Texture, lights: Lights, seoul
         vec2 size = vec2(span, H);
         vec2 at = vec2(mod(vShop.x, span), vShop.y) / size * 2. - 1.;
         if (mod(floor(vShop.x / span), 2.) > .5) { at.x = -at.x; ray.x = -ray.x; }
-        vec3 inside = roomColor(vRoom.z, at, dFdx(vShop) / size * 2., dFdy(vShop) / size * 2., ray, size, ${shallow ?? '5.'});
-        nightGlow = inside * ${SHOP_LIGHT.toFixed(2)} * open * (vKind.x > 1.5 ? .55 : .8);
+        vec3 inside = roomColor(${room}, at, dFdx(vShop) / size * 2., dFdy(vShop) / size * 2., ray, size, ${shallow ?? '5.'});
+        nightGlow = inside * ${SHOP_LIGHT.toFixed(2)} * open * (vKind.x > 1.5 ? .55 : .8)${level};
         diffuseColor.rgb = mix(vec3(.22, .22, .23) * mix(.25, 1.3, fract(seed * 5.3)), vec3(.01), open);
         nightRoughness = mix(.35, .05, open);
       }`,
@@ -434,6 +437,78 @@ const propMaterial = () => lightByNight(new THREE.MeshStandardMaterial({ side: T
     nightRoughness = max(vFinish.x * .85, .06); metalnessFactor = 1. - vFinish.y; nightGlow = vPaint.rgb * vPaint.a * (vPaint.a > .99 && vPaint.g > .6 && vPaint.r > .9 ? 60. : 14.); // 가로등은 번져 보이게 더 밝다`,
 });
 
+/** 비치는 소품. 바닥분수의 물줄기, 지하철 출입구의 유리벽, 그리고 계단실 바닥에 그리는 내려가는 계단(땅을 파지 않고 시선을 따라가 그린다). */
+const clearMaterial = () => lightByNight(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false }), {
+  key: 'clear',
+  vertexHead: 'attribute vec4 color;\nuniform float uTime;\nvarying vec3 vStair;\nflat varying vec3 vAcross;\nflat varying vec3 vOut;\nflat varying float vJet;',
+  vertexMain: `vStair = position; vAcross = instanceMatrix[0].xyz; vOut = instanceMatrix[2].xyz;
+    // 정점 색이 검으면 바닥분수의 물줄기다. 물결처럼 차례로 솟는다.
+    vJet = color.r < .5 ? .55 + 1.25 * pow(.5 + .5 * sin(uTime * 1.3 + instanceMatrix[3].x * .5 + instanceMatrix[3].z * .33), 1.5) : 0.;
+    if (vJet > 0.) transformed.y *= vJet;`,
+  fragmentHead: `varying vec3 vStair;\nflat varying vec3 vAcross;\nflat varying vec3 vOut;\nflat varying float vJet;\n${BAND}`,
+  surface: /* glsl */ `
+    vec3 view = normalize(vNightPosition - cameraPosition);
+    diffuseColor.rgb = vec3(.02, .024, .024);
+    if (vJet > 0.) {
+      float h = vStair.y, r = length(vStair.xz) / .22;
+      float drops = noise(vec2(r * 5. + vNightPosition.x * 7., h * vJet * 9. - uTime * 7.)) * .6 + noise(vec2(r * 13., h * vJet * 23. - uTime * 11. + vNightPosition.z)) * .4;
+      float wide = mix(.20, .62, h * h), body = smoothstep(wide, wide * .25, r) * smoothstep(1., .8, h + .25 * r);
+      diffuseColor = vec4(vec3(.5), body * smoothstep(.12, .75, drops + .30 * (1. - h)) * .8);
+      nightGlow = mix(vec3(.62, .84, 1.) * 1.5, vec3(.5, .5, .56) * .5, sqrt(h)) * (.5 + drops);
+      nightRoughness = .6;
+    } else if (abs(vNightNormal.y) < .5) {
+      float facing = abs(dot(view, normalize(vNightNormal)));
+      float dots = smoothstep(.022, .016, length(fract(vec2(vStair.x + vStair.z, vStair.y) / .07) * .07 - .035)) * band(vStair.y, 1.42, 1.62, .01); // 부딪히지 않게 붙인 점무늬 띠
+      nightGlow = vec3(1., .9, .76) * (.03 + .1 * smoothstep(1.6, 2.66, vStair.y));
+      diffuseColor.rgb += dots * .4;
+      diffuseColor.a = clamp(.13 + .6 * pow(1. - facing, 4.) + dots * .4, 0., 1.);
+      nightRoughness = .05;
+    } else {
+      // 실제 비례(기울기 32도)로는 눈높이에서 디딤판이 가려진다. 계단을 눕히고 시선을 더 숙여, 멀리서도 디딤판이 읽히게 그린다.
+      const float W = 1.52, DEEP = 6.8, TREAD = .55, RISE = .22;
+      vec3 r = vec3(dot(view, vAcross), 0., dot(view, vOut)), p = vec3(vStair.x, 0., vStair.z);
+      r.y = min(view.y, -1e-3) * 1.15 - .33 * length(r.xz);
+      if (abs(r.x) < 1e-4) r.x = 1e-4;
+      float side = (sign(r.x) * W - p.x) / r.x, t = 0., slope = max(abs(r.z), 1e-4), hitT = side, kind = 2.;
+      float z = -p.z, way = r.z < 0. ? 1. : -1.; // z는 안으로 들어간 거리
+      float k = floor(z / TREAD);
+      for (int i = 0; i < 26; i++) {
+        float floor_ = -(k + 1.) * RISE, down = floor_ / r.y;
+        float next = ((k + (way > 0. ? 1. : 0.)) * TREAD - z) * way / slope;
+        if (down <= next) { if (down < side) { hitT = down; kind = 0.; } break; }
+        t = next;
+        k += way;
+        if (k * TREAD > DEEP) { if (t < side) { hitT = t; kind = 3.; } break; }
+        if (k < 0.) { if (t < side) { hitT = t; kind = 1.; } break; }
+        if (way < 0. && r.y * t < -(k + 1.) * RISE) { if (t < side) { hitT = t; kind = 1.; } break; }
+        if (t > side) break;
+      }
+      vec3 h = p + r * hitT;
+      float into = -h.z, depth = -h.y, blur = (distance(vNightPosition, cameraPosition) + hitT) * .0011 / max(-r.y, .12);
+      vec3 tile = vec3(.62, .6, .55) * (.86 + .14 * band(fract((into + depth * .6) / .6) * .6, .012, .588, .01) * band(fract(depth / .3) * .3, .008, .292, .01));
+      vec3 paint = kind > 1.5 ? tile : kind > .5 ? vec3(.2, .195, .185) : vec3(.42, .4, .37) * (.85 + .3 * noise(h.xz * 9.));
+      if (kind < .5) {
+        // 디딤판: 챌판 밑은 그늘지고 앞코에 노란 미끄럼 방지 띠가 있다
+        float at = fract(into / TREAD) * TREAD, clear_ = clamp(1.6 - blur / TREAD * 2., 0., 1.);
+        paint *= mix(.62, mix(.12, 1.2, smoothstep(0., .36, at)), clear_);
+        paint = mix(paint, vec3(.80, .56, .07), mix(.05, band(at, TREAD - .10, TREAD - .03, blur * .7 + .004), clear_));
+        paint *= 1. - .5 * clear_ * smoothstep(TREAD - .022, TREAD - .006, at);
+      }
+      if (kind > 1.5 && kind < 2.5) { float rail = depth - (into + .3) * RISE / TREAD + .85; paint = mix(paint, vec3(.2, .21, .22), smoothstep(.035, .02, abs(rail))); }
+      // 입구의 빛은 내려갈수록 옅어지고, 바닥 가까이에서 통로의 조명이 다시 비친다
+      float lit = .95 * exp(-into / 1.7) + .07 + .55 * smoothstep(4.6, 6.8, into) * smoothstep(1.2, 2.5, depth);
+      nightGlow = paint * vec3(1., .91, .77) * lit * (1. - .45 * smoothstep(.9, 1.52, abs(h.x)) * step(kind, 1.5));
+      if (kind > 2.5) {
+        // 맞은편: 어두운 인방 아래로 보이는 통로와 천장의 줄조명
+        float hall = band(depth, 1.15, 9., .02) * band(h.x, -1.3, 1.3, .02);
+        nightGlow = mix(tile * .10, vec3(.50, .45, .36) * mix(.5, 1., smoothstep(1.2, 2.6, depth)), hall);
+        nightGlow += vec3(2.4, 2.2, 1.85) * hall * (band(depth, 1.24, 1.32, .01) * band(abs(h.x), .15, 1.05, .01));
+      }
+      diffuseColor = vec4(0., 0., 0., 1.);
+      nightRoughness = 1.;
+    }`,
+});
+
 /**
  * 사람: 정점 색 r 상의, g 하의, b 피부, 나머지는 a에 따라 머리카락 0, 신발 .5, 가방 1. 옷과 색은 인스턴스마다 고른다.
  * vRest는 자세를 잡기 전의 위치(x, 높이, 앞뒤, 목에서 잰 높이)라 무늬가 몸에 붙어 움직인다. 사람의 앞은 −z다.
@@ -614,12 +689,12 @@ export async function createDress(id: CourseId, course: CourseData, lettering: T
   // ── 소품 ──
   const props = shapes(propFile.scene);
   if (seoulFile) for (const [name, shape] of shapes(seoulFile.scene)) props.set(name, shape);
-  const material = propMaterial();
+  const material = propMaterial(), clear = clearMaterial();
   const reach: Record<string, number> = { guardpipe: 130, bollard: 90, barricade: 140, post: 120, ac_unit: 110, taxi: 260, lamp: 420, utility_pole: 220, conduit: 160, downpipe: 160 };
   const mirrored = new Set(['taxi', 'barricade', 'signal_go', 'gantry', 'tube', 'hoarding', 'mast', 'barrier_orange', 'barrier_white', 'warning', 'subway']);
   for (const [name, list] of Object.entries(dress.props)) {
     const spots = rows(list, 5).map(([x, y, z, yaw, scale]) => ({ x, y, z, matrix: matrixAt(x, y, z, yaw, scale) }));
-    scatter(new Scatter(props.get(name)!, material, spots, 0, reach[name] ?? 420), name, mirrored.has(name));
+    scatter(new Scatter(props.get(name)!, name === 'subway_glass' || name === 'jet' ? clear : material, spots, 0, reach[name] ?? 420), name, mirrored.has(name));
     if (name === 'tube') {
       for (const [x, y, z] of rows(list, 5)) lights.push(x, y + 4.4, z, 0, 0, 0, 70, 74, 76, 1);
     }

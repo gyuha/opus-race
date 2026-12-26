@@ -5,7 +5,7 @@ import math
 import numpy as np
 
 # 무늬 종류. src/world/seoul.ts의 셰이더와 같다.
-PLAIN, ASHLAR, TILES, WOOD, BRONZE, PARAPET, GLOW, SLAB, CARVED, EAVE, GLASS, HALL, CURTAIN = range(13)
+PLAIN, ASHLAR, TILES, WOOD, BRONZE, PARAPET, GLOW, SLAB, CARVED, EAVE, GLASS, HALL, CURTAIN, LEAF, GRANITE, DANCHEONG = range(16)
 LIGHT_SCALE = 16.0  # 구운 빛 = 값² × 이 수
 
 
@@ -132,7 +132,7 @@ class Model:
         if flip:
             tri, normal = tri[:, ::-1], None if normal is None else -normal[:, ::-1]
         normal = flat_normal(tri) if normal is None else normal
-        uv = planar_uv(tri, normal) if uv is None else uv
+        uv = planar_uv(tri, normal) if uv is None else uv[:, ::-1] if flip else uv
         rows = np.concatenate([tri, normal, uv], 2)
         if size:
             while True:
@@ -169,7 +169,7 @@ class Model:
         bad = (np.linalg.norm(n, axis=2) < .5).any(1) | ((n * n[:, [1, 2, 0]]).sum(2) < -.5).any(1)
         v[bad, :, 3:6] = flat_normal(v[bad][..., :3])
         v = v[~(bad & (np.linalg.norm(v[..., 3:6], axis=2) < .5).any(1))].reshape(-1, 15)
-        v[np.isin(np.round(v[:, 11] * 255 / 16), (PLAIN, BRONZE, GLOW)), 6:8] = 0  # 무늬가 없는 면은 uv가 필요 없다
+        v[np.isin(np.round(v[:, 11] * 255 / 16), (PLAIN, BRONZE, GLOW, LEAF, GRANITE)), 6:8] = 0  # 무늬가 없는 면은 uv가 필요 없다
         origin = np.round((v[:, :3].min(0) + v[:, :3].max(0)) / 2)
         data = np.concatenate([np.round((v[:, :3] - origin) / self.step), np.round(v[:, 3:6] * 127), np.round(v[:, 6:8] * 40), np.round(v[:, 8:] * 255)], 1)
         data, index = np.unique(data, axis=0, return_inverse=True)

@@ -49,7 +49,7 @@ ${BEYOND_FAR}
         float shape = smoothstep(.0, .25, f.x) * smoothstep(1., .75, f.x) * smoothstep(.15, .35, f.y) * smoothstep(1., .8, f.y);
         float glow = mix(lit * shape, .16, clamp(max(fw.x, fw.y) * 1.3 - .35, 0., 1.));
         vec3 lamp = mix(vec3(1., .74, .45), vec3(.7, .84, 1.), step(.5, hash(vec2(vTower.y, 3.))));
-        vec3 color = mix(vec3(.034, .033, .042), vec3(.085, .064, .068), .3) + lamp * glow * .34;
+        vec3 color = ${id === 'gwanghwamun' ? 'vec3(.014, .032, .066)' : 'mix(vec3(.034, .033, .042), vec3(.085, .064, .068), .3)'} + lamp * glow * .34;
         // 꼭대기 모서리의 붉은 항공 장애등
         float top = vTower.x - vAt.y;
         color += vec3(1.6, .08, .03) * step(top, 7.) * step(mod(vAt.x, 45.), 7.);
