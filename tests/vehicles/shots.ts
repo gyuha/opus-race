@@ -25,7 +25,7 @@ async function run(vehicle: string) {
     const browser = await launch({ headless: false });
     try {
       const opened = await openPage(browser, 1920, 1080);
-      await opened.page.goto(`${server.url}?qa=1&seed=1&vehicle=${vehicle}${query}`);
+      await opened.page.goto(`${server.url}?qa=1&seed=1&course=shibuya&vehicle=${vehicle}${query}`);
       await waitForHook(opened.page);
       await body(opened.page);
       errors.push(...opened.errors);

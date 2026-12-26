@@ -29,7 +29,7 @@ async function measure(vehicle: string) {
   const browser = await launch({ headless: false });
   try {
     const { page, errors } = await openPage(browser, 1280, 720);
-    await page.goto(`${url}?qa=1&seed=1&vehicle=${vehicle}`);
+    await page.goto(`${url}?qa=1&seed=1&course=shibuya&vehicle=${vehicle}`);
     await waitForHook(page);
     await page.locator('[data-screen="menu"]').waitFor({ state: 'visible' });
     await page.keyboard.press('Enter');

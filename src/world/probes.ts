@@ -25,12 +25,21 @@ export class Probes {
     eye.layers.set(REFLECTED);
     for (const side of eye.children) side.layers.set(REFLECTED);
     const pmrem = new THREE.PMREMGenerator(renderer);
+    // 셰이더를 처음 쓸 때 화면이 멈추지 않도록, 굽는 타깃에 맞춰 뒤에서 미리 만든다.
+    renderer.setRenderTarget(cube);
+    pmrem.compileCubemapShader();
+    const compiled = renderer.compileAsync(scene, eye.children[0] as THREE.Camera);
+    renderer.setRenderTarget(null);
+    await compiled;
+    for (const program of renderer.info.programs!) program.getUniforms();
     let start = performance.now();
     for (let i = 0; i < count; i++) {
       const p = course.centerline[Math.round((i / count) * course.centerline.length)];
       eye.position.set(p.x, p.y + 2, p.z);
       prepare(eye.position);
       eye.update(renderer, scene);
+      // 처음 그릴 때는 GPU도 준비하느라 오래 걸린다. prepare 전에 미리 그리면 배치되지 않은 물체의 상태가 굳어 화면이 달라진다.
+      if (i === 0) await rest(renderer);
       maps.push(pmrem.fromCubemap(cube.texture));
       if (performance.now() - start < SLICE) continue;
       onProgress((i + 1) / count);
@@ -40,7 +49,13 @@ export class Probes {
     const blended = pmrem.fromCubemap(cube.texture);
     pmrem.dispose();
     cube.dispose();
-    return new Probes(maps, blended, course.length);
+    const probes = new Probes(maps, blended, course.length);
+    // 섞는 셰이더도 첫 프레임에 몰리지 않게 여기서 만든다.
+    await rest(renderer);
+    probes.update(renderer, 0);
+    probes.last = -1;
+    await rest(renderer);
+    return probes;
   }
 
   private constructor(maps: THREE.WebGLRenderTarget[], blended: THREE.WebGLRenderTarget, length: number) {

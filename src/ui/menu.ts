@@ -1,9 +1,11 @@
+import type { CourseId } from '../core/course';
 import type { AudioControl, GameView } from '../core/events';
 import type { VehicleModelId, VehicleSpec } from '../core/vehicle';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import '../styles/menu.css';
 import { PLAYER_COLORS } from './colors';
 import { soundButton } from './sound';
+import { stillUrl } from './stills';
 
 const drive = ({ frontDriveRatio }: VehicleSpec) =>
   frontDriveRatio === 1 ? '전륜구동' : frontDriveRatio === 0 ? '후륜구동' : '4륜구동';
@@ -32,13 +34,32 @@ const carList = (cars: Car[]) =>
     )
     .join('');
 
+/** 코스마다 다른 출처(이름은 index.html). 광화문은 public/data/gwanghwamun/ATTRIBUTION.md를 따른다. */
+const COURSES: Record<CourseId, { creditLine: string; credits: string }> = {
+  shibuya: {
+    creditLine: '3D 도시 모델(Project PLATEAU, 일본 국토교통성)을 가공하여 제작 · © OpenStreetMap contributors · 일본 국토지리원 표고 타일을 가공하여 제작',
+    credits: `
+      <li>3D 도시 모델 Project PLATEAU 시부야구·미나토구(2025년도), 일본 국토교통성 — <a href="https://www.mlit.go.jp/plateau/site-policy/" target="_blank" rel="noreferrer">PLATEAU 사이트 정책</a>(CC BY 4.0 호환)</li>
+      <li>도로·횡단보도·건물 이름·나무 © OpenStreetMap contributors — <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">ODbL 1.0</a></li>
+      <li>기반지도정보 수치표고모델 DEM5A·지오이드고, 일본 국토지리원 — <a href="https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html" target="_blank" rel="noreferrer">콘텐츠 이용규약</a></li>`,
+  },
+  gwanghwamun: {
+    // Copernicus의 전체 문구는 길어서 출처 창에 둔다.
+    creditLine: '© OpenStreetMap contributors · Copernicus DEM GLO-30을 가공하여 제작',
+    credits: `
+      <li>도로, 차로 수, 횡단보도, 보도와 광장, 건물 윤곽·높이·층수, 담, 가로등 자리: © OpenStreetMap contributors — <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">ODbL 1.0</a></li>
+      <li>노면 높이, 지면, 북악산·인왕산·북한산·남산: Copernicus DEM GLO-30 — © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</li>`,
+  },
+};
+
 const MARKUP = `
   <header class="menu-head">
     <h1>OPUS RACE</h1>
-    <div class="route">
-      <p class="route-name">시부야·하라주쿠 순환</p>
-      <p class="route-info">실제 도로 <b data-km></b>km · <b data-laps></b>랩</p>
-    </div>
+    <p class="steps"><span>1 코스</span><b aria-current="step">2 차량</b></p>
+    <button type="button" class="route">
+      <span class="route-name"></span>
+      <span class="route-info"><span>실제 도로 <b data-km></b>km · <b data-laps></b>랩</span> <em>코스 다시 고르기</em></span>
+    </button>
   </header>
   <div class="menu-body">
     <fieldset class="models">
@@ -68,8 +89,12 @@ const MARKUP = `
     <div class="menu-foot">
       <button type="button" data-open="controls">조작법</button>
       <button type="button" data-open="credits">출처</button>
-      <p class="credit-line">3D 도시 모델(Project PLATEAU, 일본 국토교통성)을 가공하여 제작 · © OpenStreetMap contributors · 일본 국토지리원 표고 타일을 가공하여 제작</p>
+      <p class="credit-line"></p>
     </div>
+  </div>
+  <div class="preload">
+    <p role="progressbar" aria-label="도시 불러오기 진행률" aria-valuemin="0" aria-valuemax="100">도시 불러오는 중 <b></b><i></i></p>
+    <p class="preload-color" hidden>고른 색은 3D 화면에서 보입니다.</p>
   </div>
   <dialog data-dialog="controls" aria-labelledby="controls-title">
     <h2 id="controls-title">조작법</h2>
@@ -90,10 +115,7 @@ const MARKUP = `
     <!-- 첫 초점이 외부 링크면 Enter에 새 탭이 열린다. -->
     <h2 id="credits-title" tabindex="-1" autofocus>출처</h2>
     <p>아래 공개 자료를 게임용으로 가공했습니다. 원본 그대로가 아니며, 제공 기관이 이 결과물을 보증하지 않습니다.</p>
-    <ul>
-      <li>3D 도시 모델 Project PLATEAU 시부야구·미나토구(2025년도), 일본 국토교통성 — <a href="https://www.mlit.go.jp/plateau/site-policy/" target="_blank" rel="noreferrer">PLATEAU 사이트 정책</a>(CC BY 4.0 호환)</li>
-      <li>도로·횡단보도·건물 이름·나무 © OpenStreetMap contributors — <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">ODbL 1.0</a></li>
-      <li>기반지도정보 수치표고모델 DEM5A·지오이드고, 일본 국토지리원 — <a href="https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html" target="_blank" rel="noreferrer">콘텐츠 이용규약</a></li>
+    <ul data-course-credits>
       <li>노면·벽 텍스처: ambientCG(CC0 1.0)</li>
       <li>사람 모델: Blender Human Base Meshes를 가공(CC0 1.0)</li>
       <li>글꼴: 간판은 Google Fonts, 제목은 Bebas Neue(SIL OFL 1.1)</li>
@@ -110,25 +132,41 @@ const MARKUP = `
   </dialog>
 `;
 
-export function createMenu({ state, course, commands }: GameView, root: HTMLElement, audio: AudioControl): () => void {
+/** direct는 start=1이나 time으로 바로 장면에 들어가는 경우다. 갱신 함수에는 로딩 화면이 덮고 있는지를 넘긴다. */
+export function createMenu(
+  { state, course, courseId, commands }: GameView,
+  root: HTMLElement,
+  audio: AudioControl,
+  direct: boolean,
+): (covered: boolean) => void {
+  // 도시를 읽는 동안 3D 화면 자리에 놓는 그림. 다 읽으면 걷힌다.
+  const still = document.createElement('div');
+  still.className = 'still';
+  still.setAttribute('aria-hidden', 'true');
+  still.innerHTML = '<img alt="">';
+  const shot = still.querySelector('img')!;
   const menu = document.createElement('main');
   menu.className = 'menu';
   menu.dataset.screen = 'menu';
   menu.hidden = true;
   menu.innerHTML = MARKUP;
-  root.append(menu);
+  root.append(still, menu);
   const sound = soundButton(audio);
   menu.querySelector('.credit-line')!.before(sound.element);
+  const { creditLine, credits } = COURSES[courseId];
+  menu.querySelector('.route-name')!.textContent = root.querySelector<HTMLElement>('.loading-route')!.dataset[courseId]!;
+  menu.querySelector('.route')!.addEventListener('click', () => commands.emit('changeCourse'));
+  menu.querySelector('.credit-line')!.textContent = creditLine;
+  menu.querySelector('[data-course-credits]')!.insertAdjacentHTML('afterbegin', credits);
   menu.querySelector('[data-km]')!.textContent = (course.length / 1000).toFixed(2);
 
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => menu.querySelector<T>(selector)!;
   const start = find<HTMLButtonElement>('.start');
   const radio = (name: string, value: string) => menu.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`);
-  const ready = () => state.phase === 'menu' && state.loadProgress === 1 && state.loadError === null;
   const startLabel = find('.start span');
   /** phase나 startPending이 바로 바뀌므로 다음 호출은 걸러진다. */
   const go = () => {
-    if (ready() && !state.startPending) commands.emit('start');
+    if (!menu.hidden && !state.startPending) commands.emit('start');
   };
 
   menu.addEventListener('change', (event) => {
@@ -144,17 +182,35 @@ export function createMenu({ state, course, commands }: GameView, root: HTMLElem
   }
   addEventListener('keydown', (event) => {
     if (event.code !== 'Enter' && event.code !== 'NumpadEnter') return;
-    if (!ready() || menu.querySelector('dialog[open]')) return;
-    // 조작법·출처·소리 버튼은 Enter로 눌릴 수 있어야 한다.
-    if (event.target instanceof Element && event.target.closest('[data-open], .sound')) return;
+    if (menu.hidden || menu.querySelector('dialog[open]')) return;
+    // 조작법·출처·소리·코스 버튼은 Enter로 눌릴 수 있어야 한다.
+    if (event.target instanceof Element && event.target.closest('[data-open], .sound, .route')) return;
     // 초점이 있는 버튼의 click이 겹쳐 start가 두 번 나가지 않게 한다.
     event.preventDefault();
     if (!event.repeat) go();
   });
 
+  const preload = find('.preload');
+  const meter = find('[role="progressbar"]');
+  let percent = -1;
   let shown = '';
-  return () => {
-    const visible = ready();
+  return (covered) => {
+    const loaded = state.loadProgress === 1;
+    still.classList.toggle('gone', loaded || direct);
+    preload.hidden = loaded;
+    if (!loaded && !direct) {
+      const url = stillUrl(courseId, state.selection.model);
+      if (shot.getAttribute('src') !== url) shot.src = url;
+      const value = Math.floor(state.loadProgress * 100);
+      if (value !== percent) {
+        percent = value;
+        meter.querySelector('b')!.textContent = `${value}%`;
+        meter.querySelector('i')!.style.transform = `scaleX(${state.loadProgress})`;
+        meter.setAttribute('aria-valuenow', String(value));
+      }
+      find('.preload-color').hidden = state.selection.color === PLAYER_COLORS[0][0];
+    }
+    const visible = state.phase === 'menu' && state.loadError === null && !covered;
     if (menu.hidden === visible) {
       menu.hidden = !visible;
       if (visible) start.focus({ preventScroll: true });

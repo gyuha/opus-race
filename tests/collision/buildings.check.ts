@@ -1,10 +1,13 @@
-/** 배포하는 도시 GLB의 건물 삼각형이 노면 위 5m 안을 침범하는지 센다. 교량(bridge)은 따로 알리기만 한다. */
+/**
+ * 배포하는 도시 GLB의 건물 삼각형이 노면 위 5m 안을 침범하는지 센다. 교량(bridge)은 따로 알리기만 한다.
+ * 광화문은 건물 덩어리와 따로 만든 랜드마크 모형(landmarks.glb)도 본다.
+ */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { expect, test } from 'vitest';
-import type { CourseData } from '../../src/core/course';
+import { COURSE_IDS, coursePath, type CourseData } from '../../src/core/course';
 import { Track } from '../../src/physics/track';
 import { roadArea } from './road';
 
@@ -15,8 +18,8 @@ const STEP = 0.4;
 const EDGE = 0.1;
 const BUILDINGS = ['building_wall', 'building_roof', 'far_wall', 'far_roof'];
 
-test('노면 위 5m를 침범한 건물 0건', async () => {
-  const json = <T>(file: string) => JSON.parse(readFileSync(`public/data/${file}`, 'utf8')) as T;
+test.each(COURSE_IDS)('%s: 노면 위 5m를 침범한 건물 0건', async (courseId) => {
+  const json = <T>(file: string) => JSON.parse(readFileSync(`public/${coursePath(courseId, file)}`, 'utf8')) as T;
   const course = json<CourseData>('course.json');
   const city = json<{ tiles: { file: string; center: [number, number]; size: number }[] }>('city.json');
   const ids = json<{ tiles: Record<string, unknown[][]> }>('buildings.json').tiles;
@@ -60,7 +63,7 @@ test('노면 위 5m를 침범한 건물 0건', async () => {
 
   let triangles = 0;
   for (const tile of city.tiles) {
-    const bytes = readFileSync(`public/data/city/${tile.file}`);
+    const bytes = readFileSync(`public/${coursePath(courseId, `city/${tile.file}`)}`);
     const { scene } = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '');
     scene.updateMatrixWorld(true);
     const name = tile.file.replace('.glb', '');
@@ -84,6 +87,25 @@ test('노면 위 5m를 침범한 건물 0건', async () => {
     });
   }
 
+  let landmarks = 0;
+  if (courseId === 'gwanghwamun') {
+    const bytes = readFileSync(`public/${coursePath(courseId, 'landmarks.glb')}`);
+    const { scene } = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '');
+    scene.updateMatrixWorld(true);
+    scene.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      landmarks++;
+      const position = object.geometry.getAttribute('position');
+      const index = object.geometry.index!;
+      const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      for (let t = 0; t < index.count; t += 3) {
+        v.forEach((point, k) => point.fromBufferAttribute(position, index.getX(t + k)).applyMatrix4(object.matrixWorld));
+        inspect('landmark', 'landmarks', `landmark:${object.name}`, v[0], v[1], v[2]);
+      }
+    });
+    expect(landmarks, '읽은 랜드마크 모형').toBeGreaterThan(10);
+  }
+
   // 고장 주입: 출발선 위 2m에 건물 벽 하나를 세운다.
   if (process.env.QA_FAULT === 'building') {
     const p = track.pointAt(20);
@@ -94,8 +116,8 @@ test('노면 위 5m를 침범한 건물 0건', async () => {
   const buildings = all.filter((f) => f.surface !== 'bridge');
   const bridges = all.filter((f) => f.surface === 'bridge');
   mkdirSync('tests/results', { recursive: true });
-  writeFileSync('tests/results/collision-buildings.json', JSON.stringify({ fault: process.env.QA_FAULT ?? null, triangles, buildings, bridges }, null, 2));
-  console.log(`건물 삼각형 ${triangles}, 침범 건물 ${buildings.length}, (참고) 5m 아래 교량 지물 ${bridges.length}`);
+  writeFileSync(`tests/results/collision-buildings-${courseId}.json`, JSON.stringify({ fault: process.env.QA_FAULT ?? null, triangles, landmarks, buildings, bridges }, null, 2));
+  console.log(`${courseId}: 건물 삼각형 ${triangles}, 랜드마크 모형 ${landmarks}, 침범 건물 ${buildings.length}, (참고) 5m 아래 교량 지물 ${bridges.length}`);
   expect(triangles, '읽은 건물 삼각형').toBeGreaterThan(1000);
   expect(buildings.map((b) => `${b.id} s=${b.s} 높이 ${b.lowest}m`)).toEqual([]);
 });

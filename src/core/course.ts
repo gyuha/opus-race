@@ -1,5 +1,19 @@
 import type { Vec3 } from './conventions';
 
+/** 코스마다 데이터가 있는 폴더(public 기준). 어느 코스든 파일 이름과 형식은 같다. */
+const COURSE_DIRS = {
+  shibuya: 'data',
+  gwanghwamun: 'data/gwanghwamun',
+};
+
+export type CourseId = keyof typeof COURSE_DIRS;
+export const COURSE_IDS = Object.keys(COURSE_DIRS) as CourseId[];
+
+/** 코스 데이터 파일의 public 기준 경로. 예: coursePath('gwanghwamun', 'city.json') → 'data/gwanghwamun/city.json' */
+export function coursePath(course: CourseId, file: string): string {
+  return `${COURSE_DIRS[course]}/${file}`;
+}
+
 /**
  * world 역할이 public/data에 JSON으로 내보내는 코스 데이터.
  *

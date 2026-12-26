@@ -96,6 +96,11 @@ vec3 carIrradiance(vec3 p, vec3 n, inout float shade) {
 }
 `;
 
+/** 구간 [a, b]가 화소(폭 w)를 덮는 비율. */
+export const BAND = /* glsl */ `
+float band(float x, float a, float b, float w) { return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
+`;
+
 export interface Patch {
   key: string;
   uniforms?: Record<string, THREE.IUniform>;
@@ -167,9 +172,9 @@ export async function rest(renderer: THREE.WebGLRenderer): Promise<void> {
 /** loadTexture가 만든 것. stage가 처음 그리기 전에 하나씩 GPU에 올린다. */
 export const loadedTextures: THREE.Texture[] = [];
 
-export async function loadTexture(name: string, { srgb = false, repeat = false } = {}): Promise<THREE.Texture> {
+export async function loadTexture(name: string, { srgb = false, repeat = false, folder = 'textures' } = {}): Promise<THREE.Texture> {
   // <img>는 GPU에 올릴 때 메인 스레드를 멈추고 압축을 푼다. ImageBitmap은 미리 밖에서 푼다.
-  const image = await createImageBitmap(await (await download(`textures/${name}`)).blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const image = await createImageBitmap(await (await download(`${folder}/${name}`)).blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const texture = new THREE.Texture(image);
   texture.flipY = false;
   if (srgb) texture.colorSpace = THREE.SRGBColorSpace;

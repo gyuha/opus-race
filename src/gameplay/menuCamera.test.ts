@@ -3,13 +3,13 @@ import { expect, test } from 'vitest';
 import { yawFromQuat } from '../core/conventions';
 import type { VehicleState } from '../core/race';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
-import { MENU_SPOT, menuPose, type MenuSpot } from './menuCamera';
+import { MENU_SPOTS, menuPose, type MenuSpot } from './menuCamera';
 import { createHarness, MODELS, steps } from './raceTestKit';
 import { createSyntheticCourse } from './syntheticCourse';
 
 const course = createSyntheticCourse();
 // 합성 코스의 직선 위. 카메라 각도와 거리는 실제 메뉴와 같다.
-const spot: MenuSpot = { ...MENU_SPOT, position: course.centerline[20] };
+const [spot, seoulSpot] = [MENU_SPOTS.shibuya, MENU_SPOTS.gwanghwamun].map((s): MenuSpot => ({ ...s, position: course.centerline[20] }));
 
 const cars = (h: ReturnType<typeof createHarness>) => h.race.state.vehicles.map((car) => structuredClone(car));
 
@@ -58,7 +58,7 @@ test('메뉴 자리와 메뉴에 머문 시간은 레이스 진행을 바꾸지 
 });
 
 /** 차의 경계 상자 모서리와 중심이 화면 어디에 놓이는지(왼쪽 위 0, 0 ~ 오른쪽 아래 1, 1). */
-function project(car: VehicleState, aspect: number, time: number) {
+function project(car: VehicleState, spot: MenuSpot, aspect: number, time: number) {
   const pose = menuPose(car, spot, aspect, time);
   const camera = new PerspectiveCamera(pose.fov, aspect, 0.1, 100);
   camera.position.copy(pose.position);
@@ -78,10 +78,10 @@ function project(car: VehicleState, aspect: number, time: number) {
 const SCREENS: [number, number][] = [[1920, 1080], [1280, 720], [844, 390], [390, 844]];
 
 test.each(SCREENS)('%i×%i 메뉴에서 차가 잘리지 않고 메뉴를 비켜 선다', (w, h) => {
-  for (const model of MODELS) {
-    const car = createHarness(course, { model, menuSlot: spot }).race.state.vehicles[0];
+  for (const [model, menuSlot] of MODELS.flatMap((m) => [[m, spot], [m, seoulSpot]] as const)) {
+    const car = createHarness(course, { model, menuSlot }).race.state.vehicles[0];
     for (let time = 0; time < 48; time += 4) {
-      const { center, corners } = project(car, w / h, time);
+      const { center, corners } = project(car, menuSlot, w / h, time);
       const [x, y] = w > h ? [0.66, 0.6] : [0.5, 0.28];
       expect(center.x).toBeCloseTo(x, 2);
       expect(center.y).toBeCloseTo(y, 2);

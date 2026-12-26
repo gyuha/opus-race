@@ -1,25 +1,28 @@
 /**
  * C2. 프로덕션 빌드에서 모든 차종을 검사한다. 차종마다 Chrome을 따로 띄워 --concurrency대씩 동시에 돌린다.
- *   npm run check:race -- [--vehicle <id>[,<id>]] [--concurrency 4] [--timeout 480]
+ *   npm run check:race -- [--vehicle <id>[,<id>]] [--concurrency 4] [--timeout 480] [--course shibuya|gwanghwamun]
  * 1) 메뉴에서 마우스·키보드로 차종·색 선택  2) 실제 키보드 이벤트로 가속·조향·제동  3) 메뉴 → 카운트다운 → 2랩 완주 → 결과 화면, 콘솔 오류 0건.
  * 3)의 자동 운전은 게임패드 입력 경로만 쓴다(raceDriver.ts).
+ * 첫 차종에서는 코스 선택 → 읽는 중에 출발 → 코스 다시 고르기도 본다.
  *
  * UI에는 data-screen="menu"와 data-screen="result" 요소가 있어야 한다(docs/qa.md).
  */
 import { parseArgs } from 'node:util';
-import type { Browser, Page } from 'playwright-core';
-import { FAULT, launch, openPage, readCourse, requireGpu, serve, VEHICLES, waitForHook, writeResult } from './lib.ts';
+import type { Browser, Locator, Page } from 'playwright-core';
+import { COURSE_IDS, type CourseId } from '../src/core/course.ts';
+import { courseOption, FAULT, launch, openPage, readCourse, requireGpu, serve, VEHICLES, waitForHook, writeResult } from './lib.ts';
 import { installPad, type Telemetry } from './raceDriver.ts';
 
 const { values } = parseArgs({
-  options: { vehicle: { type: 'string' }, concurrency: { type: 'string', default: '4' }, timeout: { type: 'string', default: '480' } },
+  options: { vehicle: { type: 'string' }, concurrency: { type: 'string', default: '4' }, timeout: { type: 'string', default: '480' }, course: { type: 'string', default: 'shibuya' } },
 });
 const timeout = Number(values.timeout);
 const concurrency = Number(values.concurrency);
 // 0이면 아무 차도 돌리지 않고 통과가 된다.
 if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error(`--concurrency는 1 이상의 정수여야 합니다: ${values.concurrency}`);
 const vehicles: string[] = values.vehicle ? values.vehicle.split(',') : VEHICLES;
-const course = readCourse();
+const track = courseOption(values.course);
+const course = readCourse(track.id);
 
 interface Check { name: string; ok: boolean; detail: string }
 
@@ -55,7 +58,7 @@ async function open(browser: Browser, url: string, vehicle: string) {
     // 메뉴의 라디오 변경이 게임에 전달되지 않는다.
     await page.addInitScript(() => addEventListener('change', (e) => e.stopImmediatePropagation(), true));
   }
-  await page.goto(`${url}?qa=1&seed=1&vehicle=${vehicle}`);
+  await page.goto(`${url}?qa=1&seed=1&vehicle=${vehicle}${track.query}`);
   await requireGpu(page);
   await waitForHook(page);
   return { page, errors };
@@ -103,6 +106,97 @@ async function selection(page: Page, vehicle: string, check: (name: string, ok: 
   await page.locator('[data-screen="pause"] [data-do="exit"]').click();
   await waitForPhase(page, 'menu', 3000);
   await expect('메뉴 복귀 후 선택 유지', chosen);
+}
+
+type Report = (name: string, ok: boolean, detail: string) => void;
+
+/** 코스 선택 → 도시를 읽는 중에 차를 바꿔 출발 → 코스 다시 고르기. 코스 매개변수 없이 연다. */
+async function courseFlow(browser: Browser, url: string, vehicle: string, check: Report): Promise<string[]> {
+  const { page, errors } = await openPage(browser, 1280, 720);
+  const data: string[] = [];
+  page.on('request', (request) => new URL(request.url()).pathname.includes('/data/') && data.push(request.url()));
+  // 도시 타일을 붙잡아 두어, '읽는 중'이 기계 속도와 무관하게 유지되게 한다.
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route('**/city/*.glb', async (route) => {
+    await held;
+    await route.continue();
+  });
+  if (FAULT === 'no-select') {
+    await page.addInitScript(() => addEventListener('change', (e) => e.stopImmediatePropagation(), true));
+  }
+  const chooser = page.locator('[data-screen="course"]');
+  const menu = page.locator('[data-screen="menu"]');
+  const card = (id: string) => chooser.locator(`button[data-id="${id}"]`);
+  const car = () =>
+    page.evaluate(() => {
+      const state = window.__qa!.read();
+      const { model, color } = state.vehicles[state.playerIndex];
+      const checked = [...document.querySelectorAll<HTMLInputElement>('[data-screen="menu"] input:checked')].map((i) => i.value);
+      return { car: `${model} ${color}`, checked: checked.join(' '), phase: state.phase, pending: state.startPending, progress: state.loadProgress };
+    });
+  const shows = async (name: string, id: CourseId) => {
+    const shown = await menu.locator('.route-name').innerText();
+    const km = await menu.locator('[data-km]').innerText();
+    const wanted = (readCourse(id).length / 1000).toFixed(2);
+    check(name, shown === names[id] && km === wanted, `${shown} ${km}km (기대 ${names[id]} ${wanted}km)`);
+  };
+
+  await page.goto(`${url}?qa=1&seed=1&vehicle=${vehicle}`);
+  await chooser.waitFor({ state: 'visible' });
+  await page.waitForLoadState('networkidle');
+  const names = Object.fromEntries(await Promise.all(COURSE_IDS.map(async (id) => [id, await card(id).locator('b').innerText()]))) as Record<CourseId, string>;
+  const idle = async () => (await chooser.isVisible()) && data.length === 0 && (await page.evaluate(() => !window.__qa));
+  check('코스 선택이 도시 자료 없이 뜸', await idle(), `도시 자료 요청 ${data.length}건`);
+  for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp']) await page.keyboard.press(key);
+  await page.waitForTimeout(500);
+  check('방향키만으로는 넘어가지 않음', await idle(), `도시 자료 요청 ${data.length}건, ${page.url()}`);
+
+  await card(track.id).click();
+  await menu.waitFor({ state: 'visible' });
+  await page.waitForFunction(() => window.__qa);
+  await shows('고른 코스의 차량 선택', track.id);
+  const models = await menu.locator('input[name="model"]').evaluateAll((all) => all.map((i) => (i as HTMLInputElement).value));
+  const model = models.find((id) => id !== vehicle)!;
+  const color = await menu.locator('input[name="color"]').nth(2).getAttribute('value');
+  await menu.locator(`label:has(input[name="model"][value="${model}"])`).click();
+  await menu.locator(`label:has(input[name="color"][value="${color}"])`).click();
+  await menu.locator('.start').click();
+  await page.waitForTimeout(300);
+  const waiting = await car();
+  check('읽는 중에 차를 바꾸고 출발을 누름',
+    waiting.phase === 'menu' && waiting.pending && waiting.progress < 1 && (await page.locator('[data-screen="loading"]').isVisible()),
+    `phase=${waiting.phase} 출발 대기=${waiting.pending} 진행 ${(waiting.progress * 100).toFixed(0)}%`);
+  release();
+  await waitForPhase(page, 'countdown', 120_000);
+  const gone = await car();
+  check('읽은 뒤 고른 차로 저절로 출발', gone.car === `${model} ${color}`, `차 ${gone.car} (기대 ${model} ${color})`);
+
+  await page.keyboard.press('KeyP');
+  await page.locator('[data-screen="pause"] [data-do="exit"]').click();
+  await waitForPhase(page, 'menu', 3000);
+  await page.keyboard.press('KeyM');
+  const muted = (screen: Locator) => screen.locator('.sound').getAttribute('aria-pressed');
+  await page.waitForTimeout(200);
+  check('음소거', (await muted(menu)) === 'true', 'M 키');
+
+  const before = errors.length;
+  await Promise.all([page.waitForURL((u) => !u.searchParams.has('course'), { waitUntil: 'commit' }), menu.locator('.route').click()]);
+  // 이전 화면이 읽던 파일이 페이지 이동으로 끊긴 것은 오류로 세지 않는다.
+  errors.push(...errors.splice(before).filter((e) => !e.includes('net::ERR_ABORTED')));
+  await chooser.waitFor({ state: 'visible' });
+  check('코스 다시 고르기 → 코스 선택, 음소거 유지', (await muted(chooser)) === 'true', page.url());
+  const other = COURSE_IDS.find((id) => id !== track.id)!;
+  await card(other).click();
+  await menu.waitFor({ state: 'visible' });
+  await waitForHook(page);
+  await shows('다른 코스의 차량 선택', other);
+  const kept = await car();
+  check('코스를 바꿔도 차종·색·음소거 유지',
+    kept.car === `${model} ${color}` && kept.checked === kept.car && (await muted(menu)) === 'true',
+    `차 ${kept.car}, 선택 표시 ${kept.checked}, 음소거 ${await muted(menu)} (기대 ${model} ${color}, true)`);
+  await page.context().close();
+  return errors;
 }
 
 /** 키를 누른 동안의 변화를 본다. */
@@ -186,6 +280,10 @@ async function run(url: string, vehicle: string) {
     errors.push(...picks.errors);
     await picks.page.context().close();
 
+    if (vehicle === vehicles[0]) {
+      errors.push(...(await courseFlow(browser, url, vehicle, check)));
+    }
+
     const keys = await open(browser, url, vehicle);
     await keyboard(keys.page, check);
     errors.push(...keys.errors);
@@ -216,7 +314,7 @@ try {
     }),
   );
   const failed = runs.flatMap((r) => r.checks.filter((c) => !c.ok).map((c) => `${r.vehicle}: ${c.name}`));
-  console.log(`→ ${writeResult('race', { runs, failed })}`);
+  console.log(`→ ${writeResult(`race${track.suffix}`, { runs, failed })}`);
   console.log(failed.length ? `실패 ${failed.length}건: ${failed.join(', ')}` : '모두 통과');
   if (failed.length) process.exitCode = 1;
 } finally {

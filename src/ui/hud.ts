@@ -13,7 +13,7 @@ const MARKUP = `
     <p><span class="label">랩</span> <b data-hud="lap"></b><small data-hud="laps"></small></p>
   </div>
   <canvas class="minimap plate" width="${MAP_SIZE}" height="${MAP_SIZE}" role="img" aria-label="코스 지도"></canvas>
-  <p class="street"><b data-hud="street-ko"></b><span data-hud="street" lang="ja"></span></p>
+  <p class="street"><b data-hud="street-ko"></b><span data-hud="street"></span></p>
   <div class="hud-time plate">
     <p><span class="label">현재 랩</span> <b data-hud="time"></b></p>
     <p><span class="label">최고 랩</span> <b data-hud="best"></b></p>
@@ -29,7 +29,7 @@ const MARKUP = `
 `;
 
 export function createHud(game: GameView, root: HTMLElement, audio: AudioControl) {
-  const { state, course, events, commands } = game;
+  const { state, course, courseId, events, commands } = game;
   const hud = document.createElement('div');
   hud.className = 'hud';
   hud.dataset.screen = 'hud';
@@ -45,6 +45,8 @@ export function createHud(game: GameView, root: HTMLElement, audio: AudioControl
   const find = <T extends Element = HTMLElement>(selector: string) => hud.querySelector<T>(selector)!;
   const value = (name: string) => find(`[data-hud="${name}"]`);
   const street = find('.street');
+  // 둘째 줄은 현지 도로표지의 표기다: 시부야는 일본어, 광화문은 로마자.
+  value('street').lang = courseId === 'gwanghwamun' ? 'en' : 'ja';
   const wrongWay = find('.wrong-way');
   const notice = find('.lap-notice');
   const tools = find('.hud-tools');
@@ -186,7 +188,7 @@ export function createHud(game: GameView, root: HTMLElement, audio: AudioControl
     // 마지막 구간과 첫 구간이 같은 길이면 다시 알리지 않는다.
     if (shownStreet < 0 || course.streets[shownStreet].name !== name) {
       setText(value('street-ko'), nameKo);
-      setText(value('street'), name);
+      setText(value('street'), name === nameKo ? '' : name);
       // 달리면서도 알아채도록 잠시 크게 두었다가 줄인다.
       if (!reducedMotion.matches) {
         const big = { transform: `scale(${getComputedStyle(street).getPropertyValue('--pop') || 1.4})` };

@@ -3,17 +3,19 @@ import { createAudio } from './audio';
 import type { Quat, Vec3 } from './core/conventions';
 import { EventBus, type GameCommands, type GameEvents, type GameView } from './core/events';
 import { FixedLoop } from './core/loop';
-import { parseUrlParams } from './core/urlParams';
+import type { VehicleSelection } from './core/race';
+import { parseUrlParams, searchForCourseChoice } from './core/urlParams';
 import type { VehicleModelId } from './core/vehicle';
 import { blocksView, ChaseCamera, type CameraPose } from './gameplay/chaseCamera';
 import { Garage } from './gameplay/garage';
-import { MENU_SPOT, menuPose } from './gameplay/menuCamera';
+import { MENU_SPOTS, menuPose } from './gameplay/menuCamera';
 import { createPlayerInput } from './gameplay/playerInput';
 import { createVehicle, Race } from './gameplay/race';
 import { Track } from './physics/track';
-import { createUi, showLoadError } from './ui';
+import { chooseCourse, createUi, showLoadError } from './ui';
 import { VehicleModel } from './vehicles/vehicleModel';
 import { loadCourse } from './world/city';
+import { rest } from './world/night';
 import { createStage } from './world/stage';
 import type { QaHook } from '../tests/hook';
 
@@ -22,11 +24,26 @@ const ui = document.querySelector<HTMLElement>('#ui')!;
 ui.hidden = !params.hud;
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-const course = await loadCourse().catch((error: unknown) => {
+/** 차 파일을 미리 받아 둔다. 실패하면 garage가 다시 읽으면서 알린다. */
+const prefetch = ({ model, color }: VehicleSelection) => void VehicleModel.load(model, color).catch(() => {});
+
+// 코스를 고르는 동안에도 메뉴 음악이 나오고, 두 코스가 함께 쓰는 플레이어 차를 받는다. 도시는 고른 뒤에 받는다.
+const audio = createAudio();
+const choice = params.course ?? chooseCourse(ui, audio);
+const renderer = new THREE.WebGLRenderer({
+  canvas: document.querySelector<HTMLCanvasElement>('#view')!,
+  antialias: false,
+});
+renderer.setAnimationLoop(() => audio.update());
+prefetch({ model: params.vehicle, color: params.color });
+const courseId = await choice;
+
+const course = await loadCourse(courseId).catch((error: unknown) => {
   showLoadError(ui, messageOf(error));
   throw error;
 });
 const track = new Track(course);
+const spot = MENU_SPOTS[courseId];
 
 const events = new EventBus<GameEvents>();
 const commands = new EventBus<GameCommands>();
@@ -34,29 +51,34 @@ const race = new Race({
   course,
   track,
   seed: params.seed,
-  selection: { model: params.vehicle, color: '#c8ccd0' },
+  selection: { model: params.vehicle, color: params.color },
   events,
   commands,
   playerInput: params.autopilot ? null : createPlayerInput(commands),
-  menuSlot: MENU_SPOT,
+  menuSlot: spot,
   ready: () => garage.ready,
 });
 const { state } = race;
+state.loadProgress = 0;
 const player = state.vehicles[state.playerIndex];
+commands.on('changeCourse', () => {
+  if (state.phase === 'menu') location.search = searchForCourseChoice(location.search, state.selection);
+});
+// garage는 도시를 다 읽은 뒤에 차를 읽기 시작하므로, 그동안 고른 차를 미리 받는다.
+commands.on('selectVehicle', (selection) => {
+  if (state.loadProgress < 1) prefetch(selection);
+});
 
 // [연결 지점: UI·소리] 도시를 읽는 동안에도 매 프레임 갱신한다.
-const game: GameView = { state, course, events, commands };
-const audio = createAudio(game);
+const game: GameView = { state, courseId, course, events, commands };
+audio.attach(game);
 const updateScreens = createUi(game, ui, audio);
 const updateUi = () => {
   updateScreens();
   audio.update();
 };
+renderer.setAnimationLoop(updateUi);
 
-const renderer = new THREE.WebGLRenderer({
-  canvas: document.querySelector<HTMLCanvasElement>('#view')!,
-  antialias: false,
-});
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 3000);
 if (params.camera) {
   camera.position.copy(params.camera.position);
@@ -74,25 +96,19 @@ if (params.qa) {
   window.__qa = hook;
 }
 
-state.loadProgress = 0;
-renderer.setAnimationLoop(updateUi);
 const loadFailed = (error: unknown) => {
   state.loadError = messageOf(error);
   qaFailed(error);
 };
-/** 고른 차종만 먼저 읽는다. 상대와 나머지 차종은 메뉴가 나온 뒤에 읽는다. */
-const firstBody = VehicleModel.load(params.vehicle, state.selection.color);
-const stage = await Promise.all([
-  createStage({
-    renderer,
-    camera,
-    course,
-    state,
-    // 1은 차량까지 모두 준비된 뒤에 알린다.
-    onProgress: (ratio) => (state.loadProgress = ratio * 0.99),
-  }),
-  firstBody,
-]).then(([result]) => result, (error: unknown) => {
+const stage = await createStage({
+  renderer,
+  camera,
+  courseId,
+  course,
+  state,
+  // 1은 차량까지 모두 준비된 뒤에 알린다.
+  onProgress: (ratio) => (state.loadProgress = ratio * 0.99),
+}).catch((error: unknown) => {
   loadFailed(error);
   throw error;
 });
@@ -101,7 +117,7 @@ addEventListener('resize', resize);
 resize();
 
 const nextFrame = () => new Promise(requestAnimationFrame);
-const hdrTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+const hdrTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
 /** 처음 그릴 때 화면이 멈추지 않도록 셰이더를 미리 만든다. 지금 보이지 않는 물체도 포함한다. */
 async function compileShaders(object: THREE.Object3D): Promise<void> {
   // 셰이더는 걸려 있는 렌더 타깃에 맞춰 만들어지므로, stage처럼 HDR 타깃을 걸어 둔다.
@@ -138,7 +154,6 @@ function drawByCoverage({ object }: VehicleModel): void {
 async function loadBody(model: VehicleModelId): Promise<VehicleModel> {
   const body = await VehicleModel.load(model, state.selection.color);
   drawByCoverage(body);
-  if (state.loadProgress < 1) return body;
   body.object.visible = false;
   stage.scene.add(body.object);
   // stage가 다음 render에서 거리의 빛을 입힌 뒤의 재질로 준비해야 한다.
@@ -172,10 +187,6 @@ const garage = new Garage<VehicleModel>({
 });
 // 메뉴에서 보이지 않는 가로수나 물보라가 주행 중에 처음 나타나며 끊기지 않게 한다.
 await compileShaders(stage.scene);
-commands.on('selectVehicle', () => garage.refresh());
-events.on('phase', () => garage.refresh());
-garage.refresh();
-await garage.whenReady(preset ? undefined : player.index + 1);
 
 // 화면 주사율과 틱이 맞지 않아도 부드럽게 보이도록 마지막 두 틱 사이를 보간한다.
 interface Snapshot {
@@ -214,10 +225,6 @@ events.on('phase', ({ phase }) => {
   previous = current = snapshot();
 });
 
-state.loadProgress = 1;
-if (params.start) commands.emit('start');
-if (params.time !== null) loop.runTo(params.time);
-
 const position = new THREE.Vector3();
 const nextPosition = new THREE.Vector3();
 const rotation = new THREE.Quaternion();
@@ -240,7 +247,7 @@ function placeModels(alpha: number): void {
   if (menuCamera && state.phase === 'menu') {
     // 고른 차를 읽는 동안에는 앞의 차가 보인다.
     const shown = { ...player, model: garage.shown[player.index]?.model ?? player.model };
-    const pose = menuPose(shown, MENU_SPOT, camera.aspect, reducedMotion.matches ? 0 : state.time);
+    const pose = menuPose(shown, spot, camera.aspect, reducedMotion.matches ? 0 : state.time);
     camera.position.copy(pose.position);
     camera.lookAt(position.copy(pose.target));
     camera.fov = pose.fov;
@@ -259,15 +266,35 @@ function placeModels(alpha: number): void {
   }
 }
 
+// GPU는 물체를 처음 그릴 때도 준비에 1초 넘게 쓴다. 안 보이는 곳에 한 번 그려 두고, 화면을 멈추지 않으며 기다린다.
+placeModels(1);
+renderer.setRenderTarget(hdrTarget);
+renderer.render(stage.scene, camera);
+renderer.setRenderTarget(null);
+await rest(renderer);
+
 const timer = new THREE.Timer();
+// 정지 그림이나 로딩 화면 뒤에서 먼저 그리기 시작한다. 첫 차도 다른 차처럼 화면을 멈추지 않고 준비된다.
 renderer.setAnimationLoop((now) => {
   timer.update(now);
   // 로딩 끝의 긴 작업에 밀린 첫 프레임은 옛 시각을 들고 와 간격이 음수가 된다. 그대로 쌓으면 그만큼 게임이 멈춰 있다.
-  const dt = params.time === null ? Math.max(0, timer.getDelta()) : 0;
+  const dt = params.time === null && state.loadProgress === 1 ? Math.max(0, timer.getDelta()) : 0;
   placeModels(params.time === null ? loop.advance(dt) : 1);
   updateUi();
   stage.render(dt);
 });
+
+commands.on('selectVehicle', () => garage.refresh());
+events.on('phase', () => garage.refresh());
+garage.refresh();
+// 고른 차종만 먼저 읽는다. 상대와 나머지 차종은 메뉴가 나온 뒤에 읽는다.
+await garage.whenReady(player.index + 1);
+// 바로 출발할 것이면 로딩 화면에서 메뉴로 돌아왔다 가지 않게 상대까지 기다린다.
+if (preset || state.startPending) await garage.whenReady();
+
+state.loadProgress = 1;
+if (params.start) commands.emit('start');
+if (params.time !== null) loop.runTo(params.time);
 
 /**
  * 캡처용(?qa=1): 플레이어를 s 지점에 세운 화면을 그린다. 자동 완주 검사가 차를 옮기는 데 쓸 수 없도록

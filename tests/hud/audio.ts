@@ -103,8 +103,9 @@ try {
   const { installPad } = await import('../raceDriver.ts');
   const { course } = await import('./common.ts');
   await page.addInitScript(installPad, course);
-  await page.goto(`${server.resolvedUrls!.local[0]}?qa=1&seed=1`);
+  await page.goto(`${server.resolvedUrls!.local[0]}?qa=1&seed=1&course=shibuya`);
   await page.locator('[data-screen="menu"]').waitFor({ state: 'visible', timeout: 120_000 });
+  await page.locator('.preload').waitFor({ state: 'hidden', timeout: 120_000 });
   log.push({ name: '첫 입력 전 context', contexts: await page.evaluate(() => (window as any).__audio.outputs) });
   await page.mouse.click(1200, 600);
 

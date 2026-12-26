@@ -10,18 +10,20 @@
 
 ## 명령
 
+코스는 `shibuya`와 `gwanghwamun` 둘이다(`--course`의 기본은 `shibuya`). `check:race`와 `check:perf`는 `--course`로 고르며, 광화문의 결과는 `race-gwanghwamun.json`, `check-perf-gwanghwamun.json`에 남는다. `check:visual`은 두 코스를 함께 비교한다. `check:collision`은 두 코스를 차례로 본다. `check:city`, `check:blind`, `capture`는 시부야만 본다.
+
 `check:race`는 프로세스를 여러 개 띄워 나누지 않는다. 빌드 폴더(`dist-race`)와 `race.json`을 서로 덮어쓴다. 동시 실행 수는 `--concurrency`로 정한다. 5개 동시 실행은 확인하지 않았다. `check:perf`는 GPU를 혼자 써야 하므로 `--vehicle`로 차종을 골라도 한 번에 하나만 돌리며, 돌릴 때마다 `check-perf.json`을 덮어쓴다.
 
 | 명령 | 내용 | 걸리는 시간 |
 |---|---|---|
 | `npm run capture -- --from 130 --to 730 --count 6 --width 1920 --height 1080 --out tests/results/s4` | 코스 거리 등간격 지점의 추격 카메라 화면(HUD 없음)과 `manifest.json` | 1분 안 |
 | `npm run perf -- [--seconds 20] [--vehicle <id>] [--headless]` | 1920×1080 자동 운전. 수직 동기 켠 패스와 끈 패스의 fps, p95·p99, CPU·GPU 시간, 드로우콜, 콘솔 오류 | 약 1분 |
-| `npm run check:race -- [--vehicle <id>[,<id>]] [--concurrency 4] [--timeout 480]` | C2. 메뉴의 차종·색 선택, 키보드 입력 검사, 2랩 완주(차종마다 Chrome 하나, 4개씩 동시) | 5종 약 490초(실측) |
-| `npm run check:collision` | C4. 경계 충돌(모든 차종)과 건물 침범 | 약 1분 30초 |
+| `npm run check:race -- [--vehicle <id>[,<id>]] [--concurrency 4] [--timeout 480] [--course <id>]` | C2. 메뉴의 차종·색 선택, 키보드 입력 검사, 2랩 완주(차종마다 Chrome 하나, 4개씩 동시). 첫 차종에서 코스 선택 흐름도 확인 | 5종 코스마다 약 8분 15초(2026-12-26 실측, 시부야 494초·광화문 496초, 다른 작업이 있는 상태) |
+| `npm run check:collision` | C4. 두 코스의 경계 충돌(모든 차종)과 건물 침범 | 약 2~3분(실측 125~156초) |
 | `npm run check:city` | C3. 중심선, 건물 대조, 랜드마크 가시성(동시 실행) | 약 15초 |
-| `npm run check:perf [-- --vehicle <id>[,<id>]]` | C5. 화면에 보이는 Chrome 1920×1080, AI 5대와 한 랩, 차종을 차례로 측정 | 차종당 약 2분(5종 약 572초, 실측) |
+| `npm run check:perf [-- --vehicle <id>[,<id>]] [--course <id>]` | C5. 화면에 보이는 Chrome 1920×1080, AI 5대와 한 랩, 차종을 차례로 측정 | 차종당 약 2분(5종 약 572초, 실측) |
 | `npm run check:blind [-- --images <폴더>] [--concurrency 5]` | C6. 등간격 10지점 캡처 후 맥락 없는 AI의 블라인드 판정 | 약 30초, 호출 비용 약 $0.5 |
-| `npm run check:visual [-- --save] [--baseline <폴더>]` | 기준 화면과 비교(17장) | 1분 안 |
+| `npm run check:visual [-- --save] [--baseline <폴더>]` | 기준 화면과 비교(29장) | 1분 안 |
 
 ### 점검 스크립트
 
@@ -79,15 +81,36 @@ world이 도색을 `marking` 메시가 아닌 셰이더·텍스처로 옮기거�
 - 한계: 로그인한 계정의 이메일 주소는 판정 AI의 맥락에 들어간다. `--bare`는 OAuth 로그인을 쓰지 못해 제외했다. 도시나 프로젝트를 알려 주는 정보는 아니다.
 - `--images`로 폴더를 지정하면 캡처하지 않고 그 이미지를 판정한다. 결과는 `check-blind-fault.json`에 남는다. 8장 미만인 폴더는 도쿄 기준에서 반드시 실패하므로 장별 이유를 본다.
 
+### 코스 선택 흐름 확인 (check:race)
+
+첫 차종에서만 본다. `course` 없이 열고, 도시 타일(`city/*.glb`) 응답을 붙잡아 "읽는 중"을 만든다. 흐름은 다음과 같다.
+
+코스 선택 → 방향키 → `--course` 코스 고르기 → 읽는 중에 차·색 바꾸고 시작 → 응답 풀기 → 카운트다운 → 메뉴 → 음소거 → 코스 다시 고르기 → 다른 코스
+
+- 코스 선택은 `data/` 요청 없이 뜨고 `window.__qa`가 없다. 방향키만으로는 넘어가지 않는다.
+- 차량 선택의 코스 이름과 길이가 고른 코스와 맞다.
+- 읽는 중에 시작을 누르면 로딩 화면이 덮고, 다 읽은 뒤 고른 차·색으로 저절로 출발한다.
+- 코스를 다시 골라도 차종, 색, 음소거가 남는다.
+- 페이지를 옮기며 끊긴 이전 화면의 요청(`net::ERR_ABORTED`)은 콘솔 오류로 세지 않는다.
+
+### check:collision의 비교 대상
+
+- 경계 관통·낙하: 코스의 `course.json` 경계와 게임의 물리 코드.
+- 건물 침범: 배포하는 도시 GLB의 건물 삼각형과 `course.json`의 노면. 광화문은 랜드마크 모형(`landmarks.glb`)도 본다. 원본 지도 자료(PLATEAU, OSM)와 대조하는 검사가 아니다.
+- 보지 않는 것: 가로등·나무·바리케이드 같은 배치 소품(`dress.json`, `props.glb`)과 실행 중에 만드는 간판.
+
 ### 기준 화면 비교
 
 흐름은 다음과 같다.
 
 화면을 눈으로 확인 → `--save`로 `tests/visual/baseline/`에 저장 → 이후 `check:visual`로 비교
 
-- 화면: 코스 등간격 10지점(960×540, HUD 없음, 첫 차종), 메뉴 1280×720 전 차종(5종), 844×390, 390×844. 주행 중 HUD·결과 화면은 시점에 따라 값이 달라 넣지 않는다. 844×390과 390×844는 창 크기만 바꾼 것이며 터치 에뮬레이션이 아니다(터치 버튼과 모바일 전용 표시는 `tests/hud/`에서 본다).
+- 화면(시부야 17장): 코스 등간격 10지점(960×540, HUD 없음, 첫 차종), 메뉴 1280×720 전 차종(5종), 844×390, 390×844.
+- 화면(코스 선택 3장): `course` 없는 주소의 1280×720, 844×390, 390×844. 이름은 `course_<크기>`다.
+- 화면(광화문 9장): 이순신장군상, 세종대왕상, 광화문 앞, 종각(보신각), 을지로, 시청 앞의 주행 화면(960×540), 메뉴 1280×720, 844×390, 390×844(첫 차종). 지점의 거리는 `tests/visual/check.ts`의 `SEOUL_SPOTS`에 있다. 이름에 `gwanghwamun`이 들어간다.
+- 주행 중 HUD·결과 화면은 시점에 따라 값이 달라 넣지 않는다. 844×390과 390×844는 창 크기만 바꾼 것이며 터치 에뮬레이션이 아니다(터치 버튼과 모바일 전용 표시는 `tests/hud/`에서 본다).
 - 판정: 채널 차이가 32를 넘는 픽셀이 1%를 넘거나 기준이 없으면 실패. 화면의 1% 이하만 바뀌는 작은 결함은 통과한다. 현재 화면은 `tests/results/visual/`, 결과는 `tests/results/check-visual.json`.
-- 저장 형식은 JPEG(품질 85), 17장 약 2.1MB. 저장할 때마다 git 기록에 그만큼 쌓이므로 의도한 화면 변화가 있을 때만 다시 저장한다.
+- 저장 형식은 JPEG(품질 85), 29장 약 3.2MB. 저장할 때마다 git 기록에 그만큼 쌓이므로 의도한 화면 변화가 있을 때만 다시 저장한다.
 - 같은 Mac, 같은 Chrome에서 비교한다. 다른 GPU나 Chrome 버전에서의 차이는 확인하지 않았다.
 
 ### perf 읽는 법
@@ -115,7 +138,7 @@ world이 도색을 `marking` 메시가 아닌 셰이더·텍스처로 옮기거�
 | `slow-frames` | check:perf | rAF마다 40ms를 점유 |
 | `judge-fail` | check:blind | 없는 모델 이름으로 호출 |
 
-완주 실패는 `--timeout 5`로 확인한다.
+완주 실패는 `--timeout 5`로 확인한다. `weak-walls`와 `building`은 두 코스 모두에 들어간다(2026-12-26, 광화문 포함 전 항목 종료 코드 1 확인).
 
 ### 고장 주입 기록 (2026-12-25)
 
@@ -136,6 +159,10 @@ world이 도색을 `marking` 메시가 아닌 셰이더·텍스처로 옮기거�
 - `?qa=1`일 때 `window.__qa`: 규격은 `tests/hook.ts`.
 - 화면 표시 요소: `data-screen`이 `menu`, `countdown`, `hud`, `pause`, `result`인 요소.
 - 메뉴에서 Enter로 시작한다. 처음 선택된 차종은 `?vehicle=`로 정한다.
+- 주소에 `course`, `start=1`, `time`, `hud=0`이 모두 없으면 코스 선택(`[data-screen="course"]`)에서 멈추며, 고르기 전에는 `window.__qa`가 없다. 검사 스크립트의 주소에는 `course`를 적는다.
+- 코스 카드는 `button.card[data-id]`(이름은 안의 `<b>`)다.
+- 차량 선택은 도시를 읽는 동안에도 보인다. 3D 화면이 필요한 검사는 `__qa.ready`(모든 차까지) 또는 `.preload`가 사라진 것(고른 차까지)을 기다린다.
+- 차량 선택의 코스 이름과 길이는 `.route-name`, `[data-km]`에 있다. `.route`를 누르면 `course`, `start`, `time`을 뺀 주소로 다시 열고 `vehicle`, `color`를 넣는다. 음소거는 `sessionStorage`에 남는다.
 - 메뉴의 차종과 색은 `input[name="model"]`, `input[name="color"]` 라디오다. 값은 차종 id와 색 문자열이고, 색은 4개 이상이다.
 - 레이스 중 P·Esc는 일시정지, M은 음소거다. 메뉴로는 일시정지·결과 화면의 `[data-do="exit"]` 버튼으로만 돌아간다.
 

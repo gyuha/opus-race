@@ -1,0 +1,56 @@
+/* 코스 선택: 메뉴와 같은 도로 안내표지(파란 판, 흰 테두리) 카드 두 장. */
+.chooser {
+  --u: clamp(14px, min(1.8vh, 1.3vw), 20px);
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--u);
+  box-sizing: border-box;
+  overflow: auto;
+  padding: max(var(--u), env(safe-area-inset-top)) max(5vw, env(safe-area-inset-right)) max(var(--u), env(safe-area-inset-bottom))
+    max(5vw, env(safe-area-inset-left));
+  background: #05070c;
+  color: #fff;
+  font: 500 var(--u) / 1.35 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+  word-break: keep-all;
+}
+.chooser h1, .chooser h2, .chooser p { margin: 0; }
+.chooser header, .chooser h2, .chooser .cards { width: 100%; max-width: 1200px; margin-inline: auto; }
+.chooser header { display: flex; align-items: center; gap: var(--u); }
+.chooser h1 { font: 400 calc(var(--u) * 3.6) / 0.95 'Opus Sign', Impact, sans-serif; letter-spacing: 0.02em; white-space: nowrap; }
+.chooser .steps { margin-left: auto; }
+.chooser h2 { font-size: 1.4em; }
+.chooser button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+.chooser .sound {
+  flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center;
+  background: transparent; border: 1px solid rgb(255 255 255 / 0.45); border-radius: 4px;
+}
+.chooser button:focus-visible { outline: 4px solid #5cc8ff; outline-offset: 3px; }
+
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 1.2); }
+.chooser .card {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; overflow: hidden; text-align: left;
+  background: #0a4a9c; border: 2px solid #fff; border-radius: 8px;
+}
+.chooser .card:hover { background: #0c57ba; }
+.chooser .card[aria-busy='true'] { cursor: progress; opacity: 0.7; }
+.card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.card span { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: var(--u); padding: calc(var(--u) * 0.7) var(--u); }
+.card b { font-size: 1.55em; font-weight: 800; }
+.card em { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; }
+.card small { grid-column: 1 / -1; font-size: max(12px, 0.95em); }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .chooser { --u: 13px; gap: 6px; }
+  .chooser h2 { display: none; }
+  .chooser h1 { font-size: 30px; }
+  .cards { max-width: min(1200px, 190vh) !important; }
+  .card span { padding: 4px 10px; }
+}
+@media (orientation: portrait) {
+  .chooser { --u: clamp(14px, 3.7vw, 20px); }
+  .cards { grid-template-columns: 1fr; max-width: 640px !important; }
+}

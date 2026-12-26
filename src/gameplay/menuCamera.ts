@@ -1,5 +1,5 @@
 import type { Vec3 } from '../core/conventions';
-import type { GridSlot } from '../core/course';
+import type { CourseId, GridSlot } from '../core/course';
 import type { VehicleState } from '../core/race';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import type { CameraPose } from './chaseCamera';
@@ -12,12 +12,21 @@ export interface MenuSpot extends GridSlot {
   distance: { landscape: number; portrait: number };
 }
 
-/** 스크램블 교차로 북쪽 끝. 서쪽을 보면 109와 전광판이 차 뒤에 서고, 메뉴가 놓일 자리에는 횡단보도 없는 젖은 노면이 온다. */
-export const MENU_SPOT: MenuSpot = {
-  position: { x: 3, y: 0, z: -8 },
-  yaw: -2.1,
-  view: 1.69,
-  distance: { landscape: 7, portrait: 9.5 },
+export const MENU_SPOTS: Record<CourseId, MenuSpot> = {
+  // 스크램블 교차로 북쪽 끝. 서쪽을 보면 109와 전광판이 차 뒤에 서고, 메뉴가 놓일 자리에는 횡단보도 없는 젖은 노면이 온다.
+  shibuya: {
+    position: { x: 3, y: 0, z: -8 },
+    yaw: -2.1,
+    view: 1.69,
+    distance: { landscape: 7, portrait: 9.5 },
+  },
+  // 세종대로 북쪽 끝. 북쪽을 보면 광화문과 북악산이 차 뒤에 선다. 더 왼쪽을 보면 차가 문을 가리고, 더 오른쪽을 보면 세로 화면에서 문이 잘린다.
+  gwanghwamun: {
+    position: { x: 15, y: 2.14, z: -512 },
+    yaw: 2.55,
+    view: 0.06,
+    distance: { landscape: 7, portrait: 9.5 },
+  },
 };
 
 /** 노면에서 카메라까지의 높이(m). */

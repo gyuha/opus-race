@@ -93,7 +93,7 @@ export class Race {
       this.lineUpForMenu();
     });
     commands.on('start', () => {
-      if (this.state.phase !== 'menu' || this.state.loadProgress < 1) return;
+      if (this.state.phase !== 'menu') return;
       this.state.startPending = true;
       this.startWhenReady();
     });
@@ -179,7 +179,7 @@ export class Race {
   }
 
   private startWhenReady(): void {
-    if (this.options.ready && !this.options.ready()) return;
+    if (this.state.loadProgress < 1 || (this.options.ready && !this.options.ready())) return;
     this.state.startPending = false;
     this.beginCountdown();
   }

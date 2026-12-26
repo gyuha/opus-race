@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Browser, Page } from 'playwright-core';
-import { readCourse, ROOT } from '../lib.ts';
+import { readCourse, ROOT, waitForHook } from '../lib.ts';
 import { installPad } from '../raceDriver.ts';
 
 /** 복사본에서 돌릴 때는 QA_OUT으로 본 저장소의 폴더를 준다. */
@@ -15,7 +15,7 @@ export const dir = (name: string) => {
 export const save = (name: string, data: object) => writeFileSync(join(dir('json'), `${name}.json`), JSON.stringify(data, null, 2));
 export const course = readCourse();
 
-export async function open(browser: Browser, url: string, width: number, height: number, touch = false, query = 'qa=1&seed=1') {
+export async function open(browser: Browser, url: string, width: number, height: number, touch = false, query = 'qa=1&seed=1&course=shibuya') {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch });
   const page = await context.newPage();
   const errors: string[] = [];
@@ -24,6 +24,7 @@ export async function open(browser: Browser, url: string, width: number, height:
   await page.addInitScript(installPad, course);
   await page.goto(`${url}?${query}`);
   await page.locator('[data-screen="menu"]').waitFor({ state: 'visible', timeout: 120_000 });
+  await waitForHook(page);
   return { page, context, errors };
 }
 

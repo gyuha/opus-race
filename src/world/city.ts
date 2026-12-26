@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import type { CourseData } from '../core/course';
+import { coursePath, type CourseData, type CourseId } from '../core/course';
 import { download } from './download';
 
 /** public/data/city.json. tools/city가 만든다. */
@@ -40,7 +40,7 @@ export interface Landmark {
  * tiles[타일 이름][번호]가 그 건물의 gml_id와 용도, 높이다.
  */
 export type CitySurface =
-  | 'road' | 'carriageway' | 'sidewalk' | 'curb' | 'ground' | 'barrier' | 'marking'
+  | 'road' | 'carriageway' | 'sidewalk' | 'curb' | 'ground' | 'lawn' | 'barrier' | 'marking' | 'marking_yellow'
   | 'building_wall' | 'building_roof' | 'bridge' | 'furniture'
   | 'far_wall' | 'far_roof' | 'far_ground';
 
@@ -51,19 +51,19 @@ export interface City {
   dispose(): void;
 }
 
-export async function loadCourse(): Promise<CourseData> {
-  return (await download('data/course.json')).json();
+export async function loadCourse(id: CourseId = 'shibuya'): Promise<CourseData> {
+  return (await download(coursePath(id, 'course.json'))).json();
 }
 
 /** 도시 전체를 읽는다. */
-export async function loadCity(): Promise<City> {
-  const index = (await (await download('data/city.json')).json()) as CityIndex;
+export async function loadCity(id: CourseId = 'shibuya'): Promise<City> {
+  const index = (await (await download(coursePath(id, 'city.json'))).json()) as CityIndex;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const root = new THREE.Group();
   root.name = 'city';
   const materials: City['materials'] = new Map();
   await Promise.all(index.tiles.map(async (tile) => {
-    const { scene } = await loader.parseAsync(await (await download(`data/city/${tile.file}`)).arrayBuffer(), '');
+    const { scene } = await loader.parseAsync(await (await download(coursePath(id, `city/${tile.file}`))).arrayBuffer(), '');
     scene.name = tile.file.replace('.glb', '');
     scene.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
@@ -74,7 +74,7 @@ export async function loadCity(): Promise<City> {
         object.material = shared;
         own.dispose();
       } else {
-        if (name === 'marking') {
+        if (name.startsWith('marking')) {
           // 노면 바로 위에 있어 멀리서 깊이가 겹친다.
           own.polygonOffset = true;
           own.polygonOffsetFactor = -2;

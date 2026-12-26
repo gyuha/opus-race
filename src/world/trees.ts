@@ -86,10 +86,45 @@ export function treeGeometry(cards: number, cardSize: number, seed = 3): THREE.B
   return mergeGeometries(parts);
 }
 
+/** 은행나무: 곧은 줄기에서 비스듬히 오르는 짧은 가지. 위로 갈수록 좁아진다. */
+export function ginkgoGeometry(cards: number, cardSize: number, seed = 11): THREE.BufferGeometry {
+  const next = random(seed);
+  const parts: THREE.BufferGeometry[] = [];
+  const trunk = new THREE.CylinderGeometry(0.03, 0.17, 9, 7, 1, true).toNonIndexed().translate(0, 4.4, 0);
+  parts.push(trunk);
+  const up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3();
+  for (let i = 0; i < 14; i++) {
+    const a = i * 2.4, y = 2.7 + i * 0.4, reach = 1.7 - i * 0.09;
+    const d = new THREE.Vector3(Math.cos(a) * reach, 1.1, Math.sin(a) * reach);
+    const limb = new THREE.CylinderGeometry(0.012, 0.045, d.length(), 5, 1, true).toNonIndexed();
+    parts.push(limb.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize())).translate(d.x / 2, y + 0.55, d.z / 2));
+  }
+  for (const bark of parts) {
+    const uv = bark.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, -1, 0);
+  }
+  for (let i = 0; i < cards; i++) {
+    const t = Math.pow((i + next()) / cards, 1.25), a = next() * Math.PI * 2;
+    // 층층이 뭉친 잎 덩어리
+    const wide = (2.15 * Math.pow(1 - t, 0.75) + 0.2) * (0.86 + 0.22 * Math.sin(t * 21 + a * 2));
+    const r = wide * Math.sqrt(0.25 + 0.75 * next());
+    at.set(Math.cos(a) * r, 2.9 + t * 6.9, Math.sin(a) * r);
+    const size = cardSize * (0.65 + next() * 0.6) * (1 - 0.35 * t);
+    const g = new THREE.PlaneGeometry(size, size).toNonIndexed();
+    g.applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(next() * 6.3, next() * 6.3, next() * 6.3))).translate(at.x, at.y, at.z);
+    const out = new THREE.Vector3(at.x, 0.7 + (at.y - 5) * 0.12, at.z).normalize(), normal = g.getAttribute('normal');
+    for (let v = 0; v < normal.count; v++) normal.setXYZ(v, out.x, out.y, out.z);
+    parts.push(g);
+  }
+  return mergeGeometries(parts);
+}
+
 /** uv.x가 음수면 나무껍질이다. */
-export function treeMaterial(): THREE.MeshStandardMaterial {
+/** glow는 도심의 하늘에서 온 옅은 빛이다. */
+export function treeMaterial(glow = 0): THREE.MeshStandardMaterial {
   return lightByNight(new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide, alphaToCoverage: true }), {
-    key: 'tree',
+    key: glow ? 'tree-lit' : 'tree',
+    light: glow ? `reflectedLight.indirectDiffuse += material.diffuseColor * ${glow.toFixed(2)};` : '',
     uniforms: { uLeaf: { value: leafTexture() } },
     vertexHead: 'varying vec2 vLeaf;',
     vertexMain: 'vLeaf = uv;',

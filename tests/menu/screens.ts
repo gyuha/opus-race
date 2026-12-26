@@ -48,7 +48,7 @@ async function size(browser: Browser, w: number, h: number) {
   { // 로딩: 도시 타일 응답을 붙잡는다.
     const page = await open(browser, w, h);
     await page.route('**/data/city/*', () => {});
-    await page.goto(server.url);
+    await page.goto(`${server.url}?course=shibuya`);
     await page.waitForTimeout(2500);
     await page.screenshot({ path: `${out}/loading.png` });
     await page.context().close();
@@ -56,14 +56,14 @@ async function size(browser: Browser, w: number, h: number) {
   {
     const page = await open(browser, w, h, true);
     await page.route('**/data/course.json', (route) => route.abort());
-    await page.goto(server.url);
+    await page.goto(`${server.url}?course=shibuya`);
     await page.locator('.loading-error').waitFor({ state: 'visible' });
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${out}/error.png` });
     await page.context().close();
   }
   const page = await open(browser, w, h);
-  await page.goto(`${server.url}?qa=1&seed=1`);
+  await page.goto(`${server.url}?qa=1&seed=1&course=shibuya`);
   await waitMenu(page);
   await page.waitForTimeout(1200);
   for (const model of VEHICLES) {

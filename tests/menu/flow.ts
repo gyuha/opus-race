@@ -11,7 +11,7 @@ const browser = await launch({ headless: false });
 async function open() {
   const { page, errors } = await openPage(browser, 1280, 720);
   await page.addInitScript(() => ((window as any).__emits = []));
-  await page.goto(`${server.url}?qa=1&seed=1`);
+  await page.goto(`${server.url}?qa=1&seed=1&course=shibuya`);
   await waitMenu(page);
   await page.waitForTimeout(500);
   return { page, errors };

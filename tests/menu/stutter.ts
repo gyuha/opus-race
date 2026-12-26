@@ -12,7 +12,7 @@ try {
     const errors: string[] = [];
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(server.url);
+    await page.goto(`${server.url}?course=shibuya`);
     await waitMenu(page);
     await page.waitForTimeout(3000);
     const load = machineLoad();

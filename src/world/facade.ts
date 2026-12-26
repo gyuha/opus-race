@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import type { CourseData } from '../core/course';
+import { coursePath, type CourseData, type CourseId } from '../core/course';
 import type { City } from './city';
 import { download } from './download';
-import { lightByNight, loadTexture, loadTextureArray } from './night';
+import { BAND, lightByNight, loadTexture, loadTextureArray } from './night';
+import { CITY_GLOW, SEOUL_FACADE, seoulLook } from './seoulFacade';
 
-/** public/data/buildings.json. 타일 메시의 _feature가 배열 번호다. */
+/** 코스의 buildings.json. 타일 메시의 _feature가 배열 번호다. */
 interface Buildings {
   tiles: Record<string, [id: string, usage: string, height: number, base: number, x: number, z: number][]>;
 }
@@ -38,6 +39,11 @@ function zoneAt(course: CourseData, x: number, z: number): number {
   return s < 130 || s > 2502 ? ZONE.aoyama : s < 1200 ? ZONE.busy : s < 1764 ? ZONE.meiji : ZONE.omotesando;
 }
 
+const LOOK: Record<CourseId, { type(id: string, usage: string, height: number, seed: number): number; zone(course: CourseData, x: number, z: number): number }> = {
+  shibuya: { type: buildingType, zone: zoneAt },
+  gwanghwamun: { type: seoulLook, zone: () => 0 },
+};
+
 /** 방 그림(rooms.webp, 8×4칸) 안을 들여다본다. half는 개구부의 절반 크기(m), depth는 방 깊이(m). */
 export const ROOM_GLSL = /* glsl */ `
 uniform sampler2D uRooms;
@@ -54,11 +60,6 @@ vec3 roomColor(float room, vec2 at, vec2 dx, vec2 dy, vec3 ray, vec2 size, float
   vec2 cell = vec2(mod(room, 8.), 3. - floor(room / 8.));
   return textureGrad(uRooms, (cell + uv) / vec2(8., 4.), dx / 16. * slant, dy / 8. * slant).rgb;
 }
-`;
-
-/** 구간 [a, b]가 화소(폭 w)를 덮는 비율. */
-export const BAND = /* glsl */ `
-float band(float x, float a, float b, float w) { return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
 `;
 
 const HEAD = /* glsl */ `
@@ -294,10 +295,11 @@ const FAR_SURFACE = /* glsl */ `
 `;
 
 /** 방 그림은 가게 안을 그리는 데도 쓰도록 돌려준다. */
-export async function dressCity(city: City, course: CourseData): Promise<THREE.Texture> {
+export async function dressCity(id: CourseId, city: City, course: CourseData): Promise<THREE.Texture> {
+  const seoul = id === 'gwanghwamun';
   const [buildings, rooms, wallColor, wallDetail] = await Promise.all([
-    download('data/buildings.json').then((r) => r.json() as Promise<Buildings>),
-    loadTexture('rooms.webp', { srgb: true }), loadTextureArray('walls_c.webp', true), loadTextureArray('walls_n.webp', false),
+    download(coursePath(id, 'buildings.json')).then((r) => r.json() as Promise<Buildings>),
+    loadTexture('rooms.webp', { srgb: true }), seoul ? null : loadTextureArray('walls_c.webp', true), seoul ? null : loadTextureArray('walls_n.webp', false),
   ]);
   const uniforms = { uRooms: { value: rooms }, uWallColor: { value: wallColor }, uWallDetail: { value: wallDetail } };
 
@@ -305,7 +307,7 @@ export async function dressCity(city: City, course: CourseData): Promise<THREE.T
   const wall = city.materials.get('building_wall')!;
   wall.color.set('#fff');
   lightByNight(wall, {
-    key: 'facade', uniforms, vertexHead: VERTEX_HEAD, fragmentHead: HEAD, surface: SURFACE,
+    ...(seoul ? { ...SEOUL_FACADE, uniforms: { uLook: { value: SEOUL_FACADE.styles } } } : { key: 'facade', uniforms, fragmentHead: HEAD, surface: SURFACE }), vertexHead: VERTEX_HEAD,
     vertexMain: 'vWallUv = uv; vWall = vec4(_wall.xyz / 64. - vec3(0., 16., 0.), _wall.w); vStyle = aStyle;',
   });
   city.materials.get('far_wall')!.fog = false;
@@ -314,7 +316,8 @@ export async function dressCity(city: City, course: CourseData): Promise<THREE.T
     vertexMain: 'vWallUv = uv; vSeed = fract(sin(_feature * 12.9898 + modelMatrix[3].x * .37) * 43758.5453);',
   });
   const concrete = (name: 'building_roof' | 'far_roof' | 'bridge' | 'furniture' | 'far_ground', color: string, roughness: number, extra = '') => {
-    const material = city.materials.get(name)!;
+    const material = city.materials.get(name);
+    if (!material) return;
     material.color.set(color);
     material.roughness = roughness;
     lightByNight(material, {
@@ -323,18 +326,77 @@ export async function dressCity(city: City, course: CourseData): Promise<THREE.T
       fragmentHead: extra && BAND,
     });
   };
-  concrete('building_roof', '#55565a', 0.8);
+  if (seoul) {
+    // 기운 지붕은 궁과 우정총국의 기와다. 모형(seoul.ts)의 기와와 같은 색과 빛으로 그린다.
+    const roof = city.materials.get('building_roof')!;
+    roof.color.set('#55565a');
+    lightByNight(roof, {
+      key: 'roof-seoul', fragmentHead: BAND + CITY_GLOW,
+      surface: /* glsl */ `
+        float stain = noise(vNightPosition.xz * .4 + vNightPosition.y) * .6 + noise(vNightPosition.xz * 2.1 + vNightPosition.y * .3) * .4;
+        vec3 N = normalize(vNightNormal);
+        bool tiled = N.y < .98;
+        if (tiled) {
+          float at = dot(vNightPosition.xz, normalize(vec2(-N.z, N.x))) / .34, f = fract(at), seen = clamp(1.5 - fwidth(at) * 2., 0., 1.);
+          diffuseColor.rgb = vec3(.045, .05, .058) * mix(.8, mix(.35, 1.3, smoothstep(.12, .3, f) * smoothstep(.88, .7, f)), seen) * mix(.75, 1.15, stain);
+        } else diffuseColor.rgb *= mix(.5, 1.15, stain);
+        nightRoughness = tiled ? .42 : .8 * mix(.75, 1., stain);`,
+      light: 'if (tiled) reflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseColor) * cityGlow(vNightPosition, nightNormal);',
+    });
+  } else concrete('building_roof', '#55565a', 0.8);
   concrete('far_roof', '#3a3b40', 0.95);
-  concrete('far_ground', '#26272a', 1);
+  if (seoul) {
+    // 생략한 낮은 동네. 지붕의 결과 드문 창빛을 땅에 그려, 멀리 선 건물이 검은 바탕에 떠 보이지 않게 한다.
+    const ground = city.materials.get('far_ground')!;
+    ground.fog = false;
+    lightByNight(ground, {
+      key: 'low-town', street: 0,
+      surface: /* glsl */ `
+        vec2 at = vNightPosition.xz / 13., cell = floor(at), f = fract(at);
+        vec3 r = hash32(cell);
+        float w = max(fwidth(at.x), fwidth(at.y)), seen = clamp(1.4 - w * 1.6, 0., 1.);
+        float dist = length(vNightPosition - cameraPosition), town = smoothstep(.25, .6, noise(vNightPosition.xz / 170.));
+        float roof = mix(1., mix(.55, 1.25, r.x), seen);
+        vec3 window = mix(vec3(1., .72, .4), vec3(.8, .9, 1.), step(.7, r.y)) * smoothstep(.16, .06, length(f - .2 - .6 * r.yz)) * step(.45, r.x);
+        diffuseColor.rgb = vec3(0.);
+        nightGlow = mix(vec3(.022, .02, .022) * roof + town * mix(vec3(.012, .0095, .007), window * .5, seen), vec3(.05, .04, .046), 1. - exp(-dist / 7000.));
+        nightRoughness = 1.;`,
+      light: 'reflectedLight.indirectDiffuse *= 0.; reflectedLight.indirectSpecular *= 0.;',
+    });
+  } else concrete('far_ground', '#26272a', 1);
   concrete('bridge', '#8b8a86', 0.7, UNDERPASS);
-  concrete('furniture', '#6d7378', 0.5);
+  // 서울에서는 모두 돌담이다. 0.9×0.45m 돌을 어긋나게 쌓는다.
+  if (seoul) lightByNight(city.materials.get('furniture')!, {
+    key: 'stone-wall', fragmentHead: BAND,
+    surface: /* glsl */ `
+      vec3 N = normalize(vNightNormal);
+      vec2 at = abs(N.y) > .7 ? vNightPosition.xz : vec2(dot(vNightPosition.xz, normalize(vec2(N.z, -N.x))), vNightPosition.y);
+      vec2 size = vec2(.9, .45), q = at / size, w = max(fwidth(at), 1e-4);
+      q.x += .5 * mod(floor(q.y), 2.);
+      vec2 f = fract(q) * size;
+      float seen = smoothstep(.7, .2, max(w.x / size.x, w.y / size.y));
+      float joint = band(f.x, .012, size.x - .012, w.x) * band(f.y, .012, size.y - .012, w.y);
+      diffuseColor.rgb = vec3(.36, .335, .295) * mix(.92, mix(.35, 1., joint) * mix(.8, 1.15, hash12(floor(q))), seen) * mix(.9, 1.08, noise(at * 5.));
+      nightRoughness = .9;
+      nightGlow = diffuseColor.rgb * .2;`,
+  });
+  else concrete('furniture', '#6d7378', 0.5);
+  const lawn = city.materials.get('lawn');
+  if (lawn) {
+    lightByNight(lawn, {
+      key: 'lawn',
+      surface: `float tuft = noise(vNightPosition.xz * 6.) * .5 + noise(vNightPosition.xz * 21.) * .5, clump = noise(vNightPosition.xz * .5);
+        diffuseColor.rgb = mix(vec3(.03, .05, .015), vec3(.11, .16, .05), tuft) * mix(.6, 1.15, clump); nightRoughness = .8;`,
+      light: 'reflectedLight.indirectDiffuse += material.diffuseColor * vec3(.5, .47, .5);',
+    });
+  }
 
   city.root.traverse((object) => {
     if (!(object instanceof THREE.Mesh) || object.material !== wall) return;
     const list = buildings.tiles[object.parent!.name];
-    const styles = list.map(([id, usage, height, , x, z]) => {
+    const styles = list.map(([building, usage, height, , x, z]) => {
       const seed = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
-      return [buildingType(id, usage, height, (seed * 13) % 1), seed, height, zoneAt(course, x, z)];
+      return [LOOK[id].type(building, usage, height, (seed * 13) % 1), seed, height, LOOK[id].zone(course, x, z)];
     });
     const feature = object.geometry.getAttribute('_feature');
     const data = new Float32Array(feature.count * 4);

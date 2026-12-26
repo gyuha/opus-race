@@ -70,6 +70,7 @@
 }
 .street b { font-size: 1.5em; }
 .street span { font-size: max(12px, 0.85em); font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif; }
+.street span:lang(en) { font-family: inherit; }
 
 .minimap { position: absolute; left: var(--left); bottom: var(--bottom); width: clamp(130px, 26vh, 260px); height: auto; aspect-ratio: 1; }
 .speed { position: absolute; right: var(--right); bottom: var(--bottom); padding: 0.2em 0.8em; text-align: right; }

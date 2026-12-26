@@ -2,7 +2,7 @@
  * 메뉴에서 첫 입력을 줄 때의 프레임 멈춤. 매번 새 브라우저. 다른 작업 없이 단독으로 돌린다. `node tests/firstInput.ts`
  * 목표는 50ms 이하.
  */
-import { launch, machineLoad, openPage, serve, writeResult } from './lib.ts';
+import { launch, machineLoad, openPage, serve, waitForHook, writeResult } from './lib.ts';
 
 const server = await serve('first-input', 5457);
 const runs: object[] = [];
@@ -16,8 +16,9 @@ try {
         const Native = AudioContext;
         w.AudioContext = class extends Native { constructor(o?: AudioContextOptions) { super(o); w.__context = this; } };
       });
-      await page.goto(`${server.url}?qa=1&seed=1`);
+      await page.goto(`${server.url}?qa=1&seed=1&course=shibuya`);
       await page.locator('[data-screen="menu"]').waitFor({ state: 'visible', timeout: 120_000 });
+      await waitForHook(page);
       await page.waitForTimeout(5000);
       await page.evaluate(() => {
         const w = window as any;

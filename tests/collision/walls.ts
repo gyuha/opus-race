@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { quatFromYaw } from '../../src/core/conventions';
-import type { CourseData } from '../../src/core/course';
+import { coursePath, type CourseData, type CourseId } from '../../src/core/course';
 import { NEUTRAL_INPUT } from '../../src/core/input';
 import type { VehicleModelId } from '../../src/core/vehicle';
 import { VEHICLE_SPECS } from '../../src/core/vehicleSpecs';
@@ -19,9 +19,9 @@ const SECONDS = 2;
 /** 모서리가 경계를 이만큼(m) 넘으면 관통으로 센다. */
 const TOLERANCE = 0.05;
 
-export function collisionCheck(model: VehicleModelId): void {
-  test(`${model}: 경계 관통 0건, 노면 아래 낙하 0건`, () => {
-    const course = JSON.parse(readFileSync('public/data/course.json', 'utf8')) as CourseData;
+export function collisionCheck(courseId: CourseId, model: VehicleModelId): void {
+  test(`${courseId} ${model}: 경계 관통 0건, 노면 아래 낙하 0건`, () => {
+    const course = JSON.parse(readFileSync(`public/${coursePath(courseId, 'course.json')}`, 'utf8')) as CourseData;
     const fault = process.env.QA_FAULT;
     // 고장 주입: 물리에만 3m 바깥으로 밀어낸 벽을 준다. 판정은 원래 경계로 한다.
     const physics = fault === 'weak-walls' ? { ...course, boundary: widen(course) } : course;
@@ -81,13 +81,13 @@ export function collisionCheck(model: VehicleModelId): void {
     }
 
     const result = {
-      model, fault: fault ?? null, trials, skipped, hits,
+      course: courseId, model, fault: fault ?? null, trials, skipped, hits,
       penetrations: penetrations.length, falls: falls.length,
       samples: { penetrations: penetrations.slice(0, 20), falls: falls.slice(0, 20) },
     };
     mkdirSync('tests/results', { recursive: true });
-    writeFileSync(`tests/results/collision-${model}.json`, JSON.stringify(result, null, 2));
-    console.log(`${model}: 시도 ${trials}, 건너뜀 ${skipped}, 벽에 닿음 ${hits}, 관통 ${penetrations.length}, 낙하 ${falls.length}`);
+    writeFileSync(`tests/results/collision-${courseId}-${model}.json`, JSON.stringify(result, null, 2));
+    console.log(`${courseId} ${model}: 시도 ${trials}, 건너뜀 ${skipped}, 벽에 닿음 ${hits}, 관통 ${penetrations.length}, 낙하 ${falls.length}`);
     // 시작 자세를 못 잡았거나 벽에 닿지 않는 시도가 많으면 검사가 빈 것이다.
     expect(penetrations.length, '관통').toBe(0);
     expect(falls.length, '낙하').toBe(0);

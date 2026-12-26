@@ -5,12 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="icon" href="data:," />
     <title>OPUS RACE</title>
+    <!-- 첫 화면의 그림과 코스 이름이 고른 코스로 그려지도록 가장 먼저 정한다. -->
+    <script>
+      {
+        const query = new URLSearchParams(location.search);
+        const { dataset } = document.documentElement;
+        dataset.course = query.get('course') ?? 'shibuya';
+        // direct: 로딩 화면 뒤 바로 그 장면. car: 차량 선택. choose: 코스 선택. 뒤의 둘은 JS가 올 때까지 코스 그림 없는 대기 화면을 보여 준다.
+        dataset.entry = query.get('start') === '1' || query.has('time') ? 'direct' : query.has('course') ? 'car' : 'choose';
+      }
+    </script>
     <script>
       // 게임 스크립트를 받지 못하면 createUi가 없으므로 여기서 오류를 보여 준다. 빌드가 모듈 태그를 head로 옮기므로 그보다 앞에 둔다.
       addEventListener('error', (event) => {
         if (!(event.target instanceof HTMLScriptElement)) return;
         const { src } = event.target;
         const show = () => {
+          // 코스를 고르기 전에는 오류 화면에도 특정 코스를 보여 주지 않는다.
+          if (document.documentElement.dataset.entry !== 'choose') delete document.documentElement.dataset.entry;
           document.querySelector('.loading-run').hidden = true;
           document.querySelector('.loading-detail').textContent = `자세한 정보: ${src} 을(를) 받지 못했습니다.`;
           document.querySelector('.loading-error').hidden = false;
@@ -37,8 +49,21 @@
         font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
         transition: opacity 0.35s, visibility 0s;
       }
+      /* 대기 화면. 빠른 회선에서 번쩍이지 않도록 내용은 잠깐 뒤에 나타난다. */
+      .loading-boot { display: none; }
+      :is([data-entry='car'], [data-entry='choose']) .loading { align-items: center; }
+      :is([data-entry='car'], [data-entry='choose']) :is(.loading-shot, .loading-route, .loading-bar, .loading-status) { display: none; }
+      :is([data-entry='car'], [data-entry='choose']) .loading-boot { display: block; margin-top: 12px; font-size: 17px; }
+      :is([data-entry='car'], [data-entry='choose']) .loading-body {
+        padding-top: 0; background: none; text-align: center; animation: boot-in 0.2s 0.15s both;
+      }
+      :is([data-entry='car'], [data-entry='choose']) .loading-lane { width: min(320px, 100%); margin: 20px auto 0; }
+      [data-entry='choose'] .loading-error { margin-inline: auto; }
+      @keyframes boot-in { from { opacity: 0; } }
       .loading.done { opacity: 0; visibility: hidden; transition: opacity 0.35s, visibility 0s 0.35s; }
-      .loading-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      /* 코스별 그림. CSS 배경이라 고른 코스의 그림만 받는다. */
+      .loading-shot { position: absolute; inset: 0; background: url('/src/ui/assets/loading.webp') center / cover; }
+      [data-course='gwanghwamun'] .loading-shot { background-image: url('/src/ui/assets/loading-gwanghwamun.webp'); }
       .loading-body {
         position: relative; box-sizing: border-box; width: 100%;
         padding: 96px max(5vw, env(safe-area-inset-right)) max(6vh, env(safe-area-inset-bottom), 20px)
@@ -85,13 +110,16 @@
     <!-- UI 역할이 이 요소 안에 그린다. ?hud=0이면 core가 이 요소를 숨긴다. -->
     <div id="ui">
       <div class="loading" data-screen="loading">
-        <img class="loading-shot" src="/src/ui/assets/loading.webp" alt="" fetchpriority="high" />
+        <div class="loading-shot" aria-hidden="true"></div>
         <div class="loading-body">
           <p class="brand">OPUS RACE</p>
-          <p class="loading-route">시부야·하라주쿠 순환</p>
+          <!-- 코스 이름은 여기에만 적는다. 메뉴(src/ui/menu.ts)도 이 값을 읽는다. -->
+          <p class="loading-route" data-shibuya="시부야·하라주쿠 순환" data-gwanghwamun="광화문·세종대로 순환"></p>
+          <script>{ const route = document.querySelector('.loading-route'); route.textContent = route.dataset[document.documentElement.dataset.course]; }</script>
           <div class="loading-run">
             <div class="loading-bar" role="progressbar" aria-label="불러오기 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
             <div class="loading-lane" aria-hidden="true"><i></i></div>
+            <p class="loading-boot" role="status">불러오는 중</p>
             <p class="loading-status"><span>도시를 불러오는 중</span><span class="loading-percent">0%</span></p>
           </div>
           <div class="loading-error" role="alert" hidden>

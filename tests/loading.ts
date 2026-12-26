@@ -1,5 +1,5 @@
 /**
- * 로딩 화면의 진행률이 멈추는 구간과 메뉴가 처음 뜰 때의 프레임 끊김을 잰다. 매번 새 브라우저(빈 캐시).
+ * 차량 선택의 도시 진행률이 멈추는 구간과 3D가 처음 뜰 때의 프레임 끊김을 잰다. 매번 새 브라우저(빈 캐시).
  *   node tests/loading.ts [--load]     --load: 상한을 푼 게임 창을 하나 더 띄워 GPU를 나눠 쓰는 상태에서 잰다.
  */
 import { launch, machineLoad, openPage, serve, VEHICLES, writeResult } from './lib.ts';
@@ -28,16 +28,15 @@ try {
       const w = window as any;
       w.__rows = [];
       const tick = () => {
-        const percent = document.querySelector('.loading-percent')?.textContent ?? '';
-        const loading = document.querySelector('[data-screen="loading"]');
-        w.__rows.push([performance.now(), percent, loading?.classList.contains('done') ? 1 : 0]);
+        const percent = document.querySelector('.preload b')?.textContent ?? '';
+        w.__rows.push([performance.now(), percent, document.querySelector('.preload[hidden]') ? 1 : 0]);
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     });
     const load = machineLoad();
-    await page.goto(`${server.url}?qa=1&seed=1&vehicle=${vehicle}`);
-    await page.waitForFunction(() => document.querySelector('[data-screen="loading"].done'), undefined, { timeout: 120_000, polling: 100 });
+    await page.goto(`${server.url}?qa=1&seed=1&course=shibuya&vehicle=${vehicle}`);
+    await page.waitForFunction(() => document.querySelector('.preload[hidden]'), undefined, { timeout: 120_000, polling: 100 });
     counting = false;
     const atMenu = bytes;
     await page.waitForTimeout(8000);

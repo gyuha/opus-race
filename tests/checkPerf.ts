@@ -1,6 +1,6 @@
 /**
  * C5. 프로덕션 빌드, 화면에 보이는 Chrome, 1920×1080에서 AI 5대와 출발부터 한 랩을 자동 운전으로 달린다(HUD·소리 켬).
- *   npm run check:perf -- [--vehicle <id>[,<id>]]
+ *   npm run check:perf -- [--vehicle <id>[,<id>]] [--course shibuya|gwanghwamun]
  * 차종을 하나씩 차례로 잰다. 다른 검사와 동시에 돌리지 않는다.
  * 종료 코드 1: 평균 50fps 미만, p95 프레임 33ms 초과, 한 랩 미완주, HUD·소리 꺼짐, 콘솔 오류.
  * 다른 프로세스의 부하가 크면 warnings에 남긴다. 판정은 바꾸지 않는다.
@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { cpus } from 'node:os';
 import { parseArgs } from 'node:util';
-import { FAULT, launch, machineLoad, openPage, readCourse, requireGpu, serve, stats, VEHICLES, waitForHook, writeResult } from './lib.ts';
+import { courseOption, FAULT, launch, machineLoad, openPage, readCourse, requireGpu, serve, stats, VEHICLES, waitForHook, writeResult } from './lib.ts';
 
 const MIN_FPS = 50;
 const MAX_P95 = 33;
@@ -20,9 +20,10 @@ const BIN = 50;
 const BUSY_GPU = 25;
 const BUSY_CPU = 200;
 
-const { values } = parseArgs({ options: { vehicle: { type: 'string' } } });
+const { values } = parseArgs({ options: { vehicle: { type: 'string' }, course: { type: 'string', default: 'shibuya' } } });
 const vehicles: string[] = values.vehicle ? values.vehicle.split(',') : VEHICLES;
-const course = readCourse();
+const track = courseOption(values.course);
+const course = readCourse(track.id);
 
 /** GPU 전체 사용률(%). 읽지 못하면 null. */
 function gpuUse(): number | null {
@@ -84,7 +85,7 @@ async function measure(url: string, vehicle: string) {
         window.requestAnimationFrame = (callback) => raf((now) => { const end = performance.now() + 40; while (performance.now() < end); callback(now); });
       });
     }
-    await page.goto(`${url}?qa=1&seed=1&autopilot=1&vehicle=${vehicle}`);
+    await page.goto(`${url}?qa=1&seed=1&autopilot=1&vehicle=${vehicle}${track.query}`);
     await requireGpu(page);
     await waitForHook(page);
     await page.locator('[data-screen="menu"]').waitFor({ state: 'visible' });
@@ -189,7 +190,7 @@ try {
     for (const warning of run.warnings) console.log(`  경고: ${warning}`);
   }
   const failed = runs.filter((run) => !run.pass).map((run) => run.vehicle);
-  console.log(`→ ${writeResult(FAULT ? 'check-perf-fault' : 'check-perf', { minFps: MIN_FPS, maxP95: MAX_P95, runs, failed })}`);
+  console.log(`→ ${writeResult(`${FAULT ? 'check-perf-fault' : 'check-perf'}${track.suffix}`, { minFps: MIN_FPS, maxP95: MAX_P95, runs, failed })}`);
   console.log(failed.length ? `실패: ${failed.join(', ')}` : '모두 통과');
   if (failed.length) process.exitCode = 1;
 } finally {

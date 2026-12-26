@@ -1,4 +1,6 @@
 import type { Vec3 } from './conventions';
+import { COURSE_IDS, type CourseId } from './course';
+import type { VehicleSelection } from './race';
 import type { VehicleModelId } from './vehicle';
 import { VEHICLE_SPECS } from './vehicleSpecs';
 
@@ -11,6 +13,8 @@ import { VEHICLE_SPECS } from './vehicleSpecs';
  *   &start=1                   메뉴를 건너뛰고 바로 카운트다운
  *   &autopilot=1               플레이어 차량을 자동 운전
  *   &vehicle=kona              플레이어 차종(VEHICLE_SPECS의 id, 기본 ioniq5n)
+ *   &color=f26a1b              플레이어 차 색(# 없는 소문자 16진수 여섯 자리, 기본 c8ccd0)
+ *   &course=gwanghwamun        코스(COURSE_IDS). 없으면 코스 선택 화면부터 보이고, start=1, time, hud=0이면 shibuya
  *   &hud=0                     UI 숨김
  *   &qa=1                      검사 도구용 window.__qa 제공(tests/hook.ts)
  *
@@ -23,6 +27,10 @@ export interface UrlParams {
   start: boolean;
   autopilot: boolean;
   vehicle: VehicleModelId;
+  /** '#c8ccd0' 형식. */
+  color: string;
+  /** null이면 코스 선택 화면에서 고른다. */
+  course: CourseId | null;
   hud: boolean;
   qa: boolean;
 }
@@ -64,6 +72,19 @@ export function parseUrlParams(search: string): UrlParams {
     throw new Error(`URL 매개변수 vehicle은 ${Object.keys(VEHICLE_SPECS).join(', ')} 중 하나여야 합니다: "${vehicle}"`);
   }
 
+  const color = query.get('color') ?? 'c8ccd0';
+  if (!/^[0-9a-f]{6}$/.test(color)) {
+    throw new Error(`URL 매개변수 color는 # 없는 소문자 16진수 여섯 자리여야 합니다: "${color}"`);
+  }
+
+  const start = flag('start', false);
+  const hud = flag('hud', true);
+  // hud=0이면 코스 선택 화면도 보이지 않는다.
+  const course = query.get('course') ?? (start || time !== null || !hud ? 'shibuya' : null);
+  if (course !== null && !(COURSE_IDS as string[]).includes(course)) {
+    throw new Error(`URL 매개변수 course는 ${COURSE_IDS.join(', ')} 중 하나여야 합니다: "${course}"`);
+  }
+
   const c = numbers('camera', 6);
   return {
     seed,
@@ -72,10 +93,22 @@ export function parseUrlParams(search: string): UrlParams {
       position: { x: c[0], y: c[1], z: c[2] },
       target: { x: c[3], y: c[4], z: c[5] },
     },
-    start: flag('start', false),
+    start,
     autopilot: flag('autopilot', false),
     vehicle: vehicle as VehicleModelId,
-    hud: flag('hud', true),
+    color: `#${color}`,
+    course: course as CourseId | null,
+    hud,
     qa: flag('qa', false),
   };
+}
+
+/** 고른 차량과 나머지 값을 유지한 채 코스 선택 화면으로 돌아가는 주소 값. */
+export function searchForCourseChoice(search: string, { model, color }: VehicleSelection): string {
+  const query = new URLSearchParams(search);
+  // start와 time은 코스 선택을 건너뛰게 한다.
+  for (const name of ['course', 'start', 'time']) query.delete(name);
+  query.set('vehicle', model);
+  query.set('color', color.slice(1));
+  return `?${query}`;
 }

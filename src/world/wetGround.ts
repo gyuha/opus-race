@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { lightByNight, loadTexture, MAX_CARS } from './night';
+import type { CourseId } from '../core/course';
+import { BAND, lightByNight, loadTexture, MAX_CARS } from './night';
 
 /** 노면의 반사 그림. effects/reflection.ts가 매 프레임 채운다. */
 export const reflection = {
@@ -116,7 +117,8 @@ const surface = ({ tile, tint, rough, puddles, extra = '', plane = 'vNightPositi
   nightRoughness *= mix(.5, 1., smoothstep(.2, 1.6, nightGap));
 `;
 
-const LIGHT = /* glsl */ `
+/** ambient: 구름에 되비친 도심의 빛. */
+const wetLight = (ambient = '.95, .88, .92') => /* glsl */ `
   {
     vec3 toEye = normalize(cameraPosition - vNightPosition);
     float facing = clamp(dot(toEye, mix(vec3(0., 1., 0.), nightNormal, .35)), 0., 1.);
@@ -130,10 +132,12 @@ const LIGHT = /* glsl */ `
     reflectedLight.indirectSpecular *= mix(2., 1., smoothstep(.2, 1.6, nightGap));
     reflectedLight.indirectSpecular += tailGlow(vNightPosition) * mix(.026, .09, detailGrain);
     // 구름에 되비친 도심의 빛. 가게와 가로등에서 먼 차로 가운데도 아스팔트의 결이 보인다.
-    reflectedLight.indirectDiffuse += material.diffuseColor * vec3(.95, .88, .92) * nightShade;
+    reflectedLight.indirectDiffuse += material.diffuseColor * vec3(${ambient}) * nightShade;
     reflectedLight.indirectDiffuse *= mix(1., .55, nightPuddle);
   }
 `;
+
+const LIGHT = wetLight();
 
 /** 매장 앞의 흰 칠이 화면의 흰색을 훌쩍 넘으면 MSAA와 알파가 만든 중간값까지 하얘져 가장자리가 계단진다. 밝은 쪽만 누른다. */
 const SOFT_PAINT = /* glsl */ `
@@ -144,9 +148,9 @@ const SOFT_PAINT = /* glsl */ `
 `;
 
 /** 닳은 도색. 칠은 고르게 남고 군데군데 작은 자리만 옅게 벗겨진다. */
-const worn = (amount: number) => `float scuff = smoothstep(.56, .8, noise(at * 1.7) * .45 + noise(at * 9.) * .35 + noise(at * 29.) * .2);
+const worn = (amount: number, paint = '1.3, 1.28, 1.22') => `float scuff = smoothstep(.56, .8, noise(at * 1.7) * .45 + noise(at * 9.) * .35 + noise(at * 29.) * .2);
   float worn = 1. - ${amount.toFixed(2)} * scuff - .06 * noise(at * 5.);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.3, 1.28, 1.22), worn * .86);`;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${paint}), worn * .86);`;
 
 export interface WetMaterials {
   road: THREE.MeshStandardMaterial;
@@ -155,26 +159,46 @@ export interface WetMaterials {
   ground: THREE.MeshStandardMaterial;
   curb: THREE.MeshStandardMaterial;
   marking: THREE.MeshStandardMaterial;
+  marking_yellow: THREE.MeshStandardMaterial;
   lettering: THREE.MeshStandardMaterial;
 }
 
-export async function createWetMaterials(): Promise<WetMaterials> {
+/**
+ * 광화문광장과 둘레 보도의 화강석 판석(1.5×0.9m). 줄눈이 화소보다 가늘어지면 그만큼 옅어지고, 판석이 몇 화소로 줄면 판마다의 차이도 평균으로 섞인다.
+ */
+const GRANITE = /* glsl */ `
+  {
+    vec2 size = vec2(1.5, .9), q = at / size, w = max(vec2(length(vec2(dFdx(at.x), dFdy(at.x))), length(vec2(dFdx(at.y), dFdy(at.y)))), 1e-4);
+    q.x += .5 * mod(floor(q.y), 2.);
+    vec2 f = fract(q) * size;
+    float open = band(f.x, .007, size.x - .007, w.x) * band(f.y, .007, size.y - .007, w.y);
+    float seen = smoothstep(.55, .12, max(w.x / size.x, w.y / size.y));
+    vec3 stone = hash32(floor(q));
+    vec3 granite = mix(vec3(.2, .197, .19), vec3(.29, .283, .27), mix(.5, stone.x, seen)) * mix(vec3(1.), vec3(1.05, .98, .9), stone.y * seen);
+    granite *= mix(1., .8 + .4 * grit, stones) * mix(.86, 1.06, blotch);
+    diffuseColor.rgb = granite * mix(.975, mix(.3, 1., open), seen);
+    nightPuddle *= mix(.4, 1., stone.z);
+  }`;
+
+export async function createWetMaterials(id: CourseId): Promise<WetMaterials> {
+  const seoul = id === 'gwanghwamun';
   const [asphaltColor, asphaltDetail, pavingColor, pavingDetail] = await Promise.all([
     loadTexture('asphalt_c.webp', { srgb: true, repeat: true }), loadTexture('asphalt_n.webp', { repeat: true }),
-    loadTexture('paving_c.webp', { srgb: true, repeat: true }), loadTexture('paving_n.webp', { repeat: true }),
+    ...(seoul ? [] : [loadTexture('paving_c.webp', { srgb: true, repeat: true }), loadTexture('paving_n.webp', { repeat: true })]),
   ]);
   const make = (options: Options, paving = false, parameters: THREE.MeshStandardMaterialParameters = {}) =>
     lightByNight(new THREE.MeshStandardMaterial({ name: options.key, roughness: 1, ...parameters }), {
-      key: `wet-${options.key}`,
+      key: `wet-${options.key}${seoul ? '-seoul' : ''}`,
       uniforms: { ...reflection, uColorMap: { value: paving ? pavingColor : asphaltColor }, uDetailMap: { value: paving ? pavingDetail : asphaltDetail } },
-      fragmentHead: HEAD,
+      fragmentHead: options.extra === GRANITE ? HEAD + BAND : HEAD,
       surface: surface(options),
-      light: options.key === 'marking' || options.key === 'lettering' ? LIGHT + SOFT_PAINT : LIGHT,
+      street: options.extra === GRANITE ? 2 : 1,
+      light: options.key.startsWith('marking') || options.key === 'lettering' ? (seoul ? wetLight('.66, .61, .64') : LIGHT) + SOFT_PAINT : options.extra === GRANITE ? wetLight('.3, .285, .31') : LIGHT, // 광장은 가로등 밑만 밝다
     });
   return {
     road: make({ key: 'road', tile: 2.6, tint: '2.1', rough: 0.3, puddles: 0.5 }),
     carriageway: make({ key: 'carriageway', tile: 2.6, tint: '2.2', rough: 0.32, puddles: 0.45 }),
-    sidewalk: make({ key: 'sidewalk', tile: 2.4, tint: '.8, .76, .72', rough: 0.36, puddles: 0.25 }, true),
+    sidewalk: seoul ? make({ key: 'granite', tile: 2.6, tint: '1.', rough: 0.34, puddles: 0.2, extra: GRANITE }) : make({ key: 'sidewalk', tile: 2.4, tint: '.8, .76, .72', rough: 0.36, puddles: 0.25 }, true),
     ground: make({ key: 'ground', tile: 3.1, tint: '.9', rough: 0.45, puddles: 0.2 }),
     // 연석: 옆면은 길이 방향과 높이로 펴고, 0.6m마다 이음매를 둔다.
     curb: make({
@@ -185,6 +209,7 @@ export async function createWetMaterials(): Promise<WetMaterials> {
     }),
     // 도색은 군데군데 닳아 아스팔트가 드러난다. 노면 글자는 읽히도록 물이 고이지 않게 한다.
     marking: make({ key: 'marking', tile: 2.6, tint: '1.', rough: 0.24, puddles: 0.12, extra: worn(0.45) }, false, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
+    marking_yellow: make({ key: 'marking_yellow', tile: 2.6, tint: '1.', rough: 0.24, puddles: 0.12, extra: worn(0.35, '1.25, .72, .08') }, false, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
     lettering: make({ key: 'lettering', tile: 2.6, tint: '1.', rough: 0.34, puddles: -2, extra: `${worn(0.3)}
       // 글자의 가장자리를 화소 한 개 반 폭으로 편다. 밝은 칠은 톤매핑을 거치면 반쯤 투명해도 하얘지므로 제곱해 고르게 옅어지게 한다.
       float cover = 0.;

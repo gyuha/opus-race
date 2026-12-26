@@ -1,9 +1,15 @@
 import * as THREE from 'three';
+import { coursePath, type CourseId } from '../core/course';
 import { download } from './download';
 
+/** 카메라의 먼 절단면(3km) 너머도 앞뒤 순서를 지키며 그 안에 넣는다. */
+export const BEYOND_FAR = /* glsl */ `
+        float d = gl_Position.w, near = d < 2400. ? d : 2990. - 590. * exp((2400. - d) / 1500.);
+        gl_Position.z = (projectionMatrix[3][2] / max(near, 1.) - projectionMatrix[2][2]) * d;`;
+
 /** 원경 타일 너머의 고층부(신주쿠, 아카사카, 롯폰기, 도라노몬). 안개를 받지 않고 하늘빛에 조금 묻힌다. tools/city/skyline.py가 만든다. */
-export async function createSkyline(): Promise<THREE.Mesh> {
-  const buildings = await (await download('data/skyline.json')).json() as number[][];
+export async function createSkyline(id: CourseId): Promise<THREE.Mesh> {
+  const buildings = await (await download(coursePath(id, 'skyline.json'))).json() as number[][];
   const position: number[] = [], wall: number[] = [];
   buildings.forEach(([low, high, ...ring], seed) => {
     let along = 0;
@@ -29,9 +35,7 @@ export async function createSkyline(): Promise<THREE.Mesh> {
       void main() {
         vAt = aWall.xy; vTower = aWall.zw;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-        // 카메라의 먼 절단면(3km) 너머도 앞뒤 순서를 지키며 그 안에 넣는다.
-        float d = gl_Position.w, near = d < 2400. ? d : 2990. - 590. * exp((2400. - d) / 1500.);
-        gl_Position.z = (projectionMatrix[3][2] / max(near, 1.) - projectionMatrix[2][2]) * d;
+${BEYOND_FAR}
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vAt;

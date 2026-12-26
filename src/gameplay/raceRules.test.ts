@@ -102,14 +102,26 @@ test('상대는 플레이어와 같은 차 두 대와 기록이 가장 많이 �
   }
 });
 
-test('도시를 다 읽기 전에는 시작할 수 없다', () => {
-  const { race, commands } = createHarness(course);
-  race.state.loadProgress = 0.99;
+test('도시를 읽는 중에 차를 바꾸고 출발하면 기다렸다가, 다 읽는 즉시 마지막에 고른 차로 출발한다', () => {
+  const { race, commands } = createHarness(course, {
+    ready: () => {
+      if (race.state.loadProgress < 1) throw new Error('도시를 읽는 동안에는 차가 준비됐는지 물을 수 없다');
+      return true;
+    },
+  });
+  const { state } = race;
+  state.loadProgress = 0.5;
+  commands.emit('selectVehicle', { model: 'creta', color: '#1f5fbf' });
   commands.emit('start');
-  expect(race.state.phase).toBe('menu');
-  race.state.loadProgress = 1;
-  commands.emit('start');
-  expect(race.state.phase).toBe('countdown');
+  expect(state).toMatchObject({ phase: 'menu', startPending: true });
+  commands.emit('selectVehicle', { model: 'kona', color: '#c0392b' });
+  steps(race, 1);
+  expect(state).toMatchObject({ phase: 'menu', startPending: true });
+
+  state.loadProgress = 1;
+  race.step();
+  expect(state).toMatchObject({ phase: 'countdown', startPending: false });
+  expect(state.vehicles[0]).toMatchObject({ model: 'kona', color: '#c0392b' });
 });
 
 test('차를 다 읽기 전에 출발하면 기다렸다가, 다 읽는 즉시 마지막에 고른 차로 출발한다', () => {

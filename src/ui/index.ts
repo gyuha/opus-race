@@ -4,6 +4,8 @@ import { createHud } from './hud';
 import { createMenu } from './menu';
 import { createPanels } from './panels';
 
+export { chooseCourse } from './chooser';
+
 /** 화면을 붙이고, 매 프레임 부를 갱신 함수를 돌려준다. 로딩 중에도 매 프레임 불린다. */
 export function createUi(game: GameView, root: HTMLElement, audio: AudioControl): () => void {
   const { state } = game;
@@ -11,11 +13,15 @@ export function createUi(game: GameView, root: HTMLElement, audio: AudioControl)
   const bar = loading.querySelector<HTMLElement>('[role="progressbar"]')!;
   const fill = bar.querySelector<HTMLElement>('i')!;
   const percent = loading.querySelector<HTMLElement>('.loading-percent')!;
-  const updateMenu = createMenu(game, root, audio);
+  root.querySelector('[data-screen="course"]')?.remove();
+  /** index.html이 주소를 보고 정한다. 아래 첫 갱신부터는 이 함수가 로딩 화면을 여닫는다. */
+  const direct = document.documentElement.dataset.entry === 'direct';
+  const updateMenu = createMenu(game, root, audio, direct);
   const updateHud = createHud(game, root, audio);
   const updatePanels = createPanels(game, root, audio);
   bindKeys(game, audio);
   let shown = -1;
+  let covered = false;
 
   return () => {
     if (state.loadError !== null) {
@@ -28,9 +34,14 @@ export function createUi(game: GameView, root: HTMLElement, audio: AudioControl)
         percent.textContent = `${value}%`;
         bar.setAttribute('aria-valuenow', String(value));
       }
-      loading.classList.toggle('done', state.loadProgress === 1);
+      const loaded = state.loadProgress === 1;
+      // 로딩 화면은 바로 들어온 장면이거나 다 읽기 전에 출발을 눌렀을 때만 덮고, 한 번 덮으면 출발할 때까지 남는다.
+      covered = state.phase === 'menu' && ((direct && !loaded) || (state.startPending && (!loaded || covered)));
+      loading.classList.toggle('done', !covered);
+      // 덮을 일이 생길 때까지는 대기 화면 모습 그대로 걷혀야 코스 그림이 비치지 않는다.
+      if (covered) delete document.documentElement.dataset.entry;
     }
-    updateMenu();
+    updateMenu(covered);
     updateHud();
     updatePanels();
     // 숨겨진 화면의 버튼에 초점이 남으면 Space와 방향키가 주행에 쓰이지 않는다.
@@ -68,6 +79,8 @@ export function showLoadError(root: HTMLElement, message: string): void {
   // 매 프레임 불리므로 처음 한 번만 바꾼다.
   if (!error.hidden) return;
   loading.classList.remove('done');
+  delete document.documentElement.dataset.entry;
+  root.querySelector('[data-screen="course"]')?.remove();
   loading.querySelector<HTMLElement>('.loading-run')!.hidden = true;
   error.querySelector('.loading-detail')!.textContent = `자세한 정보: ${message}`;
   error.hidden = false;

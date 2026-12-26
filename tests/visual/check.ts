@@ -14,6 +14,8 @@ import { launch, openPage, readCourse, requireGpu, RESULTS, serve, VEHICLES, wai
 const PIXEL = 32;
 /** 다른 픽셀이 이 비율(%)을 넘으면 실패. */
 const LIMIT = 1;
+/** 광화문 주행 화면: 보일 것의 조금 앞에 차를 세운다. 값은 public/data/gwanghwamun 중심선의 거리 s(m). */
+const SEOUL_SPOTS = { admiral: 300, king: 520, gate: 750, bosingak: 1900, euljiro: 2500, cityhall: 3000 };
 
 const { values } = parseArgs({
   options: {
@@ -57,18 +59,41 @@ try {
   }
   await drive.context().close();
 
-  // 메뉴: 데스크톱은 차종별, 모바일 두 방향은 첫 차종.
+  const seoul = await open(browser, 960, 540, `hud=0&course=gwanghwamun&vehicle=${VEHICLES[0]}`);
+  for (const [spot, s] of Object.entries(SEOUL_SPOTS)) {
+    await seoul.evaluate((at) => window.__qa!.viewAt(at), s);
+    await shot(seoul, `drive_gwanghwamun_${spot}`);
+  }
+  await seoul.context().close();
+
+  // 메뉴: 시부야는 데스크톱 차종별과 모바일 두 방향, 광화문은 세 크기. 차종을 바꾸지 않는 화면은 첫 차종.
   const menus = [
-    ...VEHICLES.map((v) => [1280, 720, v] as const),
-    [844, 390, VEHICLES[0]] as const,
-    [390, 844, VEHICLES[0]] as const,
+    ...VEHICLES.map((v) => [1280, 720, v, ''] as const),
+    [844, 390, VEHICLES[0], ''] as const,
+    [390, 844, VEHICLES[0], ''] as const,
+    [1280, 720, VEHICLES[0], 'gwanghwamun'] as const,
+    [844, 390, VEHICLES[0], 'gwanghwamun'] as const,
+    [390, 844, VEHICLES[0], 'gwanghwamun'] as const,
   ];
-  for (const [width, height, vehicle] of menus) {
-    const page = await open(browser, width, height, `vehicle=${vehicle}`);
+  for (const [width, height, vehicle, track] of menus) {
+    const page = await open(browser, width, height, `vehicle=${vehicle}${track && `&course=${track}`}`);
     await page.locator('[data-screen="menu"]').waitFor({ state: 'visible' });
     await page.waitForTimeout(1000);
-    await shot(page, `menu_${width}x${height}_${vehicle}`);
+    await shot(page, `menu_${track && `${track}_`}${width}x${height}_${vehicle}`);
     await page.close();
+  }
+
+  // 코스 선택: course·time·hud=0이 없는 주소. 도시를 읽지 않으며 window.__qa도 없다.
+  for (const [width, height] of [[1280, 720], [844, 390], [390, 844]]) {
+    const opened = await openPage(browser, width, height);
+    await opened.page.goto(`${server.url}?qa=1&seed=1`);
+    await opened.page.locator('[data-screen="course"]').waitFor({ state: 'visible' });
+    await opened.page.waitForLoadState('networkidle');
+    await opened.page.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]));
+    await opened.page.waitForTimeout(1000);
+    await shot(opened.page, `course_${width}x${height}`);
+    errors.push(...opened.errors);
+    await opened.page.context().close();
   }
 
   const results: { name: string; diffPercent: number | null; pass: boolean }[] = [];

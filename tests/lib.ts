@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { build, preview } from 'vite';
-import type { CourseData } from '../src/core/course.ts';
+import { COURSE_IDS, coursePath, type CourseData, type CourseId } from '../src/core/course.ts';
 import type { VehicleModelId } from '../src/core/vehicle.ts';
 import { VEHICLE_SPECS } from '../src/core/vehicleSpecs.ts';
 import './hook.ts';
@@ -23,8 +23,15 @@ export async function inPairs<T>(items: readonly T[], run: (item: T) => Promise<
 /** 일부러 넣는 고장. 검사가 실제로 실패하는지 확인할 때만 쓴다. */
 export const FAULT = process.env.QA_FAULT ?? '';
 
-export function readCourse(): CourseData {
-  return JSON.parse(readFileSync(join(ROOT, 'public/data/course.json'), 'utf8')) as CourseData;
+export function readCourse(course: CourseId = 'shibuya'): CourseData {
+  return JSON.parse(readFileSync(join(ROOT, 'public', coursePath(course, 'course.json')), 'utf8')) as CourseData;
+}
+
+/** `--course` 값. 기본 코스(shibuya)는 주소와 결과 파일 이름에 아무것도 붙이지 않는다. */
+export function courseOption(value: string): { id: CourseId; query: string; suffix: string } {
+  const id = COURSE_IDS.find((course) => course === value);
+  if (!id) throw new Error(`--course는 ${COURSE_IDS.join(', ')} 중 하나여야 합니다: ${value}`);
+  return { id, query: `&course=${id}`, suffix: id === 'shibuya' ? '' : `-${id}` };
 }
 
 /** 프로덕션 빌드를 만들어 5400번대 포트로 연다. 검사끼리 겹치지 않게 출력 폴더를 나눈다. */

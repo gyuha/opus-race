@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { CourseData } from '../core/course';
+import { coursePath, type CourseData, type CourseId } from '../core/course';
 import { download } from './download';
-import { BAND, ROOM_GLSL } from './facade';
-import { lightByNight, loadTexture, night, REFLECTED } from './night';
+import { ROOM_GLSL } from './facade';
+import { BAND, lightByNight, loadTexture, night, REFLECTED, rest } from './night';
 import { createTrains } from './trains';
-import { treeGeometry, treeMaterial } from './trees';
+import { ginkgoGeometry, treeGeometry, treeMaterial } from './trees';
 
 /** public/data/dress.json. tools/city/dress.py가 만든다. 배열은 모두 한 줄로 편 것이고 yaw는 앞(+Z)이 (sin, cos)을 향하는 각도다. */
 interface Dress {
@@ -38,6 +38,10 @@ interface Dress {
   /** 가로수와 오모테산도의 느티나무. [x, y, z, 크기] */
   trees: number[];
   zelkovas: number[];
+  /** 광화문 코스의 은행나무 */
+  ginkgos?: number[];
+  /** 모형에 붙은 투광등이 지면에 주는 빛. Lights와 같은 줄이다. */
+  floods?: number[];
 }
 
 /** 간판과 매장이 내는 빛. 조명 지도를 만들 때 쓴다. 한 줄: [x, y, z, 법선 x, 법선 z, 양면, 빛 r, g, b(넓이를 곱한 값), 종류(0 면, 1 아래로 비추는 등)] */
@@ -128,7 +132,9 @@ function createSigns(dress: Dress, map: THREE.Texture, lights: Lights): THREE.Me
   return new THREE.Mesh(instanced(new THREE.BoxGeometry(1, 1, 1), list.length, { iPlace: place, iSize: extent, iMore: rect }), material);
 }
 
-function createShops(dress: Dress, roomMap: THREE.Texture, lights: Lights): THREE.Mesh {
+function createShops(dress: Dress, roomMap: THREE.Texture, lights: Lights, seoul: boolean): THREE.Mesh {
+  // 방 그림은 정사각형이다. 서울에서는 방의 폭을 높이에 맞추고 얕게 잡아 그림이 늘어나지 않게 한다.
+  const square = seoul ? 'floor(W / H + .5)' : null, shallow = seoul ? '2.6' : null;
   const list = rows(dress.shops, 9);
   const place: number[] = [], extent: number[] = [], more: number[] = [];
   for (const [x, y, z, yaw, w, h, room, seed, kind] of list) {
@@ -141,7 +147,7 @@ function createShops(dress: Dress, roomMap: THREE.Texture, lights: Lights): THRE
     lights.push(x, y + 1.8, z, Math.sin(yaw), Math.cos(yaw), 0, r * power, g * power, b * power, 0);
   }
   const material = lightByNight(new THREE.MeshStandardMaterial({ roughness: 0.3 }), {
-    key: 'shop',
+    key: seoul ? 'shop-seoul' : 'shop',
     uniforms: { uRooms: { value: roomMap } },
     vertexHead: `${PLACE}\nvarying vec2 vShop;\nflat varying vec4 vRoom;\nflat varying vec2 vKind;`,
     vertexNormal: 'objectNormal = turned(normal);',
@@ -179,10 +185,10 @@ function createShops(dress: Dress, roomMap: THREE.Texture, lights: Lights): THRE
         open *= 1. - (lobby ? .9 : .0) * band(vShop.y, 2.42, 2.48, fw.y);
         vec3 view = normalize(vNightPosition - cameraPosition);
         vec3 ray = vec3(dot(view, T), view.y, max(-dot(view, N), .02));
-        float rooms = max(1., floor(W / (H * 2.2) + .5)), span = W / rooms;
+        float rooms = max(1., ${square ?? 'floor(W / (H * 2.2) + .5)'}), span = W / rooms;
         vec2 size = vec2(span, H), at = vec2(mod(vShop.x, span), vShop.y) / size * 2. - 1.;
         if (mod(floor(vShop.x / span) + floor(seed * 2.), 2.) > .5) { at.x = -at.x; ray.x = -ray.x; }
-        vec3 inside = roomColor(vRoom.z, at, dFdx(vShop) / size * 2., dFdy(vShop) / size * 2., ray, size, 6.5);
+        vec3 inside = roomColor(vRoom.z, at, dFdx(vShop) / size * 2., dFdy(vShop) / size * 2., ray, size, ${shallow ?? '6.5'});
         vec3 metal = seed < .35 ? vec3(.3, .21, .12) : seed < .7 ? vec3(.05, .052, .056) : vec3(.55, .53, .49);
         nightGlow = inside * ${SHOP_LIGHT.toFixed(2)} * open * (lobby ? .8 : .78);
         nightGlow += vec3(1., .78, .5) * 2.2 * band(vShop.y, H - .1, H - .05, fw.y) * (lobby ? .4 : 1.);
@@ -198,11 +204,11 @@ function createShops(dress: Dress, roomMap: THREE.Texture, lights: Lights): THRE
         open = clamp(open, 0., 1.);
         vec3 view = normalize(vNightPosition - cameraPosition);
         vec3 ray = vec3(dot(view, T), view.y, max(-dot(view, N), .02));
-        float rooms = max(1., floor(W / 5.6 + .5)), span = W / rooms;
+        float rooms = max(1., ${square ?? 'floor(W / 5.6 + .5)'}), span = W / rooms;
         vec2 size = vec2(span, H);
         vec2 at = vec2(mod(vShop.x, span), vShop.y) / size * 2. - 1.;
         if (mod(floor(vShop.x / span), 2.) > .5) { at.x = -at.x; ray.x = -ray.x; }
-        vec3 inside = roomColor(vRoom.z, at, dFdx(vShop) / size * 2., dFdy(vShop) / size * 2., ray, size, 5.);
+        vec3 inside = roomColor(vRoom.z, at, dFdx(vShop) / size * 2., dFdy(vShop) / size * 2., ray, size, ${shallow ?? '5.'});
         nightGlow = inside * ${SHOP_LIGHT.toFixed(2)} * open * (vKind.x > 1.5 ? .55 : .8);
         diffuseColor.rgb = mix(vec3(.22, .22, .23) * mix(.25, 1.3, fract(seed * 5.3)), vec3(.01), open);
         nightRoughness = mix(.35, .05, open);
@@ -374,7 +380,7 @@ class Scatter {
     this.mesh = new THREE.InstancedMesh(geometry, material, spots.length);
     this.matrices = this.mesh.instanceMatrix.array as Float32Array;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    if (spots[0].tint) {
+    if (spots[0]?.tint) {
       this.mesh.geometry = geometry.clone();
       this.tints = new Float32Array(spots.length * 4);
       this.mesh.geometry.setAttribute('aTint', new THREE.InstancedBufferAttribute(this.tints, 4));
@@ -548,7 +554,8 @@ function walkerMaterial(clip: THREE.Texture, frames: number): THREE.MeshStandard
     vertexNormal: `
       float step_ = (uTime * aTint.w * .72 + aTint.x * 7.) * uFrames;
       float whole = floor(step_), part = step_ - whole;
-      objectNormal = normalize(mix(clip(whole, 1).xyz, clip(whole + 1., 1).xyz, part));`,
+      // 법선이 0인 정점이 있다. 그대로 정규화하면 NaN이 화면에 번진다.
+      objectNormal = normalize(mix(clip(whole, 1).xyz, clip(whole + 1., 1).xyz, part) + vec3(0., 1e-5, 0.));`,
     vertexMain: 'transformed = mix(clip(whole, 0).xyz, clip(whole + 1., 0).xyz, part); vPaint = color; vTint = aTint; vRest = vec4(uv, uv1);',
     fragmentHead: CLOTHES,
     surface: personSurface,
@@ -570,21 +577,23 @@ function sidewalkAt(course: CourseData, s: number, offset: number, out: THREE.Ve
   return Math.atan2(dx, dz);
 }
 
-export async function createDress(course: CourseData, lettering: THREE.MeshStandardMaterial, roomMap: THREE.Texture): Promise<StreetDress> {
-  const loadModel = async (name: string) => new GLTFLoader().parseAsync(await (await download(`models/street/${name}`)).arrayBuffer(), '');
-  const [dress, signMap, screenMap, propFile, peopleFile, walkerIndex, walkerData] = await Promise.all([
-    download('data/dress.json').then((r) => r.json() as Promise<Dress>),
-    loadTexture('signs.webp', { srgb: true }), loadTexture('screens.webp', { srgb: true }),
-    loadModel('props.glb'), loadModel('people.glb'),
+export async function createDress(id: CourseId, course: CourseData, lettering: THREE.MeshStandardMaterial, roomMap: THREE.Texture): Promise<StreetDress> {
+  const loadModel = async (name: string) => new GLTFLoader().parseAsync(await (await download(name)).arrayBuffer(), '');
+  const seoul = id === 'gwanghwamun';
+  const [dress, signMap, screenMap, propFile, peopleFile, walkerIndex, walkerData, seoulFile] = await Promise.all([
+    download(coursePath(id, 'dress.json')).then((r) => r.json() as Promise<Dress>),
+    loadTexture('signs.webp', { srgb: true, ...(seoul && { folder: 'data/gwanghwamun' }) }), seoul ? null : loadTexture('screens.webp', { srgb: true }),
+    loadModel('models/street/props.glb'), loadModel('models/street/people.glb'),
     download('models/street/walkers.json').then((r) => r.json() as Promise<WalkerIndex>),
     download('models/street/walkers.bin').then((r) => r.arrayBuffer()),
+    seoul ? loadModel(coursePath(id, 'props.glb')) : null,
   ]);
   const root = new THREE.Group();
   root.name = 'dress';
-  const lights: Lights = [];
+  const lights: Lights = [...(dress.floods ?? [])];
   add(root, createSigns(dress, signMap, lights), 'signs');
-  add(root, createShops(dress, roomMap, lights), 'shops');
-  add(root, createScreens(dress, screenMap, lights), 'screens');
+  add(root, createShops(dress, roomMap, lights, seoul), 'shops');
+  if (screenMap) add(root, createScreens(dress, screenMap, lights), 'screens');
   add(root, createBlocks(dress), 'blocks');
   add(root, createPaint(dress, course, signMap, lettering), 'paint', false);
 
@@ -604,9 +613,10 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
 
   // ── 소품 ──
   const props = shapes(propFile.scene);
+  if (seoulFile) for (const [name, shape] of shapes(seoulFile.scene)) props.set(name, shape);
   const material = propMaterial();
   const reach: Record<string, number> = { guardpipe: 130, bollard: 90, barricade: 140, post: 120, ac_unit: 110, taxi: 260, lamp: 420, utility_pole: 220, conduit: 160, downpipe: 160 };
-  const mirrored = new Set(['taxi', 'barricade', 'signal_go', 'gantry', 'tube', 'hoarding']);
+  const mirrored = new Set(['taxi', 'barricade', 'signal_go', 'gantry', 'tube', 'hoarding', 'mast', 'barrier_orange', 'barrier_white', 'warning', 'subway']);
   for (const [name, list] of Object.entries(dress.props)) {
     const spots = rows(list, 5).map(([x, y, z, yaw, scale]) => ({ x, y, z, matrix: matrixAt(x, y, z, yaw, scale) }));
     scatter(new Scatter(props.get(name)!, material, spots, 0, reach[name] ?? 420), name, mirrored.has(name));
@@ -619,7 +629,7 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
   }
 
   // ── 가로수 ──
-  const leafy = treeMaterial();
+  const leafy = treeMaterial(seoul ? 0.2 : 0);
   const planted = (list: number[]) => rows(list, 4).map(([x, y, z, scale]) => ({ x, y, z, matrix: matrixAt(x, y, z, ((x * 12.9898 + z * 78.233) % 1) * Math.PI * 2, scale) }));
   // 가까운 것의 노면 반사에는 단순한 모양을 쓴다.
   const plant = (name: string, list: number[], near: THREE.BufferGeometry, simple: THREE.BufferGeometry) => {
@@ -632,8 +642,10 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
   // 느티나무는 1.5배 넘게 키우므로 잎 판을 잘게 나눈다.
   plant('zelkovas', dress.zelkovas, treeGeometry(520, 1.05, 5), treeGeometry(130, 1.9, 5));
 
-  const trains = createTrains(props.get('train')!, material);
-  root.add(trains.mesh);
+  if (dress.ginkgos) plant('ginkgos', dress.ginkgos, ginkgoGeometry(260, 1.25), ginkgoGeometry(80, 2.1));
+
+  const trains = id === 'shibuya' ? createTrains(props.get('train')!, material) : null;
+  if (trains) root.add(trains.mesh);
 
   // ── 전선 ──
   const wire: number[] = [];
@@ -774,7 +786,7 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
     root,
     lights,
     update(camera, time, look, aspect, fov) {
-      trains.update(time);
+      trains?.update(time);
       const flat = look && look.clone().setY(0).normalize();
       const reach = Math.cos(Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect) + 0.08);
       if (last.distanceToSquared(camera) > REGATHER) {
@@ -820,7 +832,7 @@ export async function createDress(course: CourseData, lettering: THREE.MeshStand
 }
 
 /** 간판과 매장, 가로등이 지면에 주는 조도와 지면의 높이를 위에서 내려다본 지도로 굽는다. */
-export function bakeLightMap(renderer: THREE.WebGLRenderer, course: CourseData, ground: THREE.Object3D[], lights: Lights): void {
+export async function bakeLightMap(renderer: THREE.WebGLRenderer, course: CourseData, ground: THREE.Object3D[], lights: Lights): Promise<void> {
   const xs = course.centerline.map((p) => p.x), zs = course.centerline.map((p) => p.z);
   const margin = 90;
   const box = { x: Math.min(...xs) - margin, z: Math.min(...zs) - margin, w: Math.max(...xs) - Math.min(...xs) + margin * 2, h: Math.max(...zs) - Math.min(...zs) + margin * 2 };
@@ -863,6 +875,8 @@ export function bakeLightMap(renderer: THREE.WebGLRenderer, course: CourseData, 
     object.frustumCulled = true;
     parents[i]!.add(object);
   });
+  // 셰이더를 만드는 시간이 한 번에 몰려 화면이 멈추지 않게 나눈다.
+  await rest(renderer);
 
   const count = lights.length / 10;
   const quad = new THREE.PlaneGeometry(2, 2);

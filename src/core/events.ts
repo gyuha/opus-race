@@ -1,5 +1,5 @@
 import type { Vec3 } from './conventions';
-import type { CourseData } from './course';
+import type { CourseData, CourseId } from './course';
 import type { ControlInput } from './input';
 import type { DeepReadonly, RacePhase, RaceState, VehicleSelection } from './race';
 
@@ -25,6 +25,9 @@ export interface GameEvents {
 /** UI → 게임. */
 export interface GameCommands {
   selectVehicle: VehicleSelection;
+  /** 메뉴에서만 받는다. 고른 차량과 나머지 주소 값을 유지한 채 페이지를 다시 열어 코스 선택으로 돌아간다. */
+  changeCourse: void;
+  /** 메뉴에서만 받는다. 불러오는 중이면 startPending으로 기억해 두고, 준비되는 대로 출발한다. */
   start: void;
   setPaused: { paused: boolean };
   /** 같은 차량으로 카운트다운부터 다시 시작. */
@@ -70,6 +73,7 @@ export class EventBus<Events> implements EventSource<Events>, EventSink<Events> 
 /** UI와 오디오가 받는 게임의 전부. 상태는 읽기만 하고, 변경은 commands로 요청한다. */
 export interface GameView {
   state: RaceState;
+  readonly courseId: CourseId;
   /** 미니맵과 거리 이름용. 읽기만 한다. */
   course: DeepReadonly<CourseData>;
   events: EventSource<GameEvents>;

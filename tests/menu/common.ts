@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from 'playwright-core';
 import { build, preview } from 'vite';
-import { ROOT } from '../lib.ts';
+import { ROOT, waitForHook } from '../lib.ts';
 
 export const OUT = join(ROOT, '.cache/preview/menu/qa');
 export const dir = (name: string) => {
@@ -33,7 +33,12 @@ export async function serveCounted(name: string, port: number) {
 }
 
 export const menu = (page: Page) => page.locator('[data-screen="menu"]');
-export const waitMenu = (page: Page) => menu(page).waitFor({ state: 'visible', timeout: 60_000 });
+/** 차량 선택이 보이고 3D도 준비된 뒤. 메뉴는 도시를 읽는 동안에도 보인다. */
+export async function waitMenu(page: Page): Promise<void> {
+  await menu(page).waitFor({ state: 'visible', timeout: 60_000 });
+  await page.locator('.preload').waitFor({ state: 'hidden', timeout: 120_000 });
+  if (page.url().includes('qa=1')) await waitForHook(page);
+}
 
 export const info = (page: Page) =>
   page.evaluate(() => {

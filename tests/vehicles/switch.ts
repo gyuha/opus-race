@@ -44,9 +44,10 @@ const pick = (page: Page, model: string) => page.locator(`label:has(input[name="
 async function open(browser: Awaited<ReturnType<typeof launch>>, delayMs: number, vehicle = 'ioniq5n') {
   const opened = await openPage(browser, 1280, 720);
   if (delayMs) await opened.page.route('**/*.glb', async (route) => { await new Promise((r) => setTimeout(r, delayMs)); await route.continue(); });
-  await opened.page.goto(`${url}?qa=1&seed=1&vehicle=${vehicle}`);
+  await opened.page.goto(`${url}?qa=1&seed=1&course=shibuya&vehicle=${vehicle}`);
   await opened.page.waitForFunction(() => (window as any).__scene, undefined, { timeout: 60_000 });
   await opened.page.locator('[data-screen="menu"]').waitFor({ state: 'visible', timeout: 120_000 });
+  await opened.page.locator('.preload').waitFor({ state: 'hidden', timeout: 120_000 });
   return opened;
 }
 

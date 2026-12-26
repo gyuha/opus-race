@@ -4,13 +4,14 @@
  */
 import { BufferGeometry, MeshBasicMaterial } from 'three';
 import { yawFromQuat } from '../core/conventions';
-import type { CourseData } from '../core/course';
+import type { CourseData, CourseId } from '../core/course';
 import type { GameEvents } from '../core/events';
 import type { DeepReadonly, RaceState, VehicleState } from '../core/race';
 import type { VehicleModelId } from '../core/vehicle';
 import { createTrains } from '../world/trains';
-import { babble, crossingSignal, railClacks, splashes, underpassImpulse, whiteNoise } from './buffers';
-import { createMusic } from './music';
+import { babble, crossingSignal, railClacks, splashes, underpassImpulse, } from './buffers';
+import { MENU_LEVEL } from './music';
+import { createOutput } from './output';
 import {
   clamp01,
   createGearbox,
@@ -25,6 +26,7 @@ import {
   roadSound,
   spatial,
   underpass,
+  type Point,
   type CombustionModel,
   type ElectricModel,
 } from './params';
@@ -67,7 +69,13 @@ export function prepareSamples() {
   return samples;
 }
 
-export function createSoundscape(ctx: BaseAudioContext, course: DeepReadonly<CourseData>) {
+export function createSoundscape(
+  ctx: BaseAudioContext,
+  course: DeepReadonly<CourseData>,
+  courseId: CourseId,
+  output = createOutput(ctx),
+) {
+  const { compressor, noise, music } = output;
   const rate = ctx.sampleRate;
   const targets = new Map<AudioParam, number>();
   /** 값이 눈에 띄게 달라질 때만 예약한다. */
@@ -113,24 +121,11 @@ export function createSoundscape(ctx: BaseAudioContext, course: DeepReadonly<Cou
   };
   const engineWaves = { creta: wave(ENGINE_WAVES.creta), elantran: wave(ENGINE_WAVES.elantran) };
 
-  // 출력: 압축 → 부드러운 잘라내기(0.93을 넘지 않는다) → 음량.
-  const volume = gainNode(0, ctx.destination);
-  const shaper = new WaveShaperNode(ctx, {
-    curve: Float32Array.from({ length: 2049 }, (_, i) => {
-      const x = (i - 1024) / 1024;
-      const a = Math.abs(x);
-      return Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.23 * Math.tanh((a - 0.7) / 0.23));
-    }),
-  });
-  shaper.connect(volume);
-  const compressor = new DynamicsCompressorNode(ctx, { threshold: -8, knee: 6, ratio: 8, attack: 0.004, release: 0.2 });
-  compressor.connect(gainNode(0.68, shaper));
-
   /** 갈래별 음량. 검사에서 하나씩 끄고 잰다. */
   const buses = {
     drive: gainNode(0, compressor),
     city: gainNode(1, compressor),
-    music: gainNode(0, compressor),
+    music: output.musicBus,
     cue: gainNode(1, compressor),
   };
   const reverb = new ConvolverNode(ctx, { disableNormalization: false });
@@ -141,10 +136,10 @@ export function createSoundscape(ctx: BaseAudioContext, course: DeepReadonly<Cou
   buses.cue.connect(reverbSend);
 
   // 로딩 중에 다 만들지 못했으면 여기서 마저 만든다.
-  let made = prepareSamples();
-  while (!made) made = prepareSamples();
+  let pending = prepareSamples();
+  while (!pending) pending = prepareSamples();
+  const made = pending;
 
-  const noise = buffer(whiteNoise(rate, 3, 'noise'));
   const splash = buffer(made.splash, SPLASH_RATE);
 
   // 플레이어의 전기 모터와 엔진. 타지 않는 쪽은 음량이 0이다.
@@ -208,53 +203,82 @@ export function createSoundscape(ctx: BaseAudioContext, course: DeepReadonly<Cou
     return { out, pan, air, tone, tyre, osc: oscillator(tone), model: null as VehicleModelId | null, gearbox: createGearbox() };
   });
 
-  // 도쿄
   const panned = (to: AudioNode, value = 0) => {
     const node = new StereoPannerNode(ctx, { pan: value });
     node.connect(to);
     return node;
   };
-  const crowdGain = gainNode(0, buses.city);
-  // 웅성임과 신호음은 높은 대역이 없어 낮은 표본율로 만든다(첫 입력에서 멈칫하는 시간을 줄인다).
-  const murmur = buffer(made.murmur, LOW_RATE);
-  loop(murmur, panned(crowdGain, -0.6));
-  loop(murmur, panned(crowdGain, 0.6), 2.7).playbackRate.value = 0.93;
+  // 낮은 도시 배경음은 어느 코스에나 깐다.
   loop(noise, filter('lowpass', 260, gainNode(0.035, buses.city)), 2.2);
 
-  const signal = buffer(made.signal, LOW_RATE);
-  const harajuku = course.streets.find((street) => street.name === '表参道');
-  const crossings = [
-    { x: 0, z: 0 },
-    course.centerline.find((point) => point.s >= (harajuku?.s ?? 0))!,
-  ].map(({ x, z }, i) => {
-    const out = gainNode(0, buses.city);
-    const pan = panned(out);
-    loop(signal, pan, i * 9);
-    return { x, z, out, pan };
-  });
+  /** 시부야의 장소에 묶인 소리를 만들고, 프레임마다 부를 갱신 함수를 돌려준다. */
+  function shibuya(): (here: Point, yaw: number, time: number) => void {
+    const crowdGain = gainNode(0, buses.city);
+    // 웅성임과 신호음은 높은 대역이 없어 낮은 표본율로 만든다(첫 입력에서 멈칫하는 시간을 줄인다).
+    const murmur = buffer(made.murmur, LOW_RATE);
+    loop(murmur, panned(crowdGain, -0.6));
+    loop(murmur, panned(crowdGain, 0.6), 2.7).playbackRate.value = 0.93;
 
-  // 열차 위치는 화면의 열차를 만드는 코드를 그대로 돌려 읽는다.
-  const geometry = new BufferGeometry();
-  const trains = createTrains(geometry, new MeshBasicMaterial());
-  const matrices = trains.mesh.instanceMatrix.array;
-  const cars = trains.mesh.count / 2;
-  const visible = (i: number) => matrices[i * 16 + 5] !== 0;
-  const track: number[] = [];
-  for (let time = 0; time < 34; time += 0.4) {
-    trains.update(time);
-    for (let i = 0; i < trains.mesh.count; i++) if (visible(i)) track.push(matrices[i * 16 + 12], matrices[i * 16 + 14]);
+    const signal = buffer(made.signal, LOW_RATE);
+    const harajuku = course.streets.find((street) => street.name === '表参道');
+    const crossings = [
+      { x: 0, z: 0 },
+      course.centerline.find((point) => point.s >= (harajuku?.s ?? 0))!,
+    ].map(({ x, z }, i) => {
+      const out = gainNode(0, buses.city);
+      const pan = panned(out);
+      loop(signal, pan, i * 9);
+      return { x, z, out, pan };
+    });
+
+    // 열차 위치는 화면의 열차를 만드는 코드를 그대로 돌려 읽는다.
+    const geometry = new BufferGeometry();
+    const trains = createTrains(geometry, new MeshBasicMaterial());
+    const matrices = trains.mesh.instanceMatrix.array;
+    const cars = trains.mesh.count / 2;
+    const visible = (i: number) => matrices[i * 16 + 5] !== 0;
+    const track: number[] = [];
+    for (let time = 0; time < 34; time += 0.4) {
+      trains.update(time);
+      for (let i = 0; i < trains.mesh.count; i++) if (visible(i)) track.push(matrices[i * 16 + 12], matrices[i * 16 + 14]);
+    }
+    const clacks = buffer(railClacks(rate));
+    const trainVoices = [0, 1].map((k) => {
+      const out = gainNode(0, buses.city);
+      const pan = panned(out);
+      loop(noise, filter('lowpass', 340, gainNode(0.9, pan)), k * 1.3);
+      loop(clacks, gainNode(0.55, pan), k * 0.7);
+      oscillator(gainNode(0.015, pan), 'triangle', 415 + k * 23);
+      return { out, pan };
+    });
+
+    return (here, yaw, time) => {
+      set(crowdGain.gain, 0.36 * crowdLevel(here), 0.3);
+      for (const crossing of crossings) {
+        const heard = spatial(here, yaw, crossing, 30);
+        set(crossing.out.gain, heard.distance > 220 ? 0 : 0.2 * heard.gain, 0.1);
+        set(crossing.pan.pan, heard.pan, 0.1);
+      }
+
+      trains.update(time);
+      trainVoices.forEach((voice, k) => {
+        let nearest: { distance: number; pan: number; gain: number } | null = null;
+        for (let i = k * cars; i < (k + 1) * cars; i++) {
+          if (!visible(i)) continue;
+          const heard = spatial(here, yaw, { x: matrices[i * 16 + 12], z: matrices[i * 16 + 14] }, 28);
+          if (!nearest || heard.distance < nearest.distance) nearest = heard;
+        }
+        set(voice.out.gain, nearest && nearest.distance < 250 ? 2 * nearest.gain : 0, 0.12);
+        if (nearest) set(voice.pan.pan, nearest.pan, 0.12);
+      });
+
+      let closest = Infinity;
+      for (let i = 0; i < track.length; i += 2) closest = Math.min(closest, (track[i] - here.x) ** 2 + (track[i + 1] - here.z) ** 2);
+      set(reverbSend.gain, 4 * underpass(Math.sqrt(closest)), 0.1);
+    };
   }
-  const clacks = buffer(railClacks(rate));
-  const trainVoices = [0, 1].map((k) => {
-    const out = gainNode(0, buses.city);
-    const pan = panned(out);
-    loop(noise, filter('lowpass', 340, gainNode(0.9, pan)), k * 1.3);
-    loop(clacks, gainNode(0.55, pan), k * 0.7);
-    oscillator(gainNode(0.015, pan), 'triangle', 415 + k * 23);
-    return { out, pan };
-  });
+  const places = courseId === 'shibuya' ? shibuya() : null;
 
-  const music = createMusic(ctx, filter('lowpass', 4200, buses.music), noise);
 
   // 한 번 내고 끝나는 소리
   const shots = new Set<{ out: GainNode; sources: AudioScheduledSourceNode[] }>();
@@ -442,8 +466,9 @@ export function createSoundscape(ctx: BaseAudioContext, course: DeepReadonly<Cou
     const here = player.position;
 
     set(buses.drive.gain, phase === 'menu' || paused ? 0 : phase === 'finished' ? 0.35 : 0.7, 0.04);
-    set(buses.city.gain, paused ? 0 : 1, 0.04);
-    set(buses.music.gain, paused ? 0.25 : phase === 'racing' ? 0.36 : phase === 'countdown' ? 0.28 : 0.7, 0.15);
+    // 메뉴에서는 거리 소리가 음악을 가리지 않게 낮춘다.
+    set(buses.city.gain, paused ? 0 : phase === 'menu' ? 0.2 : 1, paused ? 0.04 : 0.15);
+    set(buses.music.gain, paused ? 0.25 : phase === 'racing' ? 0.36 : phase === 'countdown' ? 0.28 : MENU_LEVEL, 0.15);
     music.update(phase === 'countdown' || phase === 'racing' ? 'race' : 'menu');
 
     engine(player, state.time);
@@ -489,28 +514,7 @@ export function createSoundscape(ctx: BaseAudioContext, course: DeepReadonly<Cou
       set(voice.tyre.gain, 0.5 * clamp01(v / 45) + 0.2 * car.slip);
     }
 
-    set(crowdGain.gain, 0.36 * crowdLevel(here), 0.3);
-    for (const crossing of crossings) {
-      const heard = spatial(here, yaw, crossing, 30);
-      set(crossing.out.gain, heard.distance > 220 ? 0 : 0.2 * heard.gain, 0.1);
-      set(crossing.pan.pan, heard.pan, 0.1);
-    }
-
-    trains.update(state.time);
-    trainVoices.forEach((voice, k) => {
-      let nearest: { distance: number; pan: number; gain: number } | null = null;
-      for (let i = k * cars; i < (k + 1) * cars; i++) {
-        if (!visible(i)) continue;
-        const heard = spatial(here, yaw, { x: matrices[i * 16 + 12], z: matrices[i * 16 + 14] }, 28);
-        if (!nearest || heard.distance < nearest.distance) nearest = heard;
-      }
-      set(voice.out.gain, nearest && nearest.distance < 250 ? 2 * nearest.gain : 0, 0.12);
-      if (nearest) set(voice.pan.pan, nearest.pan, 0.12);
-    });
-
-    let closest = Infinity;
-    for (let i = 0; i < track.length; i += 2) closest = Math.min(closest, (track[i] - here.x) ** 2 + (track[i + 1] - here.z) ** 2);
-    set(reverbSend.gain, 4 * underpass(Math.sqrt(closest)), 0.1);
+    places?.(here, yaw, state.time);
   }
 
   return {
@@ -522,12 +526,6 @@ export function createSoundscape(ctx: BaseAudioContext, course: DeepReadonly<Cou
     finish: () => chime([587.3, 740, 880, 1174.7], 0.13, 0.25),
     respawn,
     stopShots,
-    /** 딸깍거리지 않게 50ms에 걸쳐 바꾼다. 0이면 완전히 0이 된다. */
-    setLevel(level: number): void {
-      const now = ctx.currentTime;
-      volume.gain.cancelScheduledValues(now);
-      volume.gain.setValueAtTime(volume.gain.value, now);
-      volume.gain.linearRampToValueAtTime(level, now + 0.05);
-    },
+    setLevel: output.setLevel,
   };
 }

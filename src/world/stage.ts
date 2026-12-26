@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { CourseData } from '../core/course';
+import type { CourseData, CourseId } from '../core/course';
 import type { RaceState } from '../core/race';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import { Post } from '../effects/post';
@@ -10,7 +10,9 @@ import { trackDownloads } from './download';
 import { bakeLightMap, createDress } from './dress';
 import { dressCity } from './facade';
 import { lightByNight, loadedTextures, MAX_CARS, night, type Patch, REFLECTED, rest } from './night';
+import { createMountains } from './mountains';
 import { Probes } from './probes';
+import { createLandmarks } from './seoul';
 import { createSky } from './sky';
 import { createSkyline } from './skyline';
 import { createWetMaterials } from './wetGround';
@@ -19,6 +21,7 @@ export interface StageOptions {
   renderer: THREE.WebGLRenderer;
   /** main이 자세와 시야각을 정한다. 종횡비와 절단면은 stage가 정한다. */
   camera: THREE.PerspectiveCamera;
+  courseId: CourseId;
   course: CourseData;
   /** 차량 위치, 시각 등을 읽는 용도. 애니메이션은 재현할 수 있도록 state.time을 쓴다. */
   state: RaceState;
@@ -85,6 +88,19 @@ const CAR_PAINT: Patch = {
     }`,
 };
 
+/**
+ * 광화문의 도장. 길이 넓어 구운 환경에는 하늘과 노면만 어둡게 담긴다. 길 양옆 가로등 줄과 불 켜진 문의 빛 띠를
+ * 차에 비치는 환경에만 더한다. 띠는 지평선 조금 위에 있어 옆면과 보닛의 굽은 곳에 걸리고, 달리면 28m마다 등이 지나간다.
+ */
+const SEOUL_PAINT: Patch = {
+  ...CAR_PAINT,
+  key: 'car-paint-seoul',
+  fragmentHead: CAR_PAINT.fragmentHead!.replace('return getIBLRadiance', `float wide = .13 + .4 * roughness, rise = (abs(d.y) - .2) / wide;
+      float lamps = pow(max(.5 + .5 * cos(atan(d.z, d.x + 1e-5) * 6. + (vNightPosition.x + vNightPosition.z) * .2244), 1e-4), mix(5., 1., min(roughness * 2., 1.)));
+      vec3 row = vec3(1., .86, .68) * exp(-rise * rise) * (.08 + .2 * lamps) * mix(1., .55, down);
+      return row + getIBLRadiance`),
+};
+
 /** 도시를 다 읽고 그릴 준비가 되면 이행된다. */
 /** 검은 고무. 젖은 빛은 트레드 홈의 가장자리와 어깨선에만 걸려, 어두운 노면 위에서 둥근 형태가 읽힌다. */
 const TIRE: Patch = {
@@ -105,14 +121,16 @@ const TIRE: Patch = {
     reflectedLight.indirectDiffuse += (material.diffuseColor * .4 + .027 * tireEdge) * (vec3(.62, .58, .62) + streetIrradiance(vNightPosition, nightNormal) * .12);`,
 };
 
-export async function createStage({ renderer, camera, course, state, onProgress }: StageOptions): Promise<Stage> {
+export async function createStage({ renderer, camera, courseId, course, state, onProgress }: StageOptions): Promise<Stage> {
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.info.autoReset = false;
   const scene = new THREE.Scene();
-  trackDownloads((ratio) => onProgress(ratio * 0.8));
-  const [city, wet, skyline] = await Promise.all([loadCity(), createWetMaterials(), createSkyline()]);
-  const rooms = await dressCity(city, course);
-  const dress = await createDress(course, wet.lettering, rooms);
+  trackDownloads(courseId, (ratio) => onProgress(ratio * 0.8));
+  const [city, wet, skyline, seoul] = await Promise.all([
+    loadCity(courseId), createWetMaterials(courseId), createSkyline(courseId), courseId === 'gwanghwamun' ? Promise.all([createMountains(courseId), createLandmarks()]) : null,
+  ]);
+  const rooms = await dressCity(courseId, city, course);
+  const dress = await createDress(courseId, course, wet.lettering, rooms);
   onProgress(0.82);
   await rest(renderer);
 
@@ -125,15 +143,16 @@ export async function createStage({ renderer, camera, course, state, onProgress 
     if (MIRRORED.includes(name)) object.layers.enable(REFLECTED);
     // 막은 길의 벽은 dress의 바리케이드가 대신한다.
     if (name === 'barrier') object.visible = false;
-    if (['road', 'carriageway', 'sidewalk', 'ground', 'far_ground'].includes(name)) ground.push(object);
+    if (['road', 'carriageway', 'sidewalk', 'ground', 'lawn', 'far_ground'].includes(name)) ground.push(object);
   });
 
   scene.fog = new THREE.FogExp2('#1a151f', 0.0011);
   scene.background = null;
   scene.add(city.root, dress.root, createSky(), skyline);
+  if (seoul) scene.add(...seoul);
 
   scene.updateMatrixWorld(true);
-  bakeLightMap(renderer, course, ground, dress.lights);
+  await bakeLightMap(renderer, course, ground, dress.lights);
 
   renderer.setClearColor('#0c0a14', 1);
   for (const [i, texture] of loadedTextures.entries()) {
@@ -170,7 +189,7 @@ export async function createStage({ renderer, camera, course, state, onProgress 
           material.transparent = true;
           material.depthWrite = false;
         }
-        if (material.name === 'paint') lightByNight(material, CAR_PAINT);
+        if (material.name === 'paint') lightByNight(material, courseId === 'gwanghwamun' ? SEOUL_PAINT : CAR_PAINT);
         else if (material.name === 'tire') lightByNight(material, TIRE);
         else lightByNight(material, {
           key: material.name === 'badge' ? 'car-badge' : 'car', street: 0.3,

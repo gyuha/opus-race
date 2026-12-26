@@ -71,7 +71,7 @@ async function init(regions: Regions, occluded: boolean) {
   const player = state.vehicles[state.playerIndex];
   const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector<HTMLCanvasElement>('#view')!, antialias: true });
   const camera = new THREE.PerspectiveCamera(60, WIDTH / HEIGHT, 0.1, 3000);
-  const stage = await createStage({ renderer, camera, course, state, onProgress: () => {} });
+  const stage = await createStage({ renderer, camera, courseId: 'shibuya', course, state, onProgress: () => {} });
   const car = await VehicleModel.load(CAR, player.color);
   stage.scene.add(car.object);
   stage.resize(WIDTH, HEIGHT);

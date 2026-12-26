@@ -52,7 +52,7 @@ async function measure(vehicle: string, scale: number, uncapped: boolean, off?: 
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript((off) => { (window as any).__off = off ? { [off]: true } : {}; }, off);
-    await page.goto(`${url}?qa=1&seed=1&autopilot=1&vehicle=${vehicle}${off === 'hud' ? '&hud=0' : ''}`);
+    await page.goto(`${url}?qa=1&seed=1&course=shibuya&autopilot=1&vehicle=${vehicle}${off === 'hud' ? '&hud=0' : ''}`);
     await page.waitForFunction(() => window.__qa, undefined, { timeout: 120_000 });
     await page.evaluate(() => window.__qa!.ready);
     await page.waitForTimeout(2000);
