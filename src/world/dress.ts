@@ -6,7 +6,7 @@ import { download } from './download';
 import { ROOM_GLSL } from './facade';
 import { BAND, lightByNight, loadTexture, night, REFLECTED, rest } from './night';
 import { createTrains } from './trains';
-import { ginkgoGeometry, treeGeometry, treeMaterial } from './trees';
+import { seoulTree, treeGeometry, treeMaterial } from './trees';
 
 /** public/data/dress.json. tools/city/dress.py가 만든다. 배열은 모두 한 줄로 편 것이고 yaw는 앞(+Z)이 (sin, cos)을 향하는 각도다. */
 interface Dress {
@@ -40,6 +40,8 @@ interface Dress {
   zelkovas: number[];
   /** 광화문 코스의 은행나무 */
   ginkgos?: number[];
+  /** 서울의 소나무. 이 줄이 있으면 trees는 느티나무와 플라타너스다. */
+  pines?: number[];
   /** 모형에 붙은 투광등이 지면에 주는 빛. Lights와 같은 줄이다. */
   floods?: number[];
 }
@@ -443,13 +445,18 @@ const clearMaterial = () => lightByNight(new THREE.MeshStandardMaterial({ side: 
   vertexHead: 'attribute vec4 color;\nuniform float uTime;\nvarying vec3 vStair;\nflat varying vec3 vAcross;\nflat varying vec3 vOut;\nflat varying float vJet;',
   vertexMain: `vStair = position; vAcross = instanceMatrix[0].xyz; vOut = instanceMatrix[2].xyz;
     // 정점 색이 검으면 바닥분수의 물줄기다. 물결처럼 차례로 솟는다.
-    vJet = color.r < .5 ? .55 + 1.25 * pow(.5 + .5 * sin(uTime * 1.3 + instanceMatrix[3].x * .5 + instanceMatrix[3].z * .33), 1.5) : 0.;
+    vJet = color.g > .5 && color.r < .5 ? -1. : color.r < .5 ? .55 + 1.25 * pow(.5 + .5 * sin(uTime * 1.3 + instanceMatrix[3].x * .5 + instanceMatrix[3].z * .33), 1.5) : 0.;
     if (vJet > 0.) transformed.y *= vJet;`,
   fragmentHead: `varying vec3 vStair;\nflat varying vec3 vAcross;\nflat varying vec3 vOut;\nflat varying float vJet;\n${BAND}`,
   surface: /* glsl */ `
     vec3 view = normalize(vNightPosition - cameraPosition);
     diffuseColor.rgb = vec3(.02, .024, .024);
-    if (vJet > 0.) {
+    if (vJet < 0.) { // 하늘로 쏘는 빛기둥. 가운데가 밝고 위로 사라진다
+      float r = length(vStair.xz) / (.1 + .4 * vStair.y / 70.), up = vStair.y / 70.;
+      diffuseColor = vec4(vec3(0.), .06 * exp(-r * r * 3.) * pow(1. - up, 1.6) * smoothstep(0., .01, up));
+      nightGlow = vec3(.62, .74, 1.) * 1.1;
+      nightRoughness = 1.;
+    } else if (vJet > 0.) {
       float h = vStair.y, r = length(vStair.xz) / .22;
       float drops = noise(vec2(r * 5. + vNightPosition.x * 7., h * vJet * 9. - uTime * 7.)) * .6 + noise(vec2(r * 13., h * vJet * 23. - uTime * 11. + vNightPosition.z)) * .4;
       float wide = mix(.20, .62, h * h), body = smoothstep(wide, wide * .25, r) * smoothstep(1., .8, h + .25 * r);
@@ -694,11 +701,11 @@ export async function createDress(id: CourseId, course: CourseData, lettering: T
   const mirrored = new Set(['taxi', 'barricade', 'signal_go', 'gantry', 'tube', 'hoarding', 'mast', 'barrier_orange', 'barrier_white', 'warning', 'subway']);
   for (const [name, list] of Object.entries(dress.props)) {
     const spots = rows(list, 5).map(([x, y, z, yaw, scale]) => ({ x, y, z, matrix: matrixAt(x, y, z, yaw, scale) }));
-    scatter(new Scatter(props.get(name)!, name === 'subway_glass' || name === 'jet' ? clear : material, spots, 0, reach[name] ?? 420), name, mirrored.has(name));
+    scatter(new Scatter(props.get(name)!, name === 'subway_glass' || name === 'jet' || name === 'skybeam' ? clear : material, spots, 0, reach[name] ?? 420), name, mirrored.has(name));
     if (name === 'tube') {
       for (const [x, y, z] of rows(list, 5)) lights.push(x, y + 4.4, z, 0, 0, 0, 70, 74, 76, 1);
     }
-    if (name === 'lamp') {
+    if (name === 'lamp' || name === 'lamp_arm') {
       for (const [x, y, z, yaw] of rows(list, 5)) lights.push(x + Math.sin(yaw) * 2.2, y + 8.6, z + Math.cos(yaw) * 2.2, 0, 0, 0, 340, 282, 208, 1);
     }
   }
@@ -713,11 +720,15 @@ export async function createDress(id: CourseId, course: CourseData, lettering: T
     scatter(new Scatter(simple, leafy, spots, 0, 60), `${name}_mirrored`).layers.set(REFLECTED);
     scatter(new Scatter(simple, leafy, spots, 60, 450), `${name}_far`);
   };
-  plant('trees', dress.trees, treeGeometry(270, 1.4), treeGeometry(80, 2.4));
-  // 느티나무는 1.5배 넘게 키우므로 잎 판을 잘게 나눈다.
-  plant('zelkovas', dress.zelkovas, treeGeometry(520, 1.05, 5), treeGeometry(130, 1.9, 5));
-
-  if (dress.ginkgos) plant('ginkgos', dress.ginkgos, ginkgoGeometry(260, 1.25), ginkgoGeometry(80, 2.1));
+  if (dress.pines) {
+    plant('broad', dress.trees, seoulTree('broad', 330, 1.25), seoulTree('broad', 95, 2.2));
+    plant('ginkgos', dress.ginkgos!, seoulTree('ginkgo', 280, 1.1), seoulTree('ginkgo', 85, 1.9));
+    plant('pines', dress.pines, seoulTree('pine', 240, 1.3), seoulTree('pine', 75, 2.2));
+  } else {
+    plant('trees', dress.trees, treeGeometry(270, 1.4), treeGeometry(80, 2.4));
+    // 느티나무는 1.5배 넘게 키우므로 잎 판을 잘게 나눈다.
+    plant('zelkovas', dress.zelkovas, treeGeometry(520, 1.05, 5), treeGeometry(130, 1.9, 5));
+  }
 
   const trains = id === 'shibuya' ? createTrains(props.get('train')!, material) : null;
   if (trains) root.add(trains.mesh);
@@ -843,7 +854,7 @@ export async function createDress(id: CourseId, course: CourseData, lettering: T
   const strolls = crowds.reduce((sum, c) => sum + c.mesh.instanceMatrix.count, 0);
   const walkUmbrellas = [nearUmbrella, farUmbrella].map((shape) => new THREE.InstancedMesh(shape, vinyl, strolls));
   walkUmbrellas.forEach((mesh, i) => add(root, mesh, `walking_umbrellas${i}`));
-  const lamps = rows(dress.props.lamp, 5);
+  const lamps = rows([...dress.props.lamp, ...(dress.props.lamp_arm ?? [])], 5);
   const shades = new THREE.InstancedMesh(footprint, shade, lamps.length + strolls);
   lamps.forEach(([x, y, z, yaw], i) => shades.setMatrixAt(i, new THREE.Matrix4().makeScale(2.4, 2.4, 2.4).setPosition(x + Math.sin(yaw) * 2.2, y + 8.6, z + Math.cos(yaw) * 2.2)));
   add(root, shades, 'walking_shades', false);

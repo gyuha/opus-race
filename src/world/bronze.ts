@@ -18,9 +18,9 @@ function loadMaps(name: string): Promise<THREE.Texture[]> {
   return Promise.all(['c', 'n', 'm'].map((kind) => loadTexture(`${name}_${kind}.webp`, { srgb: kind === 'c', folder: 'data/gwanghwamun' })));
 }
 
-function createBronze([map, normalMap, surface]: THREE.Texture[], lamps: Floodlight[]): THREE.MeshStandardMaterial {
+function createBronze([map, normalMap, surface]: THREE.Texture[], lamps: Floodlight[], color = 0xffffff): THREE.MeshStandardMaterial {
   const at = lamps.map((lamp) => new THREE.Vector3(...lamp.at));
-  return lightByNight(new THREE.MeshStandardMaterial({ map, normalMap, aoMap: surface, roughnessMap: surface, metalnessMap: surface, roughness: 0.78, metalness: 1 }), {
+  return lightByNight(new THREE.MeshStandardMaterial({ color, map, normalMap, aoMap: surface, roughnessMap: surface, metalnessMap: surface, roughness: 0.78, metalness: 1 }), {
     key: 'bronze',
     street: 0.4,
     uniforms: {
@@ -57,9 +57,10 @@ export async function dressStatues(scene: THREE.Object3D): Promise<void> {
     mesh.layers.enable(REFLECTED);
   }
   for (const [name, maps] of Object.entries({ admiral, king })) {
+    const tone = name === 'admiral' ? 0xb4c8d8 : 0xffeec8; // 이순신상은 짙은 청동, 세종대왕상은 밝은 황금빛 갈색 청동이다
     const [near, far, plates] = ['near', 'far', 'plates'].map((part) => scene.getObjectByName(`${name}_${part}`) as THREE.Mesh);
-    near.material = far.material = createBronze(maps, near.userData.lamps);
-    plates.material = createBronze(relief, plates.userData.lamps);
+    near.material = far.material = createBronze(maps, near.userData.lamps, tone);
+    plates.material = createBronze(relief, plates.userData.lamps, tone);
     for (const mesh of [near, far, plates]) mesh.layers.enable(REFLECTED);
     const statue = new THREE.LOD();
     statue.position.copy(near.position);

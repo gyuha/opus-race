@@ -205,12 +205,15 @@ def sprites():
     for i, c in enumerate('門化光'):
         write(d, (190 + i * 260, 158), c, 'serif', 215, '#e2b14e', 900)
     out['hyeonpan'] = im.resize((680, 249), Image.LANCZOS)
-    im = Image.new('RGBA', (900, 330), '#1c1512')
-    d = ImageDraw.Draw(im)
-    d.rectangle((0, 0, 899, 329), outline='#5d2015', width=34)
-    for i, c in enumerate('門漢大'):
-        write(d, (190 + i * 260, 158), c, 'serif', 215, '#f1ede2', 900)
-    out['daehanmun'] = im.resize((448, 164), Image.LANCZOS)
+    out['council'] = tall('서울특별시의회', '#d9cfb8', '#2c6a57', 'serif')
+    for key, text, ground, ink in (('daehanmun', '門漢大', '#e9e2d0', '#15120f'), ('bosingak', '閣信普', '#1c1512', '#e2b14e'), ('bijeon', '殿碑念紀', '#1c1512', '#f1ede2')):
+        wide = 120 + len(text) * 260
+        im = Image.new('RGBA', (wide, 330), ground)
+        d = ImageDraw.Draw(im)
+        d.rectangle((0, 0, wide - 1, 329), outline='#5d2015', width=34)
+        for i, c in enumerate(text):
+            write(d, (190 + i * 260, 158), c, 'serif', 215, ink, 900)
+        out[key] = im.resize((wide * 164 // 330, 164), Image.LANCZOS)
     for key, line, color, k, e in (('subway', '5', '#7b4ba0', '광화문역', 'Gwanghwamun Stn.'), ('sub_anguk', '3', '#e06a10', '안국역', 'Anguk Stn.'), ('sub_jonggak', '1', '#0d3f95', '종각역', 'Jonggak Stn.'),
                                    ('sub_euljiro', '2', '#1f9a48', '을지로입구역', 'Euljiro 1(il)-ga Stn.'), ('sub_cityhall', '1', '#0d3f95', '시청역', 'City Hall Stn.')):
         im, d = board(560, 150, '#f3f3ef', None)
@@ -275,9 +278,15 @@ def sprites():
         out[f'ban_{i}'] = im.resize((160, 480), Image.LANCZOS)
     # 노면 글자: 흰 칠. 멀리서 보이게 길이로 늘려 칠하므로 여기서는 납작하다.
     im, d = clear(300, 300)
-    d.ellipse((14, 14, 286, 286), outline='white', width=22)
-    write(d, (150, 146), '50', 'sans', 165, 'white', 800)
+    write(d, (150, 146), '50', 'sans', 235, 'white', 800)
     out['p_50'] = im
+    im, d = clear(300, 300)
+    write(d, (150, 146), '30', 'sans', 235, 'white', 800)
+    out['p_30'] = im
+    im, d = clear(300, 300)                                  # 가로변 버스전용차로: 07:00부터 21:00까지
+    for y, text in ((48, '07:00'), (146, '21:00'), (246, '버스전용')):
+        write(d, (150, y), text, 'sans', 88 if y < 200 else 76, 'white', 800)
+    out['p_bus'] = im
     im, d = clear(160, 300)
     d.polygon([(80, 10), (150, 150), (80, 290), (10, 150)], outline='white', width=22)
     out['p_diamond'] = im

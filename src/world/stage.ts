@@ -182,6 +182,15 @@ export async function createStage({ renderer, camera, courseId, course, state, o
 
   const reflections = new GroundReflection(course);
   const post = new Post();
+  if (seoul) {
+    // 후처리 셰이더 셋을 첫 프레임에 한꺼번에 만들면 화면이 멈춘다. 불러오는 화면 뒤에서 하나씩 만든다.
+    for (const [quad, target] of [[post['down'], post.scene], [post['up'], post.scene], [post['grade'], null]] as const) {
+      renderer.setRenderTarget(target);
+      quad.render(renderer);
+      await rest(renderer);
+    }
+    renderer.setRenderTarget(null);
+  }
   const spray = createSpray();
   scene.add(spray.mesh);
 

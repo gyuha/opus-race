@@ -1,0 +1,1174 @@
+{
+ "evidenceRoot": ".cache/real (git 제외)",
+ "buildings": [
+  {
+   "rank": 1,
+   "id": "osm_way_233593619",
+   "name": "더플라자호텔",
+   "share": 0.04218887913023226,
+   "height": 87.0,
+   "heightSource": "OSM height",
+   "shape": "얇고 긴 직사각 판상형 한 덩어리. 평지붕, 물러난 단 없음",
+   "wall": "회베이지색 알루미늄 패널. 2025년 흐린 날 사진에서는 중간 밝기의 회갈색, 2014년 순광에서는 밝은 베이지. 갈색 가로 띠 아님",
+   "windows": "같은 크기의 튀어나온 다각형(모 깎은) 창 유닛이 촘촘한 격자",
+   "topAndBase": "저층부는 짙은 유리와 녹색·검은 띠, 아래에 물결·아치 무늬 기단. 그 위에 객실 격자",
+   "evidence": [
+    "cat/plaza_hotel/2025_00.jpg",
+    "cat/plaza_hotel/2014_02.jpg",
+    "cat/plaza_hotel/2015_01.jpg"
+   ],
+   "identifiedBy": "서울광장 남쪽에서 정면으로 찍힘. 이웃 한화빌딩",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 2,
+   "id": "osm_way_358297322",
+   "name": "신한은행",
+   "share": 0.029725173731114666,
+   "height": null,
+   "heightSource": "OSM 층수 13(미터 값 없음). world 조사: 기록 18F·66.7 m, 등기 6F·13F 두 부분. 층수는 사진 비례로 판단",
+   "shape": "굽은 모서리의 낮은 기단(3층 안팎) 위에 판상 유리 탑",
+   "wall": "탑은 짙은 파란 반사 유리, 기단은 흰 석재",
+   "windows": "탑은 유리 커튼월(가는 층·세로 분할)",
+   "topAndBase": "평지붕 위 작은 흰 옥탑. 기단 위 2개 층은 촘촘한 흰 열주, 1층은 어두운 유리",
+   "evidence": [
+    "misc2/sh2016.jpg"
+   ],
+   "identifiedBy": "간판과 네거리 모서리 모양. 2016년 기사 사진이라 이후 변화는 확인 못함(재건축은 계획 단계) 사진 오른쪽 뒤의 녹회색 동은 옥상 글자가 대일빌딩이라 이 건물이 아니다(2026-12-27 정정)",
+   "confidence": "medium",
+   "unknown": []
+  },
+  {
+   "rank": 3,
+   "id": "osm_way_840120858",
+   "name": "센트로폴리스빌딩 A",
+   "share": 0.029650457988456308,
+   "height": 120.0,
+   "heightSource": "OSM height",
+   "shape": "두 탑이 비스듬히 붙은 26층 쌍둥이(A·B). 평지붕, 높이 114 m(서울경제 2020-08-12). 옆면 중간 위쪽에 가로로 길게 파인 홈, 모서리에 한 겹 튀어나온 얇은 판",
+   "wall": "짙은 회색 금속 격자 틀에 푸른 회색 유리",
+   "windows": "작은 세로 직사각 창이 층마다 어긋나게 촘촘한 격자. 가로 띠 없음",
+   "topAndBase": "맨 위까지 같은 격자(꼭대기 한 줄은 뚫린 틀). 아래 5층은 적회색 화강석 기단 건물, 앞에 유리 상자 로비",
+   "evidence": [
+    "centropolis/r1.jpg",
+    "centropolis/r2.jpg",
+    "centropolis/r4.jpg",
+    "centropolis/r5.jpg",
+    "office/공평동5-1센트로폴리스-a동.jpg"
+   ],
+   "identifiedBy": "설계사무소 사진, 지번 공평동 5-1",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 4,
+   "id": "osm_way_223418692",
+   "name": "서울특별시의회",
+   "share": 0.027884303841811627,
+   "height": null,
+   "heightSource": "없음",
+   "shape": "3~4층 낮은 날개동이 꺾여 붙고 모서리에 가늘고 높은 시계탑(9~10층 높이)",
+   "wall": "크림색·흰색 석재(도장)",
+   "windows": "작은 세로창이 규칙 배열. 탑에는 긴 세로 홈 3줄",
+   "topAndBase": "탑 꼭대기는 평평한 계단형, 시의회 표지가 세로로. 정문 위 검은 캐노피",
+   "evidence": [
+    "cat/council/2013_01.jpg",
+    "cat/council/2015_00.jpg",
+    "cat/council/2009_04.jpg"
+   ],
+   "identifiedBy": "현판 \"서울특별시의회\", 뒤에 코리아나호텔",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 5,
+   "id": "osm_way_141957176",
+   "name": "KT광화문빌딩 West",
+   "share": 0.027141646001341488,
+   "height": 59.39,
+   "heightSource": "OSM height",
+   "shape": "직사각 판상형 15층, 평지붕(2025년 8월 리모델링 입주)",
+   "wall": "은색 금속 세로 핀. 1차의 베이지 석재(2016년 이전)는 옛 모습",
+   "windows": "가는 세로 핀이 촘촘, 남쪽 일부는 짙은 유리 띠",
+   "topAndBase": "평평한 꼭대기. 외벽 미디어 화면(광고라 제외)",
+   "evidence": [
+    "course/0300_2024_009.jpg"
+   ],
+   "identifiedBy": "교보생명 바로 북쪽, 세종대로 동쪽",
+   "confidence": "medium",
+   "unknown": []
+  },
+  {
+   "rank": 6,
+   "id": "osm_way_141957172",
+   "name": "교보생명빌딩",
+   "share": 0.026223978872558135,
+   "height": 87.1,
+   "heightSource": "OSM height",
+   "shape": "20층 넘는 큰 직사각 탑. 평지붕",
+   "wall": "황갈색 석재 띠와 짙은 유리(해 방향에 따라 청동색)",
+   "windows": "층마다 긴 가로창 띠",
+   "topAndBase": "저층부는 열주와 유리",
+   "evidence": [
+    "course/0300_2018_020.jpg",
+    "course/0300_2024_009.jpg",
+    "course/0750_2013_048.jpg"
+   ],
+   "identifiedBy": "세종대로사거리 북동 모서리",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 7,
+   "id": "osm_way_233592424",
+   "name": "롯데백화점",
+   "share": 0.02508965778642532,
+   "height": null,
+   "heightSource": "OSM height 147은 사진과 어긋남(호텔 탑 값으로 보임)",
+   "shape": "저층(대략 10~15층)의 넓은 상업 건물. 고층 탑은 뒤의 롯데호텔이며 백화점이 아니다",
+   "wall": "베이지·회색 석재와 유리, 외벽 대형 광고면",
+   "windows": "창이 적은 막힌 벽이 대부분",
+   "topAndBase": "저층부에 진열창과 조명",
+   "evidence": [
+    "a1_namdaemunro/7.jpg",
+    "cat/lotte_dept/2016_05.jpg"
+   ],
+   "identifiedBy": "을지로입구 교차로 야경에서 LOTTE HOTEL 탑 앞의 낮은 건물",
+   "confidence": "medium",
+   "unknown": [
+    "height(정확한 층수)"
+   ]
+  },
+  {
+   "rank": 8,
+   "id": "osm_way_223166193",
+   "name": "동아일보사",
+   "share": 0.024176349914283874,
+   "height": 103.0,
+   "heightSource": "OSM height",
+   "shape": "둥근 원통 모서리가 있는 20층 탑(원통형 유리 몸통)",
+   "wall": "밝은 유리. 층마다 흰 고리 모양 차양(2024년 사진에 색 패널 없음)",
+   "windows": "원통을 두르는 가로 띠",
+   "topAndBase": "꼭대기에 원통 왕관, 아래는 유리 저층부",
+   "evidence": [
+    "course/0300_2024_010.jpg",
+    "course/0300_2024_015.jpg",
+    "office/서린동159-1동아미디어센터.jpg"
+   ],
+   "identifiedBy": "\"東亞日報\"·\"채널A\" 표지, 일민미술관 뒤",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 9,
+   "id": "osm_way_141957167",
+   "name": "영풍빌딩",
+   "share": 0.023707522913977323,
+   "height": 88.0,
+   "heightSource": "OSM height",
+   "shape": "23층 직사각 탑, 평지붕. 모서리가 계단처럼 한 번 꺾인 평면",
+   "wall": "적갈색 화강석",
+   "windows": "작은 네모 창이 한 면에 10열 안팎, 전 층 같은 간격",
+   "topAndBase": "맨 위는 창 없는 얇은 갓돌, 아래 정면에 짙은 현관",
+   "evidence": [
+    "office/서린동33영풍빌딩.jpg",
+    "misc/yp1.jpg",
+    "misc/yp2.jpg"
+   ],
+   "identifiedBy": "지번 서린동 33, 광교 네거리 사진",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 10,
+   "id": "osm_relation_10757525",
+   "name": "서울도서관",
+   "share": 0.021703262505352233,
+   "height": 30.0,
+   "heightSource": "OSM height",
+   "shape": "4층 석조 관공서. 가운데 시계탑(작은 돔)과 좌우 날개. 뒤에 유리 신청사가 파도처럼 덮음",
+   "wall": "회색 화강석",
+   "windows": "높은 세로창이 좁은 간격으로 반복",
+   "topAndBase": "아치 없는 직사각 정문과 계단, 가운데 탑과 현수막 자리",
+   "evidence": [
+    "10_seoul_library/7.jpg",
+    "course/2850_2019_115.jpg",
+    "course/2850_2024_111.jpg"
+   ],
+   "identifiedBy": "\"서울도서관\" 현판, 서울광장 북쪽",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 11,
+   "id": "osm_way_400821755",
+   "name": null,
+   "share": 0.0214557968657454,
+   "height": null,
+   "heightSource": "없음",
+   "shape": null,
+   "wall": null,
+   "windows": null,
+   "topAndBase": null,
+   "evidence": [],
+   "identifiedBy": null,
+   "confidence": "unknown",
+   "unknown": [
+    "shape",
+    "wall",
+    "windows",
+    "topAndBase"
+   ]
+  },
+  {
+   "rank": 12,
+   "id": "osm_way_142096704",
+   "name": "DGB금융센터",
+   "share": 0.019172005952373866,
+   "height": 68.0,
+   "heightSource": "OSM height",
+   "shape": "17층(지상) 직사각 탑, 모서리를 모 깎음",
+   "wall": "밝은 베이지 석재 격자",
+   "windows": "녹청색 유리의 네모 창이 규칙적인 격자",
+   "topAndBase": "꼭대기에 세로 기둥이 솟은 톱니 모양 관, 아래 2~3층은 통유리",
+   "evidence": [
+    "office/다동85im금융센터.jpg"
+   ],
+   "identifiedBy": "남대문로 125 = 다동 85",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 13,
+   "id": "osm_way_446597148",
+   "name": "트윈트리타워 A동",
+   "share": 0.01751546866382878,
+   "height": 64.0,
+   "heightSource": "OSM height",
+   "shape": "물결치듯 굽은 평면의 유리 탑(쌍둥이 중 서쪽)",
+   "wall": "짙은 청회색 유리",
+   "windows": "층 경계의 가는 가로선",
+   "topAndBase": "평평한 꼭대기, 저층부도 유리",
+   "evidence": [
+    "course/1200_2016_066.jpg"
+   ],
+   "identifiedBy": "동십자각 바로 동쪽",
+   "confidence": "medium",
+   "unknown": []
+  },
+  {
+   "rank": 14,
+   "id": "osm_way_355644303",
+   "name": "동덕빌딩",
+   "share": 0.017260668901555903,
+   "height": 54.0,
+   "heightSource": "OSM height",
+   "shape": "13층(지상) 직사각 탑, 평지붕",
+   "wall": "밝은 회색 패널 띠",
+   "windows": "푸른 유리의 가로 띠 창이 층마다",
+   "topAndBase": "평평한 꼭대기(간판 제외), 저층은 가로수에 가림",
+   "evidence": [
+    "office/관훈동151-8동덕빌딩.jpg"
+   ],
+   "identifiedBy": "우정국로 68 = 관훈동 151-8",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 15,
+   "id": "osm_way_772209894",
+   "name": "나인트리 프리미어 호텔 인사동",
+   "share": 0.016911101717462823,
+   "height": 45.0,
+   "heightSource": "OSM height",
+   "shape": "조금씩 어긋나게 겹친 상자 여러 개, 13~14층",
+   "wall": "미색 불투명 유리 상자, 사이는 짙은 유리·석재",
+   "windows": "가는 층 줄눈과 넓은 가로 홈",
+   "topAndBase": "1~2층 어두운 기둥 필로티, 입구에 적갈색 금속 격자",
+   "evidence": [
+    "misc2/nine0.jpg",
+    "misc2/nine3.jpg"
+   ],
+   "identifiedBy": "호텔 간판(nine3에 INSADONG 표기), OSM 이름과 일치",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 16,
+   "id": "osm_way_223158459",
+   "name": "제일은행빌딩",
+   "share": 0.016707809037682597,
+   "height": 99.0,
+   "heightSource": "OSM height",
+   "shape": "22층(지상) 넓은 직사각 탑, 평지붕. 앞에 모 깎인 팔각 저층 건물(약 5층)",
+   "wall": "크림색 석재 틀",
+   "windows": "폭 좁은 청록 유리 세로 띠가 14개 안팎, 사이에 석재 기둥. 옆면은 짙은 유리 세로 띠",
+   "topAndBase": "꼭대기는 창 없는 석재 띠(간판 제외). 저층은 크림색 석재 팔각 기단과 짙은 녹색 유리",
+   "evidence": [
+    "office/공평동100sc은행-본점빌딩.jpg",
+    "cat/sc/2017_00.jpg",
+    "misc/yp1.jpg"
+   ],
+   "identifiedBy": "종로 47 = 공평동 100, 간판",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 17,
+   "id": "osm_way_233593620",
+   "name": "삼성빌딩",
+   "share": 0.016333162235877986,
+   "height": null,
+   "heightSource": "OSM 층수 10(미터 값 없음)",
+   "shape": "14층(지상) 직사각 건물, 옥상에 작은 원통 탑",
+   "wall": "흰색·밝은 회색 석재 틀",
+   "windows": "가로로 긴 창이 층마다, 틀 안쪽에 들어가 있음",
+   "topAndBase": "아래는 짙은 필로티 기둥, 위는 틀이 액자처럼 두름",
+   "evidence": [
+    "office/을지로1가50삼성화재삼성빌딩.jpg"
+   ],
+   "identifiedBy": "을지로 19 = 을지로1가 50",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 18,
+   "id": "osm_way_233593617",
+   "name": "한국 프레스센터",
+   "share": 0.016274419251696714,
+   "height": null,
+   "heightSource": "OSM 층수 21(미터 값 없음)",
+   "shape": "21층 안팎의 흰 직사각 탑",
+   "wall": "흰색·밝은 석재",
+   "windows": "짙은 세로 띠창이 나란히",
+   "topAndBase": "꼭대기에 옥탑과 간판(상표는 제외)",
+   "evidence": [
+    "course/0300_2024_011.jpg",
+    "course/2850_2019_115.jpg",
+    "course/2850_2024_111.jpg"
+   ],
+   "identifiedBy": "\"서울신문\"·kobaco 표지, 서울광장 북쪽 뒤",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 19,
+   "id": "osm_way_233593621",
+   "name": null,
+   "share": 0.01579926599857101,
+   "height": 67.0,
+   "heightSource": "OSM height",
+   "shape": "21층 탑. 모서리가 여러 번 꺾인 톱니 평면, 꼭대기가 계단식. 다른 면(hana2023 왼쪽): 위가 계단처럼 좁아지고 아래 유리 현관, 분홍갈색 가로 띠",
+   "wall": "적갈색(분홍빛 화강석)과 짙은 갈색 유리",
+   "windows": "가로 띠 창과 석재 띠가 번갈아, 동쪽 면은 통짜 짙은 유리",
+   "topAndBase": "계단식으로 좁아지는 평지붕, 저층은 가로수에 가림",
+   "evidence": [
+    "office/을지로1가87더존을지빌딩.jpg",
+    "misc2/hana2023.jpg"
+   ],
+   "identifiedBy": "을지로 29. hana2023 왼쪽은 \"부영\" 표기(2019년 8월 더존 매각 전 모습)",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 20,
+   "id": "osm_way_431428106",
+   "name": "서울다동우편취급국",
+   "share": 0.015173649828154211,
+   "height": null,
+   "heightSource": "OSM 층수 15(미터 값 없음)",
+   "shape": "15층(지상) 직사각 탑, 평지붕",
+   "wall": "베이지 석재의 큰 액자 틀",
+   "windows": "틀 안 전체가 짙은 푸른 유리 커튼월, 옆면은 좁은 세로 창 띠",
+   "topAndBase": "석재 액자가 꼭대기를 막음, 저층은 높은 현관",
+   "evidence": [
+    "office/다동88동아빌딩.jpg"
+   ],
+   "identifiedBy": "남대문로 117 = 다동 88(OSM의 우편취급국 이름은 입점 시설)",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 21,
+   "id": "osm_way_518561379",
+   "name": "울지한국빌딩",
+   "share": 0.014859808777300785,
+   "height": 96.0,
+   "heightSource": "OSM height",
+   "shape": "20층(지상) 좁은 탑. 위 모서리가 둥글고 위로 갈수록 약간 좁아 보임",
+   "wall": "회색 화강석 테두리",
+   "windows": "테두리 안은 푸른 유리의 가로 띠",
+   "topAndBase": "둥근 석재 머리, 중상부에 큰 전광판(제외), 저층 상가 간판 띠",
+   "evidence": [
+    "office/을지로2가198을지한국빌딩.jpg"
+   ],
+   "identifiedBy": "을지로 50 = 을지로2가 198",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 22,
+   "id": "osm_way_377289798",
+   "name": "호텔코리아나",
+   "share": 0.014428038435076673,
+   "height": 84.0,
+   "heightSource": "OSM height",
+   "shape": "가늘고 긴 탑, 모서리 모따기. 23층",
+   "wall": "흰색·밝은 회색 패널",
+   "windows": "청회색 가로 유리 띠",
+   "topAndBase": "꼭대기 평평, 간판(제외)",
+   "evidence": [
+    "cat/council/2015_00.jpg",
+    "course/2850_2024_108.jpg",
+    "course/2850_2014_136.jpg"
+   ],
+   "identifiedBy": "\"KOREANA HOTEL\" 표지, 시의회 탑 뒤",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 23,
+   "id": "osm_way_233593644",
+   "name": "프레지던트호텔",
+   "share": 0.0136211879826065,
+   "height": 90.0,
+   "heightSource": "OSM height",
+   "shape": "넓은 곡면 저층 덩어리 위에 얇은 직사각 탑",
+   "wall": "저층은 베이지색 격자 구멍 스크린, 탑은 흰 골조와 갈색 벽돌",
+   "windows": "탑은 작은 창의 촘촘한 격자",
+   "topAndBase": "저층 곡면 스크린과 1층 점포, 탑 꼭대기에 유리층",
+   "evidence": [
+    "qa/23_0.jpg"
+   ],
+   "identifiedBy": "\"PRESIDENT\" 표기",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 24,
+   "id": "osm_way_233593639",
+   "name": null,
+   "share": 0.012305568909623256,
+   "height": null,
+   "heightSource": "OSM 층수 4(미터 값 없음)",
+   "shape": null,
+   "wall": null,
+   "windows": null,
+   "topAndBase": null,
+   "evidence": [],
+   "identifiedBy": null,
+   "confidence": "unknown",
+   "unknown": [
+    "shape",
+    "wall",
+    "windows",
+    "topAndBase"
+   ]
+  },
+  {
+   "rank": 25,
+   "id": "osm_way_1206228046",
+   "name": "종로타워",
+   "share": 0.012060629714998312,
+   "height": 133.0,
+   "heightSource": "OSM height",
+   "shape": "원형 평면의 몸통, 세 개의 트러스 기둥, 위에 뚫린 빈 층과 떠 있는 원반(고리)",
+   "wall": "녹색·청색 유리와 은색 트러스",
+   "windows": "층마다 가로 띠",
+   "topAndBase": "꼭대기 원반, 몸통 중간의 테라스 단",
+   "evidence": [
+    "course/2250_2013_103.jpg",
+    "course/2100_2018_098.jpg"
+   ],
+   "identifiedBy": "형태가 유일함",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 26,
+   "id": "osm_way_142096705",
+   "name": "광화문빌딩",
+   "share": 0.011802854479373041,
+   "height": 85.0,
+   "heightSource": "OSM height",
+   "shape": "직사각 판상형 19층",
+   "wall": "밝은 베이지",
+   "windows": "층마다 가로창 띠와 벽 띠",
+   "topAndBase": "평지붕과 옥탑, 저층부 유리",
+   "evidence": [
+    "course/0150_2020_004.jpg"
+   ],
+   "identifiedBy": "세종대로사거리 남서 모서리",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 27,
+   "id": "osm_way_141957171",
+   "name": "대한민국역사박물관",
+   "share": 0.01135116161874432,
+   "height": 32.0,
+   "heightSource": "OSM height",
+   "shape": "8층 직사각 상자. 앞으로 튀어나온 큰 막힌 면(미디어월)과 물러난 최상층",
+   "wall": "옅은 녹백색 유리 루버",
+   "windows": "가로 루버가 촘촘. 창 격자가 아님",
+   "topAndBase": "대형 검은 스크린 면, 필로티형 입구",
+   "evidence": [
+    "course/0750_2024_036.jpg"
+   ],
+   "identifiedBy": "\"대한민국역사박물관\" 표지(0750_2026_034)",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 28,
+   "id": "osm_way_446597149",
+   "name": "트윈트리타워 B동",
+   "share": 0.011093141516625434,
+   "height": 61.0,
+   "heightSource": "OSM height",
+   "shape": "17층(지상) 물결처럼 휜 유리 탑 두 조각(A동과 짝)",
+   "wall": "푸른 회색 유리",
+   "windows": "촘촘한 가로 줄, 세로 분절",
+   "topAndBase": "곡면 평지붕, 저층까지 유리",
+   "evidence": [
+    "office/중학동14트윈트리타워-b.jpg",
+    "misc/z_2.jpg"
+   ],
+   "identifiedBy": "율곡로 6",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 29,
+   "id": "osm_way_117914845",
+   "name": "롯데호텔서울",
+   "share": 0.010579693853561374,
+   "height": 150.0,
+   "heightSource": "OSM height",
+   "shape": "아주 높은 판상형 탑 두 개(본관·신관)와 낮은 기단",
+   "wall": "짙은 청동·갈색 벽(본관), 다른 동은 밝음",
+   "windows": "촘촘한 객실 격자",
+   "topAndBase": "꼭대기에 상호(제외), 기단은 상업시설",
+   "evidence": [
+    "a1_namdaemunro/7.jpg",
+    "cat/lotte_dept/2015_06.jpg"
+   ],
+   "identifiedBy": "\"LOTTE HOTEL\" 표지",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 30,
+   "id": "osm_way_512604959",
+   "name": null,
+   "share": 0.010345978346230553,
+   "height": 50.0,
+   "heightSource": "OSM height",
+   "shape": "네거리 쪽 모서리를 깎은 15층, 모서리 위 팔각 정자형 옥탑",
+   "wall": "회베이지 화강석 골조",
+   "windows": "파란 창이 둘씩 짝지은 격자",
+   "topAndBase": "얇게 내민 처마. 아래 4층은 넓은 창의 상가, 그 위 돌림띠",
+   "evidence": [
+    "misc2/skyrex.png"
+   ],
+   "identifiedBy": "옥탑 SKYREX 글자, 삼봉로 95 = 종로1가 대성 스카이렉스(부동산 목록 검색)",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 31,
+   "id": "osm_way_381941869",
+   "name": null,
+   "share": 0.010258552601546187,
+   "height": 49.0,
+   "heightSource": "OSM height",
+   "shape": null,
+   "wall": null,
+   "windows": null,
+   "topAndBase": null,
+   "evidence": [],
+   "identifiedBy": null,
+   "confidence": "unknown",
+   "unknown": [
+    "shape",
+    "wall",
+    "windows",
+    "topAndBase"
+   ]
+  },
+  {
+   "rank": 32,
+   "id": "osm_way_355849651",
+   "name": null,
+   "share": 0.00994835003072375,
+   "height": null,
+   "heightSource": "없음",
+   "shape": null,
+   "wall": null,
+   "windows": null,
+   "topAndBase": null,
+   "evidence": [],
+   "identifiedBy": null,
+   "confidence": "unknown",
+   "unknown": [
+    "shape",
+    "wall",
+    "windows",
+    "topAndBase"
+   ]
+  },
+  {
+   "rank": 33,
+   "id": "osm_way_196079106",
+   "name": "주한미국대사관",
+   "share": 0.009734710849651773,
+   "height": 27.0,
+   "heightSource": "OSM height",
+   "shape": "8~9층 직사각 판상형, 옥탑",
+   "wall": "2024년 사진은 회백색(옛 사진은 베이지·갈색)",
+   "windows": "층마다 깊은 가로 차양 띠, 가운데 세로 격자 장식면",
+   "topAndBase": "정문 앞 흰 트러스 캐노피와 담장",
+   "evidence": [
+    "course/0600_2024_032.jpg",
+    "33_us_embassy/1.jpg"
+   ],
+   "identifiedBy": "세종대왕상 뒤, 성조기와 담장",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 34,
+   "id": "osm_way_432721257",
+   "name": "템플스테이 통합정보센터",
+   "share": 0.009620444872797547,
+   "height": null,
+   "heightSource": "OSM 층수 5(미터 값 없음)",
+   "shape": null,
+   "wall": null,
+   "windows": null,
+   "topAndBase": null,
+   "evidence": [],
+   "identifiedBy": null,
+   "confidence": "unknown",
+   "unknown": [
+    "shape",
+    "wall",
+    "windows",
+    "topAndBase"
+   ]
+  },
+  {
+   "rank": 35,
+   "id": "osm_way_256815224",
+   "name": "한국관광공사 서울센터",
+   "share": 0.009576971763542962,
+   "height": 70.0,
+   "heightSource": "OSM height",
+   "shape": "17층(지상) 얇은 판상형, 평지붕",
+   "wall": "흰색 패널",
+   "windows": "작은 네모 창이 촘촘한 격자(가로 15열 이상)",
+   "topAndBase": "평평한 꼭대기, 저층은 낮고 짙음",
+   "evidence": [
+    "office/다동10한국관광공사빌딩cel벤처단지.jpg",
+    "35_kto/1.jpg"
+   ],
+   "identifiedBy": "청계천로 40 = 다동 10",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 36,
+   "id": "osm_way_1279049505",
+   "name": null,
+   "share": 0.008879436166974172,
+   "height": 50.0,
+   "heightSource": "OSM height",
+   "shape": "11층. #48과 짝인 아치 외피 탑",
+   "wall": "흰 아치 틀과 유리",
+   "windows": "아치 안의 큰 유리와 가는 살",
+   "topAndBase": "위층은 세로 핀 격자, 평지붕",
+   "evidence": [
+    "near/48_2025_087.jpg"
+   ],
+   "identifiedBy": "율곡로에서 찍은 2025년 사진, 방위 순서 #48→#51→#36이 사진 배치와 일치",
+   "confidence": "medium",
+   "unknown": []
+  },
+  {
+   "rank": 37,
+   "id": "osm_way_431428105",
+   "name": "동부다동빌딩",
+   "share": 0.0088257055895301,
+   "height": 61.0,
+   "heightSource": "OSM height",
+   "shape": "15층(지상) 직사각 탑, 옥상에 얇은 처마 틀",
+   "wall": "밝은 회색 석재 테두리와 양옆 벽",
+   "windows": "앞면 전체가 녹청색 유리, 가는 가로 분절",
+   "topAndBase": "꼭대기에 살짝 뜬 평판 처마, 저층 유리 현관",
+   "evidence": [
+    "office/다동103동부다동빌딩.jpg"
+   ],
+   "identifiedBy": "남대문로 113 = 다동 103",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 38,
+   "id": "osm_way_332565592",
+   "name": "서울파이낸스센터",
+   "share": 0.00831727974246147,
+   "height": 124.0,
+   "heightSource": "OSM height",
+   "shape": "28층 탑과 앞의 10층 저층동. 꼭대기가 계단식으로 물러남",
+   "wall": "분홍빛 베이지 화강석",
+   "windows": "규칙적인 사각 창 격자",
+   "topAndBase": "저층부는 높은 열주 입구, \"SEOUL FINANCE CENTER\"(제외)",
+   "evidence": [
+    "38_sfc/1.jpg",
+    "course/0300_2024_016.jpg",
+    "course/0300_2024_011.jpg"
+   ],
+   "identifiedBy": "건물 이름 표기",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 39,
+   "id": "osm_way_560045906",
+   "name": "안국빌딩",
+   "share": 0.008193150951543092,
+   "height": null,
+   "heightSource": "OSM 층수 14(미터 값 없음)",
+   "shape": "15층(지상). 적갈색 코어 기둥 둘과 유리 몸통이 붙은 형태",
+   "wall": "짙은 적갈색 타일(기둥), 짙은 유리(오른쪽 몸통)",
+   "windows": "기둥에는 창 거의 없음, 몸통은 검푸른 유리 격자",
+   "topAndBase": "기둥이 몸통보다 높이 솟음, 저층 상가",
+   "evidence": [
+    "office/안국동175-87안국빌딩.jpg"
+   ],
+   "identifiedBy": "율곡로 33, 건물 글자",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 40,
+   "id": "osm_way_196076051",
+   "name": "정부서울청사",
+   "share": 0.008041645505384032,
+   "height": 84.3,
+   "heightSource": "tools/city/seoul/heights.json(출처 한 곳)",
+   "shape": "19층의 긴 판상형 본관. 양 끝에 낮은 단",
+   "wall": "어두운 회색·갈색",
+   "windows": "바닥부터 꼭대기까지 이어지는 촘촘한 세로 기둥(루버)",
+   "topAndBase": "평지붕, 저층 열주",
+   "evidence": [
+    "course/1050_2024_065.jpg",
+    "course/0750_2020_038.jpg"
+   ],
+   "identifiedBy": "광화문 서쪽의 가장 큰 관청",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 41,
+   "id": "osm_way_431428104",
+   "name": null,
+   "share": 0.00799774857003519,
+   "height": null,
+   "heightSource": "OSM 층수 15(미터 값 없음)",
+   "shape": "15층 직사각 탑, 평지붕",
+   "wall": "짙은 회갈색과 베이지 석재 테두리",
+   "windows": "갈색빛 유리의 가로 띠 창이 층마다, 띠 사이 밝은 선",
+   "topAndBase": "꼭대기 간판 상자(제외), 저층 로비",
+   "evidence": [
+    "office/다동111국제빌딩.jpg"
+   ],
+   "identifiedBy": "남대문로 109 = 다동 111. 층수 15·1986년 승인이 OSM과 일치, 동부다동과 하나은행 사이",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 42,
+   "id": "osm_way_223165015",
+   "name": "하나은행",
+   "share": 0.007800740117506058,
+   "height": 110.0,
+   "heightSource": "OSM height",
+   "shape": "파란 유리 탑. 네거리 모서리는 위로 살짝 넓어지는 큰 원통, 한 면에 깊은 세로 홈",
+   "wall": "짙은 파란 유리",
+   "windows": "층 경계의 가는 선",
+   "topAndBase": "원통 꼭대기에 작은 구멍 줄. 1~2층 맑은 유리",
+   "evidence": [
+    "qa/23_1.jpg",
+    "misc2/hana2023.jpg"
+   ],
+   "identifiedBy": "\"하나은행\" 표기. hana2023 오른쪽의 간판으로 재확인",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 43,
+   "id": "osm_way_492414693",
+   "name": null,
+   "share": 0.007119656601032701,
+   "height": 49.0,
+   "heightSource": "OSM height",
+   "shape": "15층(지상) 직사각 건물. 남쪽 끝에 층마다 튀어나온 작은 발코니 줄",
+   "wall": "흰색·밝은 베이지 타일",
+   "windows": "푸른 유리의 가로 띠 창(도로 면), 옆면은 작은 창 몇 열",
+   "topAndBase": "옥상에 작은 탑옥, 저층 상가",
+   "evidence": [
+    "office/견지동68-5ss빌딩.jpg"
+   ],
+   "identifiedBy": "우정국로 48 = 견지동 68-5, 템플스테이(56)보다 남쪽 자리",
+   "confidence": "medium",
+   "unknown": []
+  },
+  {
+   "rank": 44,
+   "id": "osm_way_142096702",
+   "name": "현대해상빌딩",
+   "share": 0.00711224544216452,
+   "height": 57.0,
+   "heightSource": "OSM height",
+   "shape": "18~19층 직사각 탑, 평지붕",
+   "wall": "회색 석재·금속 격자 틀에 청회색 유리",
+   "windows": "깊게 들어간 작은 직사각 창이 가로세로 격자로 규칙 배열. 가로 띠 아님",
+   "topAndBase": "꼭대기는 뚫린 골조 한 층, 저층부는 가려 안 보임",
+   "evidence": [
+    "course/0300_2018_020.jpg"
+   ],
+   "identifiedBy": "\"현대해상\" 간판. 사거리에서 북쪽을 본 사진의 왼쪽(북서 모서리). 기존 근거(0900_2014_059)의 붉은 간판은 동화면세점이 든 광화문빌딩이라 뺌(2026-12-27 정정)",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 45,
+   "id": "osm_way_141779172",
+   "name": "일민미술관",
+   "share": 0.006700427591043871,
+   "height": null,
+   "heightSource": "OSM 층수 5(미터 값 없음)",
+   "shape": "5층 낮은 석조. 길 모서리에 긴 정면, 위에 옥상 전광판. 남쪽에 \"일민미술관\" 글자가 있는 둥근 유리 증축동이 붙음",
+   "wall": "누런 베이지 석재(타일)",
+   "windows": "작은 직사각 창이 규칙 배열",
+   "topAndBase": "저층 큰 창, 평평한 처마 돌림띠",
+   "evidence": [
+    "course/0300_2015_021.jpg",
+    "course/0300_2024_015.jpg",
+    "course/0300_2020_017.jpg",
+    "cat/gwplaza/2022_11.jpg"
+   ],
+   "identifiedBy": "\"일민미술관\" 세로 간판",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 46,
+   "id": "osm_way_233593640",
+   "name": null,
+   "share": 0.006463294707272844,
+   "height": 59.0,
+   "heightSource": "OSM height",
+   "shape": "16층 안팎. 왼쪽 끝은 창 없는 판벽, 나머지는 바깥으로 휜 곡면",
+   "wall": "판벽은 회베이지 콘크리트, 곡면은 짙은 유리",
+   "windows": "층마다 가로 띠창",
+   "topAndBase": "평평한 꼭대기에 흰 간판 글자. 저층부는 가려 안 보임",
+   "evidence": [
+    "course/2850_2015_121.jpg",
+    "course/2850_2015_120.jpg"
+   ],
+   "identifiedBy": "서울광장(85,470)에서 방위 약 137°, 더 플라자(175°)와 프레지던트(93°) 사이. 기존 근거(재능교육을지사옥 사진)는 (190,498)의 1964년 14층 건물 것이라 뺌",
+   "confidence": "medium",
+   "unknown": []
+  },
+  {
+   "rank": 47,
+   "id": "osm_way_555212545",
+   "name": null,
+   "share": 0.005971516362085599,
+   "height": null,
+   "heightSource": "OSM 층수 2(미터 값 없음)",
+   "shape": null,
+   "wall": null,
+   "windows": null,
+   "topAndBase": null,
+   "evidence": [],
+   "identifiedBy": null,
+   "confidence": "unknown",
+   "unknown": [
+    "shape",
+    "wall",
+    "windows",
+    "topAndBase"
+   ]
+  },
+  {
+   "rank": 48,
+   "id": "osm_way_555212631",
+   "name": null,
+   "share": 0.005952126133663742,
+   "height": 50.0,
+   "heightSource": "OSM height",
+   "shape": "11층. 아래는 아치 외피 매스, 위는 세로 핀 상자",
+   "wall": "흰 아치 틀과 유리",
+   "windows": "아치 안의 큰 유리와 가는 살",
+   "topAndBase": "위 3~4층은 촘촘한 세로 핀, 평지붕",
+   "evidence": [
+    "near/48_2025_087.jpg",
+    "near/48_2025_093.jpg"
+   ],
+   "identifiedBy": "율곡로에서 찍은 2025년 사진, 방위 순서 #48→#51→#36이 사진 배치와 일치",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 49,
+   "id": "osm_way_355849661",
+   "name": "교원투어빌딩",
+   "share": 0.0059106097399108356,
+   "height": 57.0,
+   "heightSource": "OSM height",
+   "shape": "파란 유리 탑, 뒤쪽에 은색 코어",
+   "wall": "파란 유리와 은색 패널",
+   "windows": "유리면을 가르는 가는 흰 세로 핀",
+   "topAndBase": "은색 둥근 옥탑과 옥상 조경. 저층부는 가려 안 보임",
+   "evidence": [
+    "course/2250_2013_103.jpg"
+   ],
+   "identifiedBy": "코어의 교원 간판, 광교 쪽 방위. 기존의 \"보신각 뒤 벽돌 탑\"은 방향 추정이었고 동쪽 다른 건물(1964년 9층)로 보여 뺌",
+   "confidence": "medium",
+   "unknown": [
+    "base"
+   ]
+  },
+  {
+   "rank": 50,
+   "id": "osm_way_506246962",
+   "name": "대일빌딩",
+   "share": 0.005882472694569415,
+   "height": 78.0,
+   "heightSource": "OSM height",
+   "shape": "직사각 탑, 평지붕",
+   "wall": "흰색·밝은 회색",
+   "windows": "층마다 넓은 가로창이 기둥으로 나뉨",
+   "topAndBase": "1층 점포",
+   "evidence": [
+    "cat/namdaemunro/2025_01.jpg"
+   ],
+   "identifiedBy": "광통관(붉은 벽돌과 흰 띠) 바로 북쪽. OSM 위치 순서와 일치",
+   "confidence": "high",
+   "unknown": [
+    "topAndBase"
+   ]
+  },
+  {
+   "rank": 51,
+   "id": "osm_way_555212633",
+   "name": null,
+   "share": 0.005663752592191476,
+   "height": null,
+   "heightSource": "OSM 층수 6(미터 값 없음)",
+   "shape": "6층 안팎의 직사각 상자",
+   "wall": "흰 무창 벽",
+   "windows": "가운데 큰 격자 유리면",
+   "topAndBase": "평평한 꼭대기, 1층 상가",
+   "evidence": [
+    "near/48_2025_087.jpg",
+    "near/48_2025_093.jpg"
+   ],
+   "identifiedBy": "율곡로에서 찍은 2025년 사진, 방위 순서 #48→#51→#36이 사진 배치와 일치",
+   "confidence": "medium",
+   "unknown": []
+  },
+  {
+   "rank": 52,
+   "id": "osm_way_233593622",
+   "name": "한화빌딩",
+   "share": 0.005626013493094684,
+   "height": 85.0,
+   "heightSource": "OSM height",
+   "shape": "19층(지상) 탑, 둥근 관 모양 꼭대기",
+   "wall": "흰색 격자 틀에 푸른 유리",
+   "windows": "네모 칸이 큰 격자, 동쪽 면은 층마다 발코니처럼 튀어나온 선",
+   "topAndBase": "위가 둥글게 마감, 저층은 석재 기단",
+   "evidence": [
+    "office/소공동110한화소공빌딩.jpg"
+   ],
+   "identifiedBy": "소공로 109. 1차에서 파란 평면 유리 탑으로 적은 것은 틀렸음(그 탑은 233593641)",
+   "confidence": "high",
+   "unknown": []
+  },
+  {
+   "rank": 53,
+   "id": "osm_way_609732052",
+   "name": null,
+   "share": 0.005529066590580487,
+   "height": 74.0,
+   "heightSource": "OSM height",
+   "shape": "19층(지상) 좁은 직사각 탑, 평지붕",
+   "wall": "흰색·밝은 회색 석재",
+   "windows": "푸른 유리 가로 띠와 가는 세로 선",
+   "topAndBase": "꼭대기 얇은 띠, 저층 2~3층은 높은 짙은 유리",
+   "evidence": [
+    "office/남대문로2가5-3세미콜론-명동구명동n빌딩.jpg"
+   ],
+   "identifiedBy": "남대문로 90. 19층 일치, 남쪽 하이드파크(84)와 북쪽 한전(92) 사이",
+   "confidence": "high",
+   "unknown": []
+  }
+ ],
+ "otherGroups": {
+  "B": [
+   "r01~r12: 세종대로는 흰 차선과 노란 중앙선, 교차로에 큰 횡단보도와 유도선(course/0150_2020_004, 0300_2024_009~016)",
+   "광화문 앞 사직로는 분홍·파랑 유도선(course/1050_2024_065)",
+   "남대문로는 파란 버스 전용차로(cat/namdaemunro/2014_11)",
+   "차로 수는 OSM lanes 태그(.cache/seoul/osm.json)",
+   "옆길(종로·청계천로 등)에는 차선과 노면 글자가 있다(course/0300_2024_013, 2100_2024_093)"
+  ],
+  "C": [
+   "2026년 광장: 밝은 화강석 포장, 서쪽의 여러 수종 나무숲, 세종문화회관 앞 검은 승전비 조형물 열, 돌기둥 열, 흰 평지붕 출입구(cat/gwplaza/2026_00~09)",
+   "지하철 출입구: 유리 캐노피와 에스컬레이터, 검은 표지 기둥(course/2550_2017_106)"
+  ],
+  "D": [
+   "광화문·월대·해태: course/0900_2023_057, 0900_2024_054",
+   "이순신: cat/gwplaza/2026_04~05",
+   "세종문화회관: cat/gwplaza/2026_01, 2026_09 (짙은 큰 지붕, 열주)",
+   "동십자각: course/1200_2016_066",
+   "보신각: course/1950_2024_086",
+   "종로타워: course/2250_2013_103",
+   "서울도서관·신청사: course/2850_2019_115",
+   "대한문: course/2850_2013_140 (문이 뚫린 단층)",
+   "청계광장 \"스프링\" 조형물(20 m 안팎, 분홍·파랑 나선 원뿔): course/0150_2015_005",
+   "서울광장: course/2850_2024_111",
+   "세종대왕: cat/sejong_statue/01, 04 (사다리꼴 좌대)",
+   "기념비전: cat/bijeon/00, 03"
+  ],
+  "E": [
+   "세종대로 은행나무(course/0300_2024_014)",
+   "남대문로 소나무(cat/namdaemunro/2014_11)",
+   "북악산은 뾰족한 바위 봉우리, 인왕산은 큰 화강암 덩어리(cat/gwplaza/2026_02, 2026_05, 2026_06)"
+  ]
+ },
+ "extra": [
+  {
+   "rank": null,
+   "id": "osm_way_233593641",
+   "name": "한화생명 태평로(OSM 이름 한화손해보험빌딩)",
+   "shape": "23층 직사각 탑, 평지붕, 높이 100 m(OSM)",
+   "wall": "짙은 파란 유리 커튼월",
+   "windows": "이음이 거의 안 보이는 평활한 유리, 가는 가로 분절",
+   "topAndBase": "평평한 꼭대기(간판 제외)",
+   "evidence": [
+    "office/태평로2가43한화생명-태평로.jpg",
+    "cat/plaza_hotel/2013_03.jpg"
+   ],
+   "identifiedBy": "세종대로 92(OSM의 남대문로 92는 오기), 더플라자 서쪽 옆",
+   "confidence": "high"
+  },
+  {
+   "rank": 63,
+   "id": "osm_way_358295173",
+   "name": "미래에셋 센터원",
+   "shape": "32층 쌍둥이 유리 탑, 꼭대기가 비스듬함",
+   "wall": "은청색 유리",
+   "windows": "가는 격자, 아래쪽에 사선 구조",
+   "topAndBase": "비스듬히 깎인 머리",
+   "evidence": [
+    "office/수하동67센터원-west-tower.jpg"
+   ],
+   "identifiedBy": "을지로5길. OSM 번지(6)와 자료(26)가 달라 이름·32층으로 대응",
+   "confidence": "medium"
+  },
+  {
+   "rank": 83,
+   "id": "osm_way_840120859",
+   "name": "센트로폴리스 B",
+   "shape": "A동과 같은 26층",
+   "wall": "A동과 같음",
+   "windows": "A동과 같음",
+   "topAndBase": "A동과 같음",
+   "evidence": [
+    "office/공평동5-1센트로폴리스-b동.jpg",
+    "centropolis/r2.jpg"
+   ],
+   "identifiedBy": "공평동 5-1",
+   "confidence": "high"
+  },
+  {
+   "rank": 104,
+   "id": "osm_way_554305325",
+   "name": "더케이트윈타워 B",
+   "shape": "16층(지상) 직사각 유리 덩어리, 모서리 예각",
+   "wall": "짙은 회청색 유리",
+   "windows": "평활한 유리에 가는 선",
+   "topAndBase": "평지붕",
+   "evidence": [
+    "office/중학동19더케이트윈타워-b동.jpg"
+   ],
+   "identifiedBy": "종로1길 50. A·B 사진 구분이 파일 이름뿐",
+   "confidence": "medium"
+  },
+  {
+   "rank": 119,
+   "id": "osm_way_332565611",
+   "name": "한외빌딩",
+   "shape": "15층(지상) 직사각 탑, 모서리 모 깎음",
+   "wall": "밝은 석재와 청록 유리",
+   "windows": "가운데 유리 커튼월, 양옆 석재에 창 띠",
+   "topAndBase": "평지붕",
+   "evidence": [
+    "office/다동70한외빌딩.jpg"
+   ],
+   "identifiedBy": "다동길 43",
+   "confidence": "high"
+  },
+  {
+   "rank": 57,
+   "id": "osm_way_609732053",
+   "name": "한국전력 서울본부(옛 경성전기)",
+   "shape": "6층 낮은 옛 석조 건물",
+   "wall": "밝은 회베이지 석재",
+   "windows": "세로로 긴 작은 창의 규칙 배열",
+   "topAndBase": "평지붕과 처마 띠",
+   "evidence": [
+    "office/남대문로2가5-3세미콜론-명동구명동n빌딩.jpg"
+   ],
+   "identifiedBy": "세미콜론 북쪽(사진 왼쪽)에 붙은 낮은 석조 건물, 남대문로 92",
+   "confidence": "medium"
+  }
+ ],
+ "osmChanges": [
+  {
+   "name": "G1 서울 (공평 15·16지구)",
+   "address": "종로11길 18 (인사동 87)",
+   "state": "2026년 4월 준공(현대엔지니어링 발표). 지하 8층·지상 25층 2개 동",
+   "inOsm": false,
+   "inGame": false,
+   "gameNow": "해당 자리(x 620~770, z -180~-60, 추정)에 30 m 넘는 건물 없음(센트로폴리스 B 제외)",
+   "look": "아래는 낮은 상가형 매스, 위로 푸른 유리 탑 둘. 한 동은 위에 튀어나온 덩어리, 흰색·파란색 바둑판 패널 매스",
+   "evidence": [
+    "office/인사동80-1g1-seoul공평-1516지구-a동.jpg",
+    "office/인사동80-1g1-seoul공평-1516지구-b동.jpg"
+   ],
+   "sources": [
+    "https://www.dailian.co.kr/news/view/1634733/",
+    "https://news.mtn.co.kr/news-detail/2026011509205550121"
+   ],
+   "confidence": "high(존재·준공), medium(게임 좌표)",
+   "note": "a동 근거는 준공 건물 실사진, b동은 계획 그림(a보다 낮고 넓은 두 덩어리)"
+  },
+  {
+   "name": "신한은행 광교(옛 조흥은행 본점), #2",
+   "state": "재건축 정비계획 변경 단계(2026-06-26 수정가결). 2026년에 철거·착공했다는 자료를 찾지 못함. 서 있는 것으로 봄",
+   "sources": [
+    "https://www.mt.co.kr/estate/2026/06/28/2026062810415481669",
+    "https://www.etoday.co.kr/news/view/2393011"
+   ],
+   "confidence": "medium",
+   "note": "misc/shinhan.jpg는 40층 신축 조감도이지 현재 모습이 아님. 외관 근거는 misc2/sh2016.jpg(2016년 기사). cat/shinhan은 2006년의 다른 지점"
+  }
+ ]
+}

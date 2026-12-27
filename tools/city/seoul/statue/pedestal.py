@@ -250,54 +250,53 @@ def strip(o, p, row):
     return o
 
 
+def turtle_model(name, at):
+    """받침 앞에 놓인 작은 청동 거북선: 선체, 등딱지, 용머리, 노."""
+    x0, y0, z0 = at
+    t = np.linspace(-1, 1, 9)
+    ring = lambda w, z, k: [(w * math.sin(a) * k + x0, y0 + .95 * math.cos(a) * k, z0 + z) for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)]
+    parts = [grid(name, np.array([ring(.34, 0, .8), ring(.46, .30, 1), ring(.50, .34, 1.04), ring(.50, .42, 1.04)] + [ring(.48, .42 + .34 * math.sin(a), math.cos(a) + .02) for a in np.linspace(0, 1.5, 6)]), wrap=True, close=True)]
+    parts.append(grid(name, np.array([[(x0 + r * c, y0 - y, z0 + z + r * s) for c, s in ((1, 0), (0, 1), (-1, 0), (0, -1))] for y, z, r in ((.80, .40, .10), (1.02, .56, .09), (1.10, .78, .10), (1.30, .80, .06))]), wrap=True, close=True))
+    for e in (-1, 1):
+        for y in t[1:-1] * .7:
+            parts.append(grid(name, np.array([[(x0 + e * (x + a), y0 + y + b, z0 + z) for a, b in ((.02, 0), (0, .02), (-.02, 0), (0, -.02))] for x, z in ((.44, .30), (.72, .02))]), wrap=True, close=True))
+    return [strip(o, np.array([v.co for v in o.data.vertices]), .978) for o in parts]
+
+
 def admiral():
-    """석대: 두 단의 바닥, 굽돌림, 위로 좁아지는 몸(돌판 네 줄), 두 겹 갓돌."""
+    """석대: 낮은 받침돌 위에 곧게 선 돌기둥(돌판 여덟 줄). 앞면에 세로로 쓴 이름, 앞 디딤돌 위에 작은 거북선."""
     n, out = 'admiral_stone', []
-    for z, s, k in ((0, (10.5, 12), (5, 6)), (.45, (8.6, 10), (4, 5))):
-        out += [ashlar(n, z, z + .36, s, s, [1], [k], .03), core(n, z, z + .36, s, s)]
-        out.append(molding(n, [(.02, z + .36), (0, z + .375), (0, z + .43), (.02, z + .45)], *s))
-    out.append(molding(n, [(0, .9), (0, 1.50), (.05, 1.55), (.05, 1.62), (.09, 1.64), (.20, 1.72), (.24, 1.84), (.23, 1.95), (.28, 2.02), (.33, 2.05), (.33, 2.16), (.42, 2.24), (.45, 2.40)], 5.8, 6.8))
-    s0, s1 = (4.9, 5.4), (4.9 * .86, 5.4 * .86)
-    out += [ashlar(n, 2.4, 9.3, s0, s1, [1.15, 1, 1, .92], [(2, 2), (3, 3)]), core(n, 2.4, 9.3, s0, s1)]
-    w, d = 4.7, 5.2
-    out.append(molding(n, [(.34, 9.24), (.30, 9.30), (.26, 9.32), (.26, 9.40), (.20, 9.44), (.07, 9.52), (.03, 9.60), (.0, 9.62), (.0, 9.78), (.03, 9.80), (.33, 9.86)], w, d))
-    out.append(molding(n, [(.0, 9.80), (.0, 10.28), (.03, 10.32), (.06, 10.33), (.06, 10.40), (.09, 10.47), (.14, 10.50)], 4.0, 4.4))
-    lean = math.atan((5.4 - 5.4 * .86) / 2 / 6.9)
-    at = lambda z: -(5.4 / 2 - math.tan(lean) * (z - 2.4))
-    side = lambda z: 4.9 / 2 - (4.9 * .07) * (z - 2.4) / 6.9
-    plates = [picture('admiral_plates', 1, (0, at(4.55) - .05, 4.55), 0)]
-    for s in (-1, 1):
-        plates.append(picture('admiral_plates', 0, (s * (side(4.55) + .05), 0, 4.55), s * math.pi / 2))
-    for o, axis in zip(plates, ((0, 1), (1, 0), (1, 0))):    # 벽의 기울기를 따른다
-        p = np.array([v.co for v in o.data.vertices])
-        sign = np.sign(p.mean(0)[0 if axis == (1, 0) else 1])
-        p[:, 0 if axis == (1, 0) else 1] -= sign * (p[:, 2] - 4.55) * math.tan(lean)
-        o.data.vertices.foreach_set('co', p.astype(np.float32).ravel())
-    # 이름판: 틀을 두른 어두운 청동 위에 닦아 놓은 글자
-    z = 7.62
-    board = molding('admiral_plates', [(0, -.10), (0, .02), (.02, .05), (.08, .05), (.10, .02)], 3.70, 2.05)
-    p = np.array([v.co for v in board.data.vertices])
-    p = np.stack([p[:, 0], -p[:, 2], p[:, 1]], -1)
-    p[:, 1] += at(z) + p[:, 2] * math.tan(lean)
-    p[:, 2] += z
-    plates.append(strip(board, p, .978))
-    for text, width, dz in (('충무공', 1.75, .50), ('이순신 장군상', 3.15, -.36)):
-        plates.append(letters('admiral_plates', text, width, (0, at(z + dz) - .04, z + dz), lean, .035, .993))
+    w, d = 4.5, 4.9
+    out += [ashlar(n, 0, 1.45, (w, d), (w, d), [1, 1], [(3, 3), (2, 2)], .02, .02), core(n, 0, 1.45, (w, d), (w, d), .03)]
+    out.append(molding(n, [(.02, 1.45), (.0, 1.47), (.0, 1.55), (.20, 1.62)], w, d))
+    s0, s1 = (3.75, 4.15), (3.35, 3.75)
+    out += [ashlar(n, 1.6, 10.3, s0, s1, [1] * 8, [(2, 2), (3, 3)], .015, .02), core(n, 1.6, 10.3, s0, s1, .03)]
+    out.append(molding(n, [(.03, 10.28), (.0, 10.31), (.0, 10.47), (.03, 10.50)], *s1))
+    step = grid(n, np.array([[(sx * 1.1, -2.6 + (sy - 1) * .85, z) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for z in (0, 1.75)]), wrap=True, close=True)
+    step.data.attributes.new('tone', 'FLOAT', 'POINT').data.foreach_set('value', np.full(len(step.data.vertices), .95, np.float32))
+    out.append(step)
+    lean = math.atan((s0[1] - s1[1]) / 2 / 8.7)
+    at = lambda z: -(s0[1] / 2 - math.tan(lean) * (z - 1.6))
+    plates = turtle_model('admiral_plates', (0, -3.45, 1.75))
+    for s in (-1, 1):                                        # 옆면의 해전 부조
+        plates.append(picture('admiral_plates', 1 - (s > 0), (s * (s0[0] / 2 + .02), 0, 3.1), s * math.pi / 2))
+    for k, c in enumerate('충무공이순신장군상'):
+        z = 9.0 - k * .56
+        plates.append(letters('admiral_plates', c, .40, (0, at(z) - .03, z), lean, .035, .993))
     return out, plates
 
 
 def king():
-    """기단: 넓은 바닥, 낮은 단, 굽과 갓을 두른 몸. 앞면에 이름."""
+    """기단(높이 4.2m): 네 면이 비스듬히 오르는 넓은 돌단과 그 위의 낮은 네모 단. 비스듬한 앞면에 검은 글씨의 이름."""
     n, out = 'king_stone', []
-    out += [ashlar(n, 0, .22, (15, 13), (15, 13), [1], [(7, 6)], .03), core(n, 0, .22, (15, 13), (15, 13)), molding(n, [(.02, .22), (0, .235), (0, .285), (.015, .30)], 15, 13)]
-    out += [ashlar(n, .3, 1.02, (11.5, 9.2), (11.5, 9.2), [1], [(6, 5)], .035), core(n, .3, 1.02, (11.5, 9.2), (11.5, 9.2)), molding(n, [(.06, 1.0), (.05, 1.03), (.0, 1.06), (.0, 1.17), (.03, 1.20)], 11.5, 9.2)]
-    out.append(molding(n, [(0, 1.2), (0, 1.44), (.03, 1.47), (.03, 1.51), (.07, 1.53), (.13, 1.58), (.15, 1.66)], 9.0, 7.4))
-    s0, s1 = (8.72, 7.12), (8.50, 6.90)
-    out += [ashlar(n, 1.62, 2.92, s0, s1, [1], [(5, 4)], .035), core(n, 1.62, 2.92, s0, s1)]
-    w, d = 9.0 * .97, 7.4 * .97
-    out.append(molding(n, [(.17, 2.86), (.15, 2.92), (.11, 2.94), (.09, 3.00), (.02, 3.05), (.0, 3.08), (.0, 3.22), (.04, 3.27), (.11, 3.30)], w, d))
-    lean = math.atan(.11 / 1.3)
-    return out, [letters('king_plates', '세종대왕', 3.9, (0, -(7.12 / 2 - .055) + .02, 2.27), lean, .06, .993)]
+    s0, s1, top = (12.4, 12.8), (8.8, 9.0), 3.3
+    out += [ashlar(n, 0, top, s0, s1, [1] * 5, [(7, 7), (6, 6)], .02, .022), core(n, 0, top, s0, s1, .03)]
+    out.append(molding(n, [(.0, top - .02), (-.04, top), (-.04, top + .14), (.0, top + .17)], *s1))
+    out += [ashlar(n, top + .16, 4.02, (6.0, 6.0), (5.9, 5.9), [1], [(3, 3)], .02), core(n, top + .1, 4.02, (6.0, 6.0), (5.9, 5.9))]
+    out.append(molding(n, [(.10, 4.0), (.0, 4.03), (.0, 4.15), (.05, 4.20)], 6.1, 6.1))
+    slope = (s0[1] - s1[1]) / 2 / top
+    z = 1.95
+    return out, [letters('king_plates', '세종대왕', 4.6, (0, -(s0[1] / 2 - slope * z) - .01, z), math.atan(slope), .06, 1 - 24 / ATLAS)]
 
 
 if __name__ == '__main__':

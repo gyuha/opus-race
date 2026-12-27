@@ -28,10 +28,10 @@ def signal(lit):
     p, pole = Prop(), '#8f9496'
     p.add(rod((0, 0, 0), (0, 7.0, 0), .13, .1, 12), pole, **STEEL)
     p.add(lathe(0, 0, 0, [(.24, 0), (.24, .12), (.17, .5), (.14, .55)], 12), '#6f7476', **STEEL)
-    p.add(rod((0, 6.35, 0), (-7.2, 6.75, 0), .085, .06), pole, **STEEL)
+    p.add(rod((0, 6.45, 0), (-9.0, 6.85, 0), .095, .06), pole, **STEEL)
     p.add(rod((0, 6.95, 0), (-2.6, 6.55, 0), .03), pole, **STEEL)
     # 가로형 4등: 왼쪽부터 빨강, 노랑, 좌회전 화살표, 초록
-    for c in (-6.3, -3.2):
+    for c in (-8.0, -4.2):
         p.add(box(c, 5.95, .1, 1.72, .46, .2), '#17191b', rough=.6)
         p.add(rod((c, 6.4, .05), (c, 6.62, .02), .03), pole, **STEEL)
         for i, (name, on, off) in enumerate((('r', '#ff1c10', '#2a0705'), ('y', '#ffb01a', '#2a1c04'), ('a', '#12f0a0', '#06281f'), ('g', '#12f0a0', '#06281f'))):
@@ -42,6 +42,11 @@ def signal(lit):
             for t, u in zip(a, a[1:]):  # 차양
                 q = [np.array([x + .175 * math.cos(v), y + .175 * math.sin(v), z]) for v, z in ((t, .2), (u, .2), (u, .23 + .24 * math.sin(u)), (t, .23 + .24 * math.sin(t)))]
                 p.add(np.array([[q[0], q[1], q[2]], [q[0], q[2], q[3]]]), '#17191b', rough=.7)
+    # 팔에 단 둥근 지시 표지와 네모 표지
+    p.add(rod((-6.1, 6.28, .10), (-6.1, 6.28, .13), .34, sides=18), '#f2f4f6', glow=.10, rough=.4)
+    p.add(rod((-6.1, 6.28, .13), (-6.1, 6.28, .14), .30, sides=18), '#1450a8', glow=.22, rough=.4)
+    p.add(box(-6.1, 6.10, .142, .07, .26, .01), '#f2f4f6', glow=.25)
+    p.add(box(-6.1, 6.33, .142, .24, .07, .01), '#f2f4f6', glow=.25)
     # 보행 신호: 세로 두 칸
     go = lit != 'r'
     p.add(box(-.02, 2.5, .24, .34, .78, .2), '#17191b')
@@ -66,6 +71,17 @@ def lamp():
         p.add(rod(a, b, .035), c, **STEEL)
     p.add(box(0, 4.76, -.95, .22, .07, .5), c, **STEEL)
     p.add(box(0, 4.72, -.95, .15, .04, .38), '#ffd9a4', glow=.8)
+    return p
+
+
+def lamp_arm():
+    """남대문로와 우정국로의 가로등: 굵은 회색 기둥에서 곧은 팔이 비스듬히 올라가 납작한 등을 단다. 등의 자리는 lamp()와 같다."""
+    p, c = Prop(), '#8b9296'
+    p.add(lathe(0, 0, 0, [(.24, 0), (.24, .5), (.16, .55), (.09, 8.35)], 10), c, **STEEL)
+    p.add(rod((0, 8.1, 0), (0, 8.72, 1.75), .05, .04), c, **STEEL)
+    p.add(rod((0, 7.3, 0), (0, 8.4, .85), .025), c, **STEEL)
+    p.add(box(0, 8.68, 2.15, .30, .10, 1.0), '#c4cacc', **STEEL)
+    p.add(box(0, 8.63, 2.2, .22, .05, .7), '#ffe2b8', glow=1)
     return p
 
 
@@ -145,25 +161,20 @@ def subway():
         p.add(box(x, .68, -REACH, .05, 2.02, .05), frame, glow=.012, **metal)
     p.add(box(0, 0, -REACH, 3.44, .62, .2), stone, glow=.014, rough=.6)
     p.add(box(0, 2.66, -REACH, 3.3, .08, .07), frame, glow=.012, **metal)
-    # 가운데가 살짝 솟은 지붕
-    x = np.linspace(-1.95, 1.95, 7)
-    y = 2.84 + .16 * (1 - (x / 1.95) ** 2)
-    for a, b, c, d in zip(x, x[1:], y, y[1:]):
-        top = np.array([[a, c + .07, .85], [b, d + .07, .85], [b, d + .07, -REACH - .25], [a, c + .07, -REACH - .25]])
-        low = top - [0, .07, 0]
-        for q, color in ((top, '#5b6166'), (low[::-1], '#d9d8d2')):
-            p.add(np.array([[q[0], q[1], q[2]], [q[0], q[2], q[3]]]), color, rough=.35, metal=.3)
-        for z, turn in ((.85, 1), (-REACH - .25, -1)):
-            q = np.array([[a, c - .02, z], [b, d - .02, z], [b, d + .09, z], [a, c + .09, z]])[::turn]
-            p.add(np.array([[q[0], q[1], q[2]], [q[0], q[2], q[3]]]), dark, **metal)
-    for s in (-1, 1):
-        p.add(box(s * 1.95, 2.80, -REACH / 2 + .3, .05, .13, REACH + 1.1), dark, **metal)
+    # 짙은 회색의 평평한 지붕. 앞이 두껍고 밑면에 줄조명이 있다
+    p.add(box(0, 2.84, -REACH / 2 + .4, 4.1, .5, REACH + 1.5), '#d6d7d3', glow=.05, rough=.5)
+    p.add(box(0, 2.82, -REACH / 2 + .4, 3.9, .02, REACH + 1.3), '#b9bab6', glow=.05)
+    p.add(box(0, 2.78, 1.10, 4.3, .62, .12), '#101214', glow=.004, rough=.25, metal=.2)       # 검은 처마 띠
     p.add(box(0, 2.30, .06, 3.2, .5, .1), dark, rough=.4)                                            # 이름판의 상자
     p.add(box(0, 2.27, .06, 3.2, .03, .12), frame, glow=.012, **metal)
+    for x in (-1.34, -.12, .12, 1.34):                       # 오르내리는 에스컬레이터 두 줄: 유리 난간과 검은 손잡이
+        p.add(box(x, .06, -1.7, .05, .74, 3.6), '#7f9096', glow=.02, rough=.15, metal=.4)
+        p.add(box(x, .80, -1.7, .10, .07, 3.8), '#0e0f10', rough=.35)
+    for x in (-.73, .73):
+        p.add(box(x, .055, .10, 1.1, .02, .5), '#c8b020', glow=.06, rough=.4)
     # 앞에 선 역 이름 기둥
     p.add(box(2.15, 0, .55, .3, .06, .3), dark, **metal)
-    p.add(box(2.15, 0, .55, .09, 3.0, .07), frame, glow=.012, **metal)
-    p.add(box(2.15, 2.3, .55, .56, 1.5, .14), dark, rough=.4)
+    p.add(box(2.15, 0, .55, .56, 3.85, .14), '#33383c', glow=.01, rough=.4)
     return p
 
 
@@ -187,6 +198,15 @@ def jet():
     for a in (.4, .4 + math.pi / 2):
         x, z = .22 * math.cos(a), .22 * math.sin(a)
         p.add(np.array([[(-x, 0, -z), (x, 0, z), (x, 1, z)], [(-x, 0, -z), (x, 1, z), (-x, 1, -z)]]), '#000000')
+    return p
+
+
+def skybeam():
+    """감사의 정원의 기둥에서 하늘로 오르는 빛. 위로 옅어지는 것은 dress.ts의 셰이더가 그린다(정점 색의 초록이 1)."""
+    p = Prop()
+    for a in (0, math.pi / 2):
+        x, z = .5 * math.cos(a), .5 * math.sin(a)
+        p.add(np.array([[(-x * .2, 0, -z * .2), (x * .2, 0, z * .2), (x, 70, z)], [(-x * .2, 0, -z * .2), (x, 70, z), (-x, 70, -z)]]), '#00ff00')
     return p
 
 
@@ -221,5 +241,5 @@ def write(props):
 
 
 if __name__ == '__main__':
-    write({'lamp': lamp(), 'signal_go': signal('g'), 'signal_stop': signal('r'), 'mast': mast(), 'barrier_orange': barrier('#f2660f'), 'barrier_white': barrier('#f0eee6'),
-           'warning': beacon(), 'stand': stand(), 'nameplate': nameplate(), 'subway': subway(), 'subway_glass': subway_glass(), 'jet': jet()})
+    write({'lamp': lamp(), 'lamp_arm': lamp_arm(), 'signal_go': signal('g'), 'signal_stop': signal('r'), 'mast': mast(), 'barrier_orange': barrier('#f2660f'), 'barrier_white': barrier('#f0eee6'),
+           'warning': beacon(), 'stand': stand(), 'nameplate': nameplate(), 'subway': subway(), 'subway_glass': subway_glass(), 'jet': jet(), 'skybeam': skybeam()})

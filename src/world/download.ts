@@ -6,8 +6,11 @@ import type { CourseId } from '../core/course';
  */
 export const TOTAL_BYTES: Record<CourseId, number> = {
   shibuya: 23_948_246,
-  gwanghwamun: 20_284_944,
+  gwanghwamun: 21_280_113,
 };
+
+/** 빌드가 gzip으로 묶어 내보내는 파일(vite.config.ts). 이름은 그대로라 받은 쪽에서 푼다. */
+export const PACKED = /^data\/gwanghwamun\/.+\.(glb|json)$/;
 
 let received = 0;
 let total = 1;
@@ -31,5 +34,6 @@ export async function download(path: string): Promise<Response> {
       controller.enqueue(chunk);
     },
   });
-  return new Response(response.body!.pipeThrough(counter), { headers: response.headers });
+  const body = import.meta.env.PROD && PACKED.test(path) ? response.body!.pipeThrough(new DecompressionStream('gzip')) : response.body!;
+  return new Response(body.pipeThrough(counter), { headers: response.headers });
 }

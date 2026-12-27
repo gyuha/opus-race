@@ -7,6 +7,9 @@ import { download } from './download';
 import { BAND, lightByNight, REFLECTED } from './night';
 import { CITY_GLOW } from './seoulFacade';
 
+/** 청계천의 토막(약 150m) 가운데에서 이보다 멀면 그리지 않는다(m). */
+const RIVER_FAR = 330;
+
 /**
  * 광화문과 둘레의 모형(landmarks.glb). 정점 색 a×255/16이 무늬 종류, _flood가 구운 투광이다(tools/city/seoul/kit.py).
  * 두 동상의 청동을 빼고 모두 재질 하나로 그린다.
@@ -102,6 +105,11 @@ export async function createLandmarks(): Promise<THREE.Group> {
         nightRoughness = .65;
       } else if (vKind < .5) {
         paint *= mix(.85, 1.08, grain);
+        if (nightNormal.y > .95 && vPaint.b > vPaint.r * 1.9 && vPaint.b < .05) { // 물: 어두운 푸른 수평면
+          vec2 at = vNightPosition.xz;
+          nightNormal = normalize(vec3(noise(at * 2.6) - .5, 14., noise(at * 2.6 + 31.) - .5));
+          nightRoughness = .07;
+        }
       } else if (vKind < 1.5) { // 큰 돌을 쌓은 석축
         vec2 s = masonry(vAt, vec2(1.2, .55), .008, fw);
         paint *= mix(.6, 1., s.x) * mix(.9, 1.06, s.y) * mix(.9, 1.06, grain);
@@ -150,28 +158,31 @@ export async function createLandmarks(): Promise<THREE.Group> {
         vec3 band_ = f < .06 ? vec3(.42, .33, .14) : f < .2 ? vec3(.34, .07, .03) : f < .32 ? vec3(.07, .15, .1) : f < .37 ? vec3(.42, .33, .14) : paint;
         if (vAt.y > 40.) band_ = mix(vec3(.03, .035, .045), vec3(.12, .13, .15), smoothstep(.32, .22, abs(fract(vAt.x / .34) - .5))); // 막새
         paint = mix(paint * .9 + .015, band_, seen);
-      } else if (vKind > 11.5) { // 유리 커튼월: 층마다 다른 불빛과 가는 멀리언. y가 300을 넘으면 모두 불 켜진 전망층이다
+      } else if (vKind > 11.5) { // 유리 커튼월: 층마다 다른 불빛과 가는 멀리언. y가 300을 넘으면 모두 불 켜진 전망층, 500을 넘으면 불 꺼진 유리다
         vec2 cell = floor(vAt / vec2(3., 4.)), q = fract(vAt / vec2(1.5, 2.)) * vec2(1.5, 2.);
         float line = band(q.x, .05, 1.45, fw.x) * band(q.y, .05, 1.95, fw.y);
         float seen = clamp(1.3 - max(fw.x / 3., fw.y / 4.), 0., 1.);
-        float on = mix(.3, step(.5, hash12(vec2(cell.y, floor(cell.x / 6. + hash12(cell.yy) * 3.)))) * mix(.35, 1., hash12(cell)), seen);
-        if (vAt.y > 300.) on = .8;
+        float on = mix(.22, step(.66, hash12(vec2(cell.y, floor(cell.x / 6. + hash12(cell.yy) * 3.)))) * mix(.35, 1., hash12(cell)), seen);
+        if (vAt.y > 300.) on = vAt.y > 500. ? mix(.03, step(.9, hash12(cell + 7.)) * mix(.12, .42, hash12(cell.yx)), seen) : .8; // 500을 넘으면 불이 거의 꺼진 유리다
         float slab = band(fract(vAt.y / 4.) * 4., .5, 3.95, fw.y);
         vec3 lamp = mix(vec3(1., .82, .6), vec3(.86, .94, 1.), hash12(cell.yy + 3.));
-        nightGlow = lamp * (on * slab * mix(.5, 1.1, noise(vAt * vec2(.9, 1.7))) * .55 + .012) * line * vFlood.r;
-        paint = mix(vec3(.16, .18, .19), paint * .12, line);
+        nightGlow = lamp * (on * slab * mix(.5, 1.1, noise(vAt * vec2(.9, 1.7))) * .55 + .012) * line * vFlood.r + paint * vec3(.15, .17, .19) * line * mix(vAt.y > 500. ? .62 : .55, vAt.y > 500. ? 1.45 : 1.3, hash12(floor(vAt / vec2(1.5, 2.)))) * vFlood.r; // 꺼진 칸도 하늘을 받아 초록빛 유리로 읽힌다
+        paint = mix(vec3(.22, .24, .25), paint * .12, line);
         nightRoughness = .12;
       } else if (vKind > 10.5) { // 돌벽에 세로로 긴 창이 줄지은 관청
-        float storey = 4.4, row = floor(vAt.y / storey);
-        vec2 q = vec2(fract(vAt.x / 3.2) * 3.2 - 1.6, fract(vAt.y / storey) * storey);
-        float hole = band(q.x, -.78, .78, fw.x) * band(q.y, 1.1, 3.75, fw.y);
-        float trim = band(q.x, -1., 1., fw.x) * band(q.y, .85, 3.98, fw.y);
-        float bars = band(abs(q.x), .05, .72, fw.x) * band(abs(q.y - 2.7), .05, 2., fw.y);
-        float pier = band(abs(q.x), 1.28, 1.6, fw.x);
-        float on = step(.52, hash12(vec2(floor(vAt.x / 3.2), row + 5.)));
-        vec2 s = masonry(vAt, vec2(1.1, .55), .01, fw);
-        paint *= mix(.72, 1., s.x) * mix(.9, 1.06, s.y) * mix(.88, 1.06, grain) * (1. + .16 * max(trim, pier) - .25 * band(q.y, 0., .16, fw.y));
-        nightGlow = vec3(1., .74, .42) * hole * bars * on * mix(.25, .6, noise(vAt * vec2(1.3, .8)));
+        // 아래층은 거친 돌에 낮은 창, 그 위 세 층은 벽기둥 사이의 높은 창 하나로 이어지고 층마다 돌판이 가른다
+        bool base = vAt.y < 4.8;
+        float storey = 4.1, up = vAt.y - 5.4, row = base ? 0. : 1. + floor(up / storey);
+        vec2 q = vec2(fract(vAt.x / 3.2) * 3.2 - 1.6, base ? vAt.y : fract(up / storey) * storey);
+        float tall = base ? band(q.y, 1.5, 3.9, fw.y) : step(0., up) * step(up, storey * 3.) * band(q.y, .42, storey, fw.y);
+        float hole = band(q.x, -.72, .72, fw.x) * tall;
+        float spandrel = band(q.x, -.72, .72, fw.x) * step(0., up) * step(up, storey * 3.) * (1. - tall);
+        float bars = band(abs(q.x), .05, .66, fw.x) * band(fract(q.y / 1.2) * 1.2, .05, 1.2, fw.y);
+        float pier = band(abs(q.x), 1.0, 1.6, fw.x) * (base ? 0. : 1.);
+        float on = step(.58, hash12(vec2(floor(vAt.x / 3.2), row + 5.)));
+        vec2 s = masonry(vAt, base ? vec2(1.4, .7) : vec2(1.1, .55), base ? .03 : .01, fw);
+        paint *= mix(.72, 1., s.x) * mix(.9, 1.06, s.y) * mix(.88, 1.06, grain) * (1. + .22 * pier - .28 * spandrel);
+        nightGlow = vec3(1., .80, .55) * hole * bars * on * mix(.2, .5, noise(vAt * vec2(1.3, .8)));
         paint = mix(paint, vec3(.03, .035, .04), hole * mix(.6, 1., bars));
         nightRoughness = mix(.8, .15, hole);
       } else { // 불 켜진 유리문
@@ -185,11 +196,20 @@ export async function createLandmarks(): Promise<THREE.Group> {
     // 투광은 정점에 구웠다. 거리의 빛은 바닥등이 닿지 않는 곳에도 옅게 남는다.
     light: 'reflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseColor) * ((vKind > 9.5 && vKind < 12.5 && abs(vKind - 11.) > .5 ? vec3(0.) : vFlood) + cityGlow(vNightPosition, nightNormal) * air) * nightShade;',
   });
+  const river: THREE.Mesh[] = [];
   scene.traverse((object) => {
     if (!(object instanceof THREE.Mesh) || object.userData.lamps) return;
     object.material = material;
-    object.layers.enable(REFLECTED);
+    if (!object.name.startsWith('stream')) object.layers.enable(REFLECTED);
+    else river.push(object);
   });
+  // 길보다 낮은 청계천은 노면에 비치지 않고, 멀어지면 둘레의 건물과 난간에 가려 보이지 않는다.
+  for (const mesh of river) {
+    const near = new THREE.LOD();
+    near.position.copy(mesh.position);
+    mesh.position.set(0, 0, 0);
+    scene.add(near.addLevel(mesh).addLevel(new THREE.Object3D(), RIVER_FAR));
+  }
   await dressStatues(scene);
   scene.name = 'landmarks';
   return scene;

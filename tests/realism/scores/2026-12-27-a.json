@@ -1,0 +1,1076 @@
+{
+ "date": "2026-12-27",
+ "commit": "d38afd5",
+ "run": "a",
+ "buildings": [
+  {
+   "rank": 1,
+   "id": "osm_way_233593619",
+   "name": "더플라자호텔",
+   "share": 0.04218887913023226,
+   "view": "b01",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0,
+   "windows": 0,
+   "topBase": 0,
+   "reason": "밝은 회베이지 다각형 창 판상형인데 게임은 갈색 가로 띠, 저층 아치 기단 없음"
+  },
+  {
+   "rank": 2,
+   "id": "osm_way_358297322",
+   "name": "신한은행",
+   "share": 0.029725173731114666,
+   "view": "b02",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 3,
+   "id": "osm_way_840120858",
+   "name": "센트로폴리스빌딩 A",
+   "share": 0.029650457988456308,
+   "view": "b03",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 4,
+   "id": "osm_way_223418692",
+   "name": "서울특별시의회",
+   "share": 0.027884303841811627,
+   "view": "b04",
+   "height": null,
+   "mass": 0.5,
+   "wall": 0,
+   "windows": 0,
+   "topBase": 0,
+   "reason": "크림색 저층 석조와 가는 시계탑인데 게임은 유리 상자와 굵고 높은 유리 탑"
+  },
+  {
+   "rank": 5,
+   "id": "osm_way_141957176",
+   "name": "KT광화문빌딩 West",
+   "share": 0.027141646001341488,
+   "view": "b05",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0,
+   "windows": 0,
+   "topBase": 0,
+   "reason": "베이지 석재의 가로 창 띠인데 게임은 적갈색 바탕의 사각 창 격자"
+  },
+  {
+   "rank": 6,
+   "id": "osm_way_141957172",
+   "name": "교보생명빌딩",
+   "share": 0.026223978872558135,
+   "view": "b06",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0.5,
+   "windows": 1,
+   "topBase": 0,
+   "reason": "갈색 가로 띠는 맞음. 유리 수직 면과 저층 열주 없음"
+  },
+  {
+   "rank": 7,
+   "id": "osm_way_233592424",
+   "name": "롯데백화점",
+   "share": 0.02508965778642532,
+   "view": "b07",
+   "height": 0,
+   "mass": 0,
+   "wall": 0,
+   "windows": 0,
+   "topBase": 0,
+   "reason": "저층 백화점인데 게임은 147 m 유리 띠 탑(OSM 높이 값 오류를 그대로 사용)"
+  },
+  {
+   "rank": 8,
+   "id": "osm_way_223166193",
+   "name": "동아일보사",
+   "share": 0.024176349914283874,
+   "view": "b08",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0,
+   "windows": 0,
+   "topBase": 0,
+   "reason": "흰 고리 차양을 두른 밝은 원통인데 게임은 검은 유리에 세로 불빛"
+  },
+  {
+   "rank": 9,
+   "id": "osm_way_141957167",
+   "name": "영풍빌딩",
+   "share": 0.023707522913977323,
+   "view": "b09",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 10,
+   "id": "osm_relation_10757525",
+   "name": "서울도서관",
+   "share": 0.021703262505352233,
+   "view": "b10",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0.5,
+   "windows": 0.5,
+   "topBase": 0.5,
+   "reason": "시계탑과 날개는 있음. 회색 화강석이 크림색이고 정문 없음"
+  },
+  {
+   "rank": 11,
+   "id": "osm_way_400821755",
+   "name": null,
+   "share": 0.0214557968657454,
+   "view": "b11",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 12,
+   "id": "osm_way_142096704",
+   "name": "DGB금융센터",
+   "share": 0.019172005952373866,
+   "view": "b12",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 13,
+   "id": "osm_way_446597148",
+   "name": "트윈트리타워 A동",
+   "share": 0.01751546866382878,
+   "view": "b13",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0.5,
+   "windows": 0,
+   "topBase": 0.5,
+   "reason": "굽은 곡면이 각진 면으로, 가로선이 세로 핀으로"
+  },
+  {
+   "rank": 14,
+   "id": "osm_way_355644303",
+   "name": "동덕빌딩",
+   "share": 0.017260668901555903,
+   "view": "b14",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 15,
+   "id": "osm_way_772209894",
+   "name": "나인트리 프리미어 호텔 인사동",
+   "share": 0.016911101717462823,
+   "view": "b15",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 16,
+   "id": "osm_way_223158459",
+   "name": "제일은행빌딩",
+   "share": 0.016707809037682597,
+   "view": "b16",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 17,
+   "id": "osm_way_233593620",
+   "name": "삼성빌딩",
+   "share": 0.016333162235877986,
+   "view": "b17",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 18,
+   "id": "osm_way_233593617",
+   "name": "한국 프레스센터",
+   "share": 0.016274419251696714,
+   "view": "b18",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0,
+   "windows": 0,
+   "topBase": 0,
+   "reason": "흰 벽에 세로 띠창인데 게임은 검은 유리 가로 띠"
+  },
+  {
+   "rank": 19,
+   "id": "osm_way_233593621",
+   "name": null,
+   "share": 0.01579926599857101,
+   "view": "b19",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0,
+   "windows": 0.5,
+   "topBase": null,
+   "reason": "갈색 탑인데 게임은 회백색"
+  },
+  {
+   "rank": 20,
+   "id": "osm_way_431428106",
+   "name": "서울다동우편취급국",
+   "share": 0.015173649828154211,
+   "view": "b20",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 21,
+   "id": "osm_way_518561379",
+   "name": "울지한국빌딩",
+   "share": 0.014859808777300785,
+   "view": "b21",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 22,
+   "id": "osm_way_377289798",
+   "name": "호텔코리아나",
+   "share": 0.014428038435076673,
+   "view": "b22",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0,
+   "windows": 0.5,
+   "topBase": 0,
+   "reason": "흰 탑인데 게임은 회갈색, 저층은 공통 점포"
+  },
+  {
+   "rank": 23,
+   "id": "osm_way_233593644",
+   "name": "프레지던트호텔",
+   "share": 0.0136211879826065,
+   "view": "b23",
+   "height": 1,
+   "mass": 0,
+   "wall": 0.5,
+   "windows": 0.5,
+   "topBase": 0,
+   "reason": "곡면 격자 스크린 저층부가 통째로 없음"
+  },
+  {
+   "rank": 24,
+   "id": "osm_way_233593639",
+   "name": null,
+   "share": 0.012305568909623256,
+   "view": "b24",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 25,
+   "id": "osm_way_1206228046",
+   "name": "종로타워",
+   "share": 0.012060629714998312,
+   "view": "b25",
+   "height": 0.5,
+   "mass": 0.5,
+   "wall": 0.5,
+   "windows": 0.5,
+   "topBase": 0.5,
+   "reason": "트러스 기둥과 고리는 있음. 몸통 모양과 뚫린 층의 비례가 다름"
+  },
+  {
+   "rank": 26,
+   "id": "osm_way_142096705",
+   "name": "광화문빌딩",
+   "share": 0.011802854479373041,
+   "view": "b26",
+   "height": 1,
+   "mass": 1,
+   "wall": 0.5,
+   "windows": 1,
+   "topBase": 0,
+   "reason": "판상형과 가로 띠는 맞음. 베이지가 회백색, 저층은 공통 점포"
+  },
+  {
+   "rank": 27,
+   "id": "osm_way_141957171",
+   "name": "대한민국역사박물관",
+   "share": 0.01135116161874432,
+   "view": "b27",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0.5,
+   "windows": 0.5,
+   "topBase": 0,
+   "reason": "튀어나온 큰 검은 면과 물러난 최상층이 없음"
+  },
+  {
+   "rank": 28,
+   "id": "osm_way_446597149",
+   "name": "트윈트리타워 B동",
+   "share": 0.011093141516625434,
+   "view": "b28",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 29,
+   "id": "osm_way_117914845",
+   "name": "롯데호텔서울",
+   "share": 0.010579693853561374,
+   "view": "b29",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0,
+   "windows": 0.5,
+   "topBase": 0,
+   "reason": "짙은 청동색 탑인데 게임은 밝은 회색, 저층은 점포 간판 건물"
+  },
+  {
+   "rank": 30,
+   "id": "osm_way_512604959",
+   "name": null,
+   "share": 0.010345978346230553,
+   "view": "b30",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 31,
+   "id": "osm_way_381941869",
+   "name": null,
+   "share": 0.010258552601546187,
+   "view": "b31",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 32,
+   "id": "osm_way_355849651",
+   "name": null,
+   "share": 0.00994835003072375,
+   "view": "b32",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 33,
+   "id": "osm_way_196079106",
+   "name": "주한미국대사관",
+   "share": 0.009734710849651773,
+   "view": "b33",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0,
+   "windows": 0,
+   "topBase": 0,
+   "reason": "회백색 가로 차양 띠인데 게임은 황갈색 사각 창, 정문 캐노피 없음"
+  },
+  {
+   "rank": 34,
+   "id": "osm_way_432721257",
+   "name": "템플스테이 통합정보센터",
+   "share": 0.009620444872797547,
+   "view": "b34",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 35,
+   "id": "osm_way_256815224",
+   "name": "한국관광공사 서울센터",
+   "share": 0.009576971763542962,
+   "view": "b35",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 36,
+   "id": "osm_way_1279049505",
+   "name": null,
+   "share": 0.008879436166974172,
+   "view": "b36",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 37,
+   "id": "osm_way_431428105",
+   "name": "동부다동빌딩",
+   "share": 0.0088257055895301,
+   "view": "b37",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 38,
+   "id": "osm_way_332565592",
+   "name": "서울파이낸스센터",
+   "share": 0.00831727974246147,
+   "view": "b38",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0,
+   "windows": 0,
+   "topBase": 0,
+   "reason": "분홍 베이지 화강석 격자인데 게임은 검은 유리, 열주 입구 없음"
+  },
+  {
+   "rank": 39,
+   "id": "osm_way_560045906",
+   "name": "안국빌딩",
+   "share": 0.008193150951543092,
+   "view": "b39",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 40,
+   "id": "osm_way_196076051",
+   "name": "정부서울청사",
+   "share": 0.008041645505384032,
+   "view": "b40",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 0.5,
+   "reason": "어두운 판상형과 세로 루버가 맞음. 평면의 단 구성이 다름"
+  },
+  {
+   "rank": 41,
+   "id": "osm_way_431428104",
+   "name": null,
+   "share": 0.00799774857003519,
+   "view": "b41",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 42,
+   "id": "osm_way_223165015",
+   "name": "하나은행",
+   "share": 0.007800740117506058,
+   "view": "b42",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0.5,
+   "windows": 0.5,
+   "topBase": null,
+   "reason": "유리 탑은 맞음. 파란색이 검은색이고 접힌 면이 생김"
+  },
+  {
+   "rank": 43,
+   "id": "osm_way_492414693",
+   "name": null,
+   "share": 0.007119656601032701,
+   "view": "b43",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 44,
+   "id": "osm_way_142096702",
+   "name": "현대해상빌딩",
+   "share": 0.00711224544216452,
+   "view": "b44",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0,
+   "windows": null,
+   "topBase": null,
+   "reason": "어두운 유리 건물인데 게임은 회베이지 석재 격자"
+  },
+  {
+   "rank": 45,
+   "id": "osm_way_141779172",
+   "name": "일민미술관",
+   "share": 0.006700427591043871,
+   "view": "b45",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0,
+   "windows": 0.5,
+   "topBase": 0,
+   "reason": "누런 베이지 석조인데 게임은 붉은 벽돌색"
+  },
+  {
+   "rank": 46,
+   "id": "osm_way_233593640",
+   "name": null,
+   "share": 0.006463294707272844,
+   "view": "b46",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 47,
+   "id": "osm_way_555212545",
+   "name": null,
+   "share": 0.005971516362085599,
+   "view": "b47",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 48,
+   "id": "osm_way_555212631",
+   "name": null,
+   "share": 0.005952126133663742,
+   "view": "b48",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  },
+  {
+   "rank": 49,
+   "id": "osm_way_355849661",
+   "name": "교원투어빌딩",
+   "share": 0.0059106097399108356,
+   "view": "b49",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 1,
+   "windows": 0.5,
+   "topBase": null,
+   "reason": "붉은 벽돌 작은 창이 대체로 맞음"
+  },
+  {
+   "rank": 50,
+   "id": "osm_way_506246962",
+   "name": "대일빌딩",
+   "share": 0.005882472694569415,
+   "view": "b50",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 1,
+   "windows": 0.5,
+   "topBase": null,
+   "reason": "흰 탑과 가로창이 대체로 맞음. 옥탑·창 분할이 다름"
+  },
+  {
+   "rank": 51,
+   "id": "osm_way_555212633",
+   "name": null,
+   "share": 0.005663752592191476,
+   "view": "b51",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 52,
+   "id": "osm_way_233593622",
+   "name": "한화빌딩",
+   "share": 0.005626013493094684,
+   "view": "b52",
+   "height": 1,
+   "mass": 0.5,
+   "wall": 0.5,
+   "windows": 0.5,
+   "topBase": null,
+   "reason": "유리 탑은 맞음. 파란 평면 유리가 회청색 접힌 면"
+  },
+  {
+   "rank": 53,
+   "id": "osm_way_609732052",
+   "name": null,
+   "share": 0.005529066590580487,
+   "view": "b53",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함. 높이만 OSM height와 대조"
+  }
+ ],
+ "groups": {
+  "B": [
+   {
+    "id": "r01 차로·폭",
+    "score": 0.5,
+    "reason": "세종대로. 차로 구성 단순화, 회전 차로·노면 글자 부족"
+   },
+   {
+    "id": "r01 선 색",
+    "score": 0.5,
+    "reason": "세종대로. 차로 구성 단순화, 회전 차로·노면 글자 부족"
+   },
+   {
+    "id": "r01 정지선·횡단보도",
+    "score": null,
+    "reason": "세종대로. 차로 구성 단순화, 회전 차로·노면 글자 부족"
+   },
+   {
+    "id": "r02 차로·폭",
+    "score": 0.5,
+    "reason": "사거리. 횡단보도 있음, 종로 방향 유도선 없음"
+   },
+   {
+    "id": "r02 선 색",
+    "score": 0.5,
+    "reason": "사거리. 횡단보도 있음, 종로 방향 유도선 없음"
+   },
+   {
+    "id": "r02 정지선·횡단보도",
+    "score": 0.5,
+    "reason": "사거리. 횡단보도 있음, 종로 방향 유도선 없음"
+   },
+   {
+    "id": "r03 차로·폭",
+    "score": 0.5,
+    "reason": "광장 옆. 버스·방향 노면 표시 거의 없음"
+   },
+   {
+    "id": "r03 선 색",
+    "score": 0.5,
+    "reason": "광장 옆. 버스·방향 노면 표시 거의 없음"
+   },
+   {
+    "id": "r03 정지선·횡단보도",
+    "score": null,
+    "reason": "광장 옆. 버스·방향 노면 표시 거의 없음"
+   },
+   {
+    "id": "r04 차로·폭",
+    "score": 0.5,
+    "reason": "사직로. 분홍·파랑 유도선 없음"
+   },
+   {
+    "id": "r04 선 색",
+    "score": 0,
+    "reason": "사직로. 분홍·파랑 유도선 없음"
+   },
+   {
+    "id": "r04 정지선·횡단보도",
+    "score": null,
+    "reason": "사직로. 분홍·파랑 유도선 없음"
+   },
+   {
+    "id": "r05 차로·폭",
+    "score": null,
+    "reason": "동십자각 앞. 노란 안전지대 없음"
+   },
+   {
+    "id": "r05 선 색",
+    "score": 0.5,
+    "reason": "동십자각 앞. 노란 안전지대 없음"
+   },
+   {
+    "id": "r05 정지선·횡단보도",
+    "score": null,
+    "reason": "동십자각 앞. 노란 안전지대 없음"
+   },
+   {
+    "id": "r06 차로·폭",
+    "score": 1,
+    "reason": "우정국로. OSM 6차로와 같음"
+   },
+   {
+    "id": "r06 선 색",
+    "score": null,
+    "reason": "우정국로. OSM 6차로와 같음"
+   },
+   {
+    "id": "r06 정지선·횡단보도",
+    "score": null,
+    "reason": "우정국로. OSM 6차로와 같음"
+   },
+   {
+    "id": "r07 차로·폭",
+    "score": null,
+    "reason": "근거 없음"
+   },
+   {
+    "id": "r07 선 색",
+    "score": null,
+    "reason": "근거 없음"
+   },
+   {
+    "id": "r07 정지선·횡단보도",
+    "score": null,
+    "reason": "근거 없음"
+   },
+   {
+    "id": "r08 차로·폭",
+    "score": 0.5,
+    "reason": "남대문로. 파란 버스 전용차로 없음"
+   },
+   {
+    "id": "r08 선 색",
+    "score": 0,
+    "reason": "남대문로. 파란 버스 전용차로 없음"
+   },
+   {
+    "id": "r08 정지선·횡단보도",
+    "score": 0.5,
+    "reason": "남대문로. 파란 버스 전용차로 없음"
+   },
+   {
+    "id": "r09 차로·폭",
+    "score": 1,
+    "reason": "을지로. OSM 3+3차로와 같음"
+   },
+   {
+    "id": "r09 선 색",
+    "score": null,
+    "reason": "을지로. OSM 3+3차로와 같음"
+   },
+   {
+    "id": "r09 정지선·횡단보도",
+    "score": null,
+    "reason": "을지로. OSM 3+3차로와 같음"
+   },
+   {
+    "id": "r10 차로·폭",
+    "score": 1,
+    "reason": "을지로. OSM 3+3차로와 같음"
+   },
+   {
+    "id": "r10 선 색",
+    "score": null,
+    "reason": "을지로. OSM 3+3차로와 같음"
+   },
+   {
+    "id": "r10 정지선·횡단보도",
+    "score": null,
+    "reason": "을지로. OSM 3+3차로와 같음"
+   },
+   {
+    "id": "r11 차로·폭",
+    "score": null,
+    "reason": "근거 없음"
+   },
+   {
+    "id": "r11 선 색",
+    "score": null,
+    "reason": "근거 없음"
+   },
+   {
+    "id": "r11 정지선·횡단보도",
+    "score": null,
+    "reason": "근거 없음"
+   },
+   {
+    "id": "r12 차로·폭",
+    "score": 0.5,
+    "reason": "세종대로 남쪽. 화살표·버스 표시가 일부만"
+   },
+   {
+    "id": "r12 선 색",
+    "score": 0.5,
+    "reason": "세종대로 남쪽. 화살표·버스 표시가 일부만"
+   },
+   {
+    "id": "r12 정지선·횡단보도",
+    "score": 0.5,
+    "reason": "세종대로 남쪽. 화살표·버스 표시가 일부만"
+   },
+   {
+    "id": "x1 옆길 차선",
+    "score": 0,
+    "reason": "종로·새문안로에 차선 없음"
+   },
+   {
+    "id": "x2 옆길 차선",
+    "score": null,
+    "reason": "시점이 월대를 비춰 판정 불가"
+   },
+   {
+    "id": "x3 옆길 차선",
+    "score": 0,
+    "reason": "옆길에 차선 없음"
+   },
+   {
+    "id": "x4 옆길 차선",
+    "score": 0,
+    "reason": "종로에 차선·정지선 없음"
+   },
+   {
+    "id": "x5 옆길 차선",
+    "score": 0,
+    "reason": "청계천로에 차선·자전거도로 없음"
+   },
+   {
+    "id": "x6 옆길 차선",
+    "score": 0,
+    "reason": "을지로·남대문로 옆 골목에 차선 없음"
+   },
+   {
+    "id": "x7 옆길 차선",
+    "score": null,
+    "reason": "시점이 광장 녹지를 비춰 판정 불가"
+   },
+   {
+    "id": "x8 옆길 차선",
+    "score": null,
+    "reason": "시점이 녹지를 비춰 판정 불가"
+   }
+  ],
+  "C": [
+   {
+    "id": "잔디",
+    "score": 0.5,
+    "reason": "잔디 띠는 있으나 2026년 배치와 모양이 다름"
+   },
+   {
+    "id": "나무숲",
+    "score": 0.5,
+    "reason": "같은 모양의 나무가 줄지어 섬. 실물은 여러 수종의 숲"
+   },
+   {
+    "id": "분수",
+    "score": null,
+    "reason": "2022년 이후 가동 모습 사진 없음"
+   },
+   {
+    "id": "물길",
+    "score": null,
+    "reason": "근거 사진 없음"
+   },
+   {
+    "id": "바닥 무늬",
+    "score": 0.5,
+    "reason": "밝은 화강석이 어두운 회색 판석"
+   },
+   {
+    "id": "광장 출입구",
+    "score": 0.5,
+    "reason": "흰 평지붕 캐노피 대신 검은 상자"
+   },
+   {
+    "id": "가로등",
+    "score": 0.5,
+    "reason": "한 팔 곡선형 한 가지"
+   },
+   {
+    "id": "신호등",
+    "score": 0.5,
+    "reason": "검은 가로형은 비슷, 기둥 구성 단순"
+   },
+   {
+    "id": "버스 정류장",
+    "score": 0.5,
+    "reason": "어두운 상자형. 실물의 흰 평지붕과 다름"
+   },
+   {
+    "id": "지하철 출입구",
+    "score": 0.5,
+    "reason": "에스컬레이터 캐노피와 표지 기둥 없음"
+   }
+  ],
+  "D": [
+   {
+    "id": "광화문",
+    "score": 1,
+    "reason": "석축·홍예 3칸·중층 지붕이 같아 보임"
+   },
+   {
+    "id": "월대",
+    "score": 0.5,
+    "reason": "난간은 있으나 높이·계단 구성이 다름"
+   },
+   {
+    "id": "해태",
+    "score": 0.5,
+    "reason": "엎드린 몸과 돌린 머리 대신 곧게 앉은 모양"
+   },
+   {
+    "id": "이순신장군상",
+    "score": 0.5,
+    "reason": "색이 금빛, 좌대 비례가 다름"
+   },
+   {
+    "id": "세종대왕상",
+    "score": 0.5,
+    "reason": "구성은 맞으나 색이 지나치게 금빛"
+   },
+   {
+    "id": "세종문화회관",
+    "score": 0.5,
+    "reason": "열주는 맞음. 짙은 큰 지붕과 조형물 열이 없음"
+   },
+   {
+    "id": "동십자각",
+    "score": 0.5,
+    "reason": "석축이 흰 매끈한 면"
+   },
+   {
+    "id": "기념비전",
+    "score": 0.5,
+    "reason": "돌담과 석문(만세문) 없음"
+   },
+   {
+    "id": "보신각",
+    "score": 0.5,
+    "reason": "2층 누각은 맞으나 열린 아래층·석단이 단순"
+   },
+   {
+    "id": "종로타워",
+    "score": 0.5,
+    "reason": "몸통 모양과 비례가 다름"
+   },
+   {
+    "id": "서울도서관",
+    "score": 0.5,
+    "reason": "회색 화강석이 크림색, 정문 없음"
+   },
+   {
+    "id": "신청사",
+    "score": 0.5,
+    "reason": "옛 청사를 덮는 유리 파도 형태가 약함"
+   },
+   {
+    "id": "대한문과 돌담",
+    "score": 0.5,
+    "reason": "뚫린 문이 아니라 판벽으로 막힘"
+   },
+   {
+    "id": "청계광장 조형물",
+    "score": 0,
+    "reason": "스프링 조형물이 없음"
+   },
+   {
+    "id": "서울광장",
+    "score": 0.5,
+    "reason": "타원 잔디는 있으나 크기·포장이 다름"
+   }
+  ],
+  "E": [
+   {
+    "id": "가로수 종류",
+    "score": 0,
+    "reason": "길마다 같은 원뿔 모양. 남대문로 소나무 없음, 은행나무 수형 아님"
+   },
+   {
+    "id": "가로수 크기",
+    "score": 0.5,
+    "reason": "키 큰 원뿔로 균일"
+   },
+   {
+    "id": "가로수 간격",
+    "score": 0.5,
+    "reason": "일정 간격 배치는 있으나 길별 차이 없음"
+   },
+   {
+    "id": "북악산 윤곽",
+    "score": 0.5,
+    "reason": "봉우리는 있으나 낮고 멀며 바위 윤곽이 무딤"
+   },
+   {
+    "id": "인왕산 윤곽",
+    "score": 0.5,
+    "reason": "화강암 덩어리가 완만한 능선"
+   }
+  ]
+ }
+}
