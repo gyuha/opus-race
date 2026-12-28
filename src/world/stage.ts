@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import type { CourseData, CourseId } from '../core/course';
 import type { EventSource, GameEvents } from '../core/events';
+import { graphics } from '../core/graphics';
 import type { RaceState } from '../core/race';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
+import { LampShadow } from '../effects/lampShadow';
+import { createLightCones } from '../effects/lightCones';
 import { Post } from '../effects/post';
 import { GroundReflection } from '../effects/reflection';
 import { createRain } from '../effects/rain';
@@ -208,9 +211,10 @@ const TIRE: Patch = {
 };
 
 export async function createStage({ renderer, camera, courseId, course, state, events, onProgress }: StageOptions): Promise<Stage> {
-  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.toneMapping = THREE.NoToneMapping; // 톤매핑은 post.ts가 마지막에 한 번 한다
   renderer.info.autoReset = false;
   mood.dusk = courseId === 'gwanghwamun';
+  renderer.toneMappingExposure = mood.dusk ? 1.12 : 1.08;
   night.uRain.value = mood.dusk ? 1 : 0.45; // 시부야는 비가 거의 그친 가랑비다
   const scene = new THREE.Scene();
   trackDownloads(courseId, (ratio) => onProgress(ratio * 0.8));
@@ -278,13 +282,14 @@ export async function createStage({ renderer, camera, courseId, course, state, e
     dress.update(at, 0, null, 1, 90);
   }, (ratio) => onProgress(0.88 + 0.12 * ratio));
   scene.environment = probes.texture;
-  scene.environmentIntensity = 1;
+  scene.environmentIntensity = graphics.ibl ? 1 : 0;
 
   const reflections = new GroundReflection(course);
+  const shadows = new LampShadow();
   const post = new Post();
   await post.prepare(renderer, () => rest(renderer));
   const spray = createSpray(course, state, events);
-  scene.add(spray.mesh);
+  if (graphics.particles) scene.add(spray.mesh);
   // 시부야의 골목 어귀 몇 곳에서 김이 오른다: [코스 거리, 연석에서의 거리(왼쪽이 음수)]
   const steam = seoul ? [] : [[232, 0.5], [418, -0.6], [596, 2.6], [742, -0.5], [930, 0.6], [1098, -2.4], [1262, 0.5], [1505, -0.5], [2210, 0.6]].map(([s, offset]) => {
     const at = new THREE.Vector3();
@@ -292,7 +297,8 @@ export async function createStage({ renderer, camera, courseId, course, state, e
     return at.toArray();
   });
   const rain = createRain(dress.eaves, steam);
-  scene.add(rain.mesh);
+  if (graphics.particles) scene.add(rain.mesh);
+  if (graphics.volumetricLight) scene.add(createLightCones(dress.lamps));
 
   /** main이 넣은 차량처럼 나중에 들어온 재질에도 거리의 빛을 입힌다. */
   const seen = new Set<THREE.Object3D>(scene.children);
@@ -311,6 +317,7 @@ export async function createStage({ renderer, camera, courseId, course, state, e
     for (const child of scene.children) {
       if (seen.has(child)) continue;
       seen.add(child);
+      if (child instanceof THREE.LOD) shadows.add(child);
       const parts: { mesh: THREE.Mesh; own: THREE.Material }[] = [];
       child.traverse((object) => { if (object instanceof THREE.Mesh) parts.push({ mesh: object, own: object.material }); });
       const paint = parts.find(({ own }) => own.name === 'paint')?.own as THREE.MeshStandardMaterial | undefined;
@@ -328,9 +335,9 @@ export async function createStage({ renderer, camera, courseId, course, state, e
           material.transparent = true;
           material.depthWrite = false;
         }
-        if (material.name === 'paint') lightByNight(material, CAR_PAINT);
-        else if (material.name === 'glass') lightByNight(material, { ...CAR_GLASS, uniforms: { ...CAR_GLASS.uniforms, uWiper: { value: rearGlassBase(object.geometry) } } });
-        else if (material.name === 'tire') lightByNight(material, TIRE);
+        if (graphics.pbr && material.name === 'paint') lightByNight(material, CAR_PAINT);
+        else if (graphics.pbr && material.name === 'glass') lightByNight(material, { ...CAR_GLASS, uniforms: { ...CAR_GLASS.uniforms, uWiper: { value: rearGlassBase(object.geometry) } } });
+        else if (graphics.pbr && material.name === 'tire') lightByNight(material, TIRE);
         else lightByNight(material, {
           key: material.name === 'badge' ? 'car-badge' : material.name === 'taillight' ? 'car-taillight' : 'car', street: 0.3,
           // 한 화소보다 얇은 획은 섞이면서 옅어지므로 진하게 한다.
@@ -404,14 +411,18 @@ export async function createStage({ renderer, camera, courseId, course, state, e
       dress.update(camera.position, state.time, camera.getWorldDirection(look), camera.aspect, camera.fov);
       // 80km/h부터 220km/h까지 서서히 커지는 속도감
       const rush = calm.matches ? 0 : THREE.MathUtils.smoothstep(Math.hypot(player.velocity.x, player.velocity.z), 22, 61);
-      spray.update(camera, renderer.domElement.height);
-      rain.update(camera, player.velocity, renderer.domElement.height, rush);
+      if (graphics.particles) {
+        spray.update(camera, renderer.domElement.height);
+        rain.update(camera, player.velocity, renderer.domElement.height, rush);
+      }
       probes.update(renderer, player.progress);
-      reflections.render(renderer, scene, camera);
+      if (graphics.softShadows) shadows.render(renderer, near, player.position);
+      if (graphics.planarReflection) reflections.render(renderer, scene, camera);
       renderer.setRenderTarget(post.scene);
       renderer.clear();
       renderer.render(scene, camera);
-      post.render(renderer, camera, rush);
+      post.motion.update(camera, state, ghosts.map(({ child }) => child).filter((child) => child.parent === scene), calm.matches);
+      post.render(renderer, camera);
     },
     resize(width, height) {
       const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(MAX_PIXELS / (width * height)));
@@ -425,6 +436,7 @@ export async function createStage({ renderer, camera, courseId, course, state, e
       city.dispose();
       probes.dispose();
       reflections.dispose();
+      shadows.dispose();
       post.dispose();
     },
   };

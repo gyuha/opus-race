@@ -70,6 +70,7 @@ npx vite preview   # 빌드 결과 미리보기
 | 이름 | 값 | 기본 |
 |---|---|---|
 | `course` | `shibuya`, `gwanghwamun` | 없음(코스 선택 화면) |
+| `lang` | `ko`, `ja`, `en` | 코스 선택에서 고른 값, 없으면 브라우저 언어(그 밖의 언어는 `en`) |
 | `vehicle` | `creta`, `elantran`, `ioniq5n`, `kona`, `ioniq6` | `ioniq5n` |
 | `color` | `#`을 뺀 소문자 16진수 여섯 자리 | `c8ccd0` |
 
@@ -88,11 +89,11 @@ npx vite preview   # 빌드 결과 미리보기
 |---|---|---|---|---|
 | 크레타 | 엔진 | 84kW | 전륜 | 170km/h |
 | 아반떼 N | 엔진 | 206kW | 전륜 | 250km/h |
-| 아이오닉 5 N NPX1 | 전기 | 448kW | 4륜 | 260km/h |
+| 아이오닉 5N | 전기 | 448kW | 4륜 | 260km/h |
 | 코나 일렉트릭 | 전기 | 160kW | 전륜 | 172km/h |
 | 아이오닉 6 | 전기 | 239kW | 4륜 | 185km/h |
 
-게임에서 쓰는 값입니다([`src/core/vehicleSpecs.ts`](src/core/vehicleSpecs.ts)). 일부는 추정하거나 대조하지 못한 값이며, NPX1은 콘셉트 차라 양산형 아이오닉 5 N의 제원을 따릅니다.
+게임에서 쓰는 값입니다([`src/core/vehicleSpecs.ts`](src/core/vehicleSpecs.ts)). 일부는 추정하거나 대조하지 못한 값이며, 아이오닉 5N의 차체는 NPX1 콘셉트 모델이며 제원은 양산형을 따릅니다.
 
 ## 폴더 구조
 

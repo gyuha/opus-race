@@ -6,12 +6,12 @@ import { reflection } from '../world/wetGround';
 
 /** 화면보다 이만큼 넓게 그린다. 노면의 물결과 경사가 화면 바로 바깥의 것을 비출 수 있기 때문이다. */
 const MARGIN = 1.2;
-/** 반사 그림의 크기. 시부야는 군중과 가게가 많아 조금 작게 그린다. */
-const size = (): [number, number] => (mood.dusk ? [1088, 612] : [800, 450]);
+/** 반사 그림의 크기. 1920×1080의 절반이고, 시부야는 군중과 가게가 많아 조금 더 작게 그린다. */
+const size = (): [number, number] => (mood.dusk ? [960, 540] : [800, 450]);
 
 /** 앞쪽 노면의 접평면에 비친 거리를 축소 해상도로 그린다. 노면 셰이더가 이 그림을 거칠기만큼 흐려 쓴다. */
 export class GroundReflection {
-  readonly target = new THREE.WebGLRenderTarget(...size(), { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 });
+  readonly target = new THREE.WebGLRenderTarget(...size(), { type: THREE.HalfFloatType, samples: 2, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 });
   private readonly camera = new THREE.PerspectiveCamera();
   private readonly normal = new THREE.Vector3();
   private readonly point = new THREE.Vector3();
@@ -24,6 +24,7 @@ export class GroundReflection {
   constructor(course: CourseData) {
     this.course = course;
     this.camera.layers.set(REFLECTED);
+    this.camera.zoom = 0.35; // 투영은 직접 정하므로 LOD를 고르는 거리에만 쓰인다. 흐리게 비치는 차는 한 단계 가벼운 모델이면 된다
     reflection.uReflection.value = this.target.texture;
   }
 

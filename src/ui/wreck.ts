@@ -1,5 +1,6 @@
 import type { GameView } from '../core/events';
 import { DEFAULT_WRECK_SECONDS, WRECK_SECONDS, type WreckSeconds } from '../core/race';
+import { t } from './i18n';
 
 /** 브라우저를 다시 열어도 남는 저장 키. */
 const SETTINGS_KEY = 'opus-race:wreck';
@@ -28,9 +29,10 @@ export function wreckChoice({ state, commands }: GameView, name: string): { elem
   const element = document.createElement('div');
   element.className = 'wreck-choice';
   element.setAttribute('role', 'radiogroup');
-  element.setAttribute('aria-label', '리타이어');
-  element.innerHTML = `<b aria-hidden="true">${WRECK_ICON}리타이어</b>${WRECK_SECONDS.map(
-    (s) => `<label><input type="radio" name="${name}" value="${s}"><span>${s ? `${s}초` : '끔'}</span></label>`,
+  const title = t('리타이어', 'リタイア', 'Wreck');
+  element.setAttribute('aria-label', title);
+  element.innerHTML = `<b aria-hidden="true">${WRECK_ICON}${title}</b>${WRECK_SECONDS.map(
+    (s) => `<label><input type="radio" name="${name}" value="${s}"><span>${s ? t(`${s}초`, `${s}秒`, `${s}s`) : t('끔', 'オフ', 'Off')}</span></label>`,
   ).join('')}`;
   const update = () => {
     const input = element.querySelector<HTMLInputElement>(`input[value="${state.wreckSeconds}"]`)!;

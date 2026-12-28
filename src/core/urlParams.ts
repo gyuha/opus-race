@@ -1,5 +1,6 @@
 import type { Vec3 } from './conventions';
 import { COURSE_IDS, type CourseId } from './course';
+import { graphics, type Effect } from './graphics';
 import type { VehicleSelection } from './race';
 import type { VehicleModelId } from './vehicle';
 import { VEHICLE_SPECS } from './vehicleSpecs';
@@ -16,6 +17,7 @@ import { VEHICLE_SPECS } from './vehicleSpecs';
  *   &color=f26a1b              플레이어 차 색(# 없는 소문자 16진수 여섯 자리, 기본 c8ccd0)
  *   &course=gwanghwamun        코스(COURSE_IDS). 없으면 코스 선택 화면부터 보이고, start=1, time, hud=0이면 shibuya
  *   &hud=0                     UI 숨김
+ *   &off=bloom,motionBlur      끌 화면 효과(core/graphics.ts의 이름)
  *   &qa=1                      검사 도구용 window.__qa 제공(tests/hook.ts)
  *
  * 잘못된 값은 조용히 무시하지 않고 예외를 던진다.
@@ -32,6 +34,7 @@ export interface UrlParams {
   /** null이면 코스 선택 화면에서 고른다. */
   course: CourseId | null;
   hud: boolean;
+  off: Effect[];
   qa: boolean;
 }
 
@@ -85,6 +88,11 @@ export function parseUrlParams(search: string): UrlParams {
     throw new Error(`URL 매개변수 course는 ${COURSE_IDS.join(', ')} 중 하나여야 합니다: "${course}"`);
   }
 
+  const off = query.get('off')?.split(',') ?? [];
+  for (const name of off) {
+    if (!Object.hasOwn(graphics, name)) throw new Error(`URL 매개변수 off는 ${Object.keys(graphics).join(', ')} 중에서 골라야 합니다: "${name}"`);
+  }
+
   const c = numbers('camera', 6);
   return {
     seed,
@@ -99,6 +107,7 @@ export function parseUrlParams(search: string): UrlParams {
     color: `#${color}`,
     course: course as CourseId | null,
     hud,
+    off: off as Effect[],
     qa: flag('qa', false),
   };
 }

@@ -1,9 +1,13 @@
 import type { AudioControl, GameView } from '../core/events';
-import { VEHICLE_SPECS } from '../core/vehicleSpecs';
+import { carName } from './cars';
 import { COLOR_NAMES } from './colors';
 import { formatTime, setText } from './format';
+import { lang, t } from './i18n';
 import { soundButton } from './sound';
 import { wreckChoice } from './wreck';
+
+const ordinal = (n: number) => `${n}${['st', 'nd', 'rd'][n - 1] ?? 'th'}`;
+const place = (rank: number) => t(`${rank}위`, `${rank}位`, lang === 'en' ? ordinal(rank) : '');
 
 function panel(root: HTMLElement, screen: string, title: string, body: string): HTMLElement {
   const element = document.createElement('div');
@@ -21,34 +25,34 @@ export function createPanels(game: GameView, root: HTMLElement, audio: AudioCont
   const pause = panel(
     root,
     'pause',
-    '일시정지',
-    `<button type="button" class="primary" data-do="resume">계속</button>
-    <button type="button" data-do="restart">다시 시작</button>
-    <button type="button" data-do="exit">메뉴로</button>
-    <div class="volume"><label>음량 <input type="range" min="0" max="100" step="5"></label></div>`,
+    t('일시정지', '一時停止', 'Paused'),
+    `<button type="button" class="primary" data-do="resume">${t('계속', '再開', 'Resume')}</button>
+    <button type="button" data-do="restart">${t('다시 시작', 'リスタート', 'Restart')}</button>
+    <button type="button" data-do="exit">${t('메뉴로', 'メニューへ', 'Menu')}</button>
+    <div class="volume"><label>${t('음량', '音量', 'Volume')} <input type="range" min="0" max="100" step="5"></label></div>`,
   );
   const result = panel(
     root,
     'result',
-    '결과',
+    t('결과', 'リザルト', 'Results'),
     `<dl class="hero">
-      <div><dt>순위</dt><dd data-result="rank"></dd></div>
-      <div><dt>총 시간</dt><dd data-result="time"></dd></div>
-      <div><dt>최고 랩</dt><dd data-result="best"></dd></div>
+      <div><dt>${t('순위', '順位', 'Position')}</dt><dd data-result="rank"></dd></div>
+      <div><dt>${t('총 시간', '総合タイム', 'Total time')}</dt><dd data-result="time"></dd></div>
+      <div><dt>${t('최고 랩', 'ベストラップ', 'Best lap')}</dt><dd data-result="best"></dd></div>
     </dl>
     <table>
-      <thead><tr><th scope="col">순위</th><th scope="col">차</th><th scope="col">기록</th><th scope="col">차이</th></tr></thead>
+      <thead><tr><th scope="col">${t('순위', '順位', 'Pos')}</th><th scope="col">${t('차', '車', 'Car')}</th><th scope="col">${t('기록', 'タイム', 'Time')}</th><th scope="col">${t('차이', '差', 'Gap')}</th></tr></thead>
       <tbody></tbody>
     </table>
     <p class="my-laps"></p>
     <div class="actions">
-      <button type="button" class="primary" data-do="restart">다시 시작 <kbd aria-hidden="true">Enter</kbd></button>
-      <button type="button" data-do="exit">메뉴로</button>
+      <button type="button" class="primary" data-do="restart">${t('다시 시작', 'リスタート', 'Restart')} <kbd aria-hidden="true">Enter</kbd></button>
+      <button type="button" data-do="exit">${t('메뉴로', 'メニューへ', 'Menu')}</button>
     </div>`,
   );
 
   // 결승을 지나면 큰 순위를 잠깐 보여 준 뒤 결과표가 나온다(시간은 CSS가 정한다).
-  result.insertAdjacentHTML('beforeend', '<p class="finish" aria-hidden="true"><span>완주</span><b></b></p>');
+  result.insertAdjacentHTML('beforeend', `<p class="finish" aria-hidden="true"><span>${t('완주', 'ゴール', 'Finish')}</span><b></b></p>`);
   // 순위 글자가 떠 있는 동안(data-wait)에는 버튼에 초점을 주지 않고 Space·Enter도 받지 않는다(index.ts).
   result.querySelector('.finish')!.addEventListener('animationend', () => {
     delete result.dataset.wait;
@@ -82,23 +86,23 @@ export function createPanels(game: GameView, root: HTMLElement, audio: AudioCont
     if (key === shown) return;
     shown = key;
     const winner = order[0].finishTime;
-    setText(result.querySelector('.finish b')!, `${me.rank}위`);
-    figure('rank').innerHTML = `${me.rank}위<small>/${order.length}</small>`;
+    setText(result.querySelector('.finish b')!, place(me.rank));
+    figure('rank').innerHTML = `${place(me.rank)}<small>/${order.length}</small>`;
     setText(figure('time'), me.finishTime === null ? '-:--.--' : formatTime(me.finishTime));
     setText(figure('best'), me.bestLap === null ? '-:--.--' : formatTime(me.bestLap));
     body.innerHTML = order
       .map((car) => {
-        const time = car.finishTime === null ? (state.resultsFinal ? '미완주' : '주행 중') : formatTime(car.finishTime);
+        const time = car.finishTime === null ? (state.resultsFinal ? t('미완주', 'リタイア', 'DNF') : t('주행 중', '走行中', 'Racing')) : formatTime(car.finishTime);
         const gap = car.finishTime === null || car.rank === 1 ? '—' : `+${(car.finishTime - winner!).toFixed(2)}`;
         const color = COLOR_NAMES[car.color] ?? car.color;
         return `<tr${car === me ? ' class="me"' : ''}><td>${car.rank}</td>
-          <td><i style="background:${car.color}" role="img" aria-label="${color}"></i>${VEHICLE_SPECS[car.model].displayName}${car === me ? ' <em>나</em>' : ''}</td>
+          <td><i style="background:${car.color}" role="img" aria-label="${color}"></i>${carName(car.model)}${car === me ? ` <em>${t('나', '自分', 'You')}</em>` : ''}</td>
           <td>${time}</td><td>${gap}</td></tr>`;
       })
       .join('');
     setText(laps, '');
     laps.innerHTML = me.lapTimes
-      .map((time, i) => `<span${time === me.bestLap ? ' class="best"' : ''}>${i + 1}랩 ${formatTime(time)}${time === me.bestLap ? ' 최고' : ''}</span>`)
+      .map((time, i) => `<span${time === me.bestLap ? ' class="best"' : ''}>${t(`${i + 1}랩`, `${i + 1}周目`, `Lap ${i + 1}`)} ${formatTime(time)}${time === me.bestLap ? t(' 최고', ' ベスト', ' best') : ''}</span>`)
       .join('');
   }
 

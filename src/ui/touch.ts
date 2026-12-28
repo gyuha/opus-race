@@ -1,15 +1,16 @@
 import type { EventSink, GameCommands } from '../core/events';
+import { t } from './i18n';
 
 const MARKUP = `
   <div class="touch-steer">
-    <button type="button" data-touch="left" aria-label="왼쪽">◀</button>
-    <button type="button" data-touch="right" aria-label="오른쪽">▶</button>
+    <button type="button" data-touch="left" aria-label="${t('왼쪽', '左', 'Left')}">◀</button>
+    <button type="button" data-touch="right" aria-label="${t('오른쪽', '右', 'Right')}">▶</button>
   </div>
   <div class="touch-pedals">
-    <button type="button" data-touch="respawn">복귀</button>
-    <button type="button" data-touch="handbrake">핸드<br>브레이크</button>
-    <button type="button" data-touch="brake">제동</button>
-    <button type="button" data-touch="throttle">가속</button>
+    <button type="button" data-touch="respawn">${t('복귀', '復帰', 'Reset')}</button>
+    <button type="button" data-touch="handbrake">${t('핸드<br>브레이크', 'ハンド<br>ブレーキ', 'Hand<br>brake')}</button>
+    <button type="button" data-touch="brake">${t('제동', 'ブレーキ', 'Brake')}</button>
+    <button type="button" data-touch="throttle">${t('가속', 'アクセル', 'Gas')}</button>
   </div>
 `;
 

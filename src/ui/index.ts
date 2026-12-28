@@ -1,6 +1,7 @@
 import type { AudioControl, GameView } from '../core/events';
 import '../styles/race.css';
 import { createHud } from './hud';
+import { t } from './i18n';
 import { createMenu } from './menu';
 import { createPanels } from './panels';
 import { restoreWreck } from './wreck';
@@ -89,7 +90,7 @@ export function showLoadError(root: HTMLElement, message: string): void {
   delete document.documentElement.dataset.entry;
   root.querySelector('[data-screen="course"]')?.remove();
   loading.querySelector<HTMLElement>('.loading-run')!.hidden = true;
-  error.querySelector('.loading-detail')!.textContent = `자세한 정보: ${message}`;
+  error.querySelector('.loading-detail')!.textContent = `${t('자세한 정보', '詳細', 'Details')}: ${message}`;
   error.hidden = false;
   // 열린 대화상자가 있으면 그 밖의 버튼은 초점을 받지 못한다.
   for (const dialog of root.querySelectorAll('dialog[open]')) (dialog as HTMLDialogElement).close();

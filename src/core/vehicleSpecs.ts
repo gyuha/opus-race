@@ -53,7 +53,7 @@ export const VEHICLE_SPECS: Record<VehicleModelId, VehicleSpec> = {
   // NPX1은 콘셉트라 동력 제원이 없어 양산형 아이오닉 5 N을 따른다. 공개된 0-100 km/h는 3.5초(부스트 3.4초).
   ioniq5n: {
     id: 'ioniq5n',
-    displayName: '아이오닉 5 N NPX1',
+    displayName: '아이오닉 5N',
     powertrain: 'electric',
     length: 4.83, // 모델 실측: 범퍼와 날개가 커서 양산형(4.715)보다 길다
     width: 2.01, // 모델 실측: 양산형은 1.94

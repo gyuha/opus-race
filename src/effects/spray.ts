@@ -16,21 +16,23 @@ const CARS = 3;
 const DROPS = 130, MIST = 72;
 /** 충돌이 남기는 알갱이의 최대 수. 넘치면 오래된 것부터 지운다. */
 const SPARKS = 640;
+/** 엔진 차 한 대의 배기 덩이 수. */
+const EXHAUST = 28;
 /** 리타이어한 차의 비상등 자리. 차마다 앞뒤 좌우 넷이다. */
 const BLINKERS = MAX_CARS * 4;
 /** 비상등이 켜졌다 꺼지는 주기(초). 앞의 절반 동안 켜진다. */
 const BLINK = 0.7;
 /** 리타이어한 차의 보닛에서 1초에 피어오르는 연기 덩이의 수. */
 const SMOKE_RATE = 14;
-const [DROP, FOG, SPARK, SPLASH, PUFF, FLASH, CHIP, BLINKER, SMOKE] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+const [DROP, FOG, SPARK, SPLASH, PUFF, FLASH, CHIP, BLINKER, SMOKE, FUME] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /**
- * 젖은 노면에서 뒷바퀴가 튀기는 물보라와, 충돌한 자리의 불꽃과 튄 물, 리타이어한 차의 파편과 연기와 비상등.
+ * 젖은 노면에서 뒷바퀴가 튀기는 물보라와, 엔진 차의 배기와, 충돌한 자리의 불꽃과 튄 물, 리타이어한 차의 파편과 연기와 비상등.
  * 물보라는 차의 지금 상태와 시각만으로, 충돌은 태어난 시각과 속도만으로 자리가 정해져 화면이 재현된다.
  */
 export function createSpray(course: CourseData, state: RaceState, events?: EventSource<GameEvents>): { mesh: THREE.Mesh; update(camera: THREE.PerspectiveCamera, height: number): void } {
   const random = (i: number, k: number) => Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1;
-  const wheels = CARS * (DROPS + MIST), blinkers = wheels + SPARKS, count = blinkers + BLINKERS;
+  const wheels = CARS * (DROPS + MIST), blinkers = wheels + SPARKS, fumes = blinkers + BLINKERS, count = fumes + CARS * EXHAUST;
   /** 물보라: 난수 넷. 충돌: 태어난 자리와 시각. */
   const from = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
   /** 물보라: 쓰지 않음. 충돌: 처음 속도와 수명. */
@@ -41,7 +43,11 @@ export function createSpray(course: CourseData, state: RaceState, events?: Event
     from.setXYZW(i, random(i, 1), random(i, 2), random(i, 3), random(i, 4));
     kind.setXYZ(i, i % (DROPS + MIST) < DROPS ? DROP : FOG, Math.floor(i / (DROPS + MIST)), 0);
   }
-  for (let i = wheels; i < count; i++) from.setW(i, -1e6);
+  for (let i = wheels; i < fumes; i++) from.setW(i, -1e6);
+  for (let i = fumes; i < count; i++) {
+    from.setXYZW(i, random(i, 1), random(i, 2), random(i, 3), random(i, 4));
+    kind.setXYZ(i, FUME, Math.floor((i - fumes) / EXHAUST), 0);
+  }
 
   const quad = new THREE.PlaneGeometry(1, 1);
   const geometry = new THREE.InstancedBufferGeometry();
@@ -56,6 +62,8 @@ export function createSpray(course: CourseData, state: RaceState, events?: Event
     ...night, uEye: { value: new THREE.Vector3() }, uVelocity: { value: new THREE.Vector3() }, uPixel: { value: 0.001 },
     /** 바닥 중앙과 세기, 전방과 축간거리의 절반, 속도와 윤거의 절반. */
     uAt: { value: vectors() }, uAhead: { value: vectors() }, uMoving: { value: vectors() },
+    /** 배기의 세기와, 바닥 중앙에서 뒷범퍼까지의 거리(m). 전기차는 0이다. */
+    uExhaust: { value: Array.from({ length: CARS }, () => new THREE.Vector2()) },
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -63,6 +71,7 @@ export function createSpray(course: CourseData, state: RaceState, events?: Event
       attribute vec4 aFrom, aGo;
       attribute vec3 aKind;
       uniform vec4 uAt[${CARS}], uAhead[${CARS}], uMoving[${CARS}];
+      uniform vec2 uExhaust[${CARS}];
       uniform vec3 uEye, uVelocity;
       uniform float uTime, uPixel;
       varying vec2 vPart;
@@ -95,6 +104,20 @@ export function createSpray(course: CourseData, state: RaceState, events?: Event
           run = (start * exp(-age * drag) - vec3(0., soft ? 0. : 8.4 * age, 0.) - uVelocity * .85) * .013;
           size = .55 + 2.2 * age * (1. + .6 * s.y);
           level = at.w * (soft ? smoothstep(0., .12, t) * (1. - t) * (1. - t) * .16 : (1. - t) * (.35 + .65 * s.z));
+        } else if (aKind.x > 8.5) {
+          // 배기: 찬 비에 하얗게 식은 김. 달리면 뒤로 끌리며 금세 흩어지고, 서 있으면 뭉게뭉게 오른다
+          int car = int(aKind.y);
+          vec4 at = uAt[car], ahead = uAhead[car], moving = uMoving[car];
+          vec2 pipe = uExhaust[car];
+          if (pipe.x < .01) return;
+          soft = true;
+          float turn = uTime / .9 + aFrom.x, age = fract(turn) * .9, speed = length(moving.xyz), gone = (1. - exp(-age * 1.6)) / 1.6;
+          t = fract(turn);
+          vec3 r = hash(vec3(aFrom.yz * 97., floor(turn))), right = normalize(vec3(-ahead.z, 0., ahead.x));
+          vec3 start = moving.xyz * .55 - ahead.xyz * (.7 + 1.8 * pipe.x) + right * (r.x - .5) * .5 + vec3(0., .22 + .35 * r.y, 0.);
+          p = at.xyz - ahead.xyz * pipe.y + right * (aFrom.w < .5 ? -.62 : .62) * moving.w + vec3(0., .30, 0.) - moving.xyz * age + start * gone;
+          size = .14 + (1.05 + .02 * speed) * t;
+          level = pipe.x * smoothstep(0., .08, t) * (1. - t) * (1. - t) * .15;
         } else if (aKind.x > 5.5) {
           float age = uTime - aFrom.w, seed = fract(aKind.y * 97.);
           level = 0.;
@@ -147,7 +170,7 @@ export function createSpray(course: CourseData, state: RaceState, events?: Event
         vec3 ray = to / far, chipLight = vec3(0.);
         if (vColor.r == 0.) {
           // 물은 제 색이 없다. 거리의 불빛과 후미등, 뒤차의 전조등을 받아 보인다
-          vec3 lit = street(p.xz).rgb, light = lit / (1. + dot(lit, vec3(.3, .5, .2)) * .30) * .42 + ${mood.dusk ? 'vec3(.17, .20, .26)' : 'vec3(.055, .055, .085)'} + min(carLights(p, ray), vec3(1.6)) * vec3(.13, .12, .12);
+          vec3 lit = street(p.xz).rgb, light = lit / (1. + dot(lit, vec3(.3, .5, .2)) * .30) * .42 + ${mood.dusk ? 'vec3(.17, .20, .26)' : 'vec3(.055, .055, .085)'} + min(carLights(p, ray), vec3(1.6)) * vec3(.13, .12, .12) * (aKind.x > 8.5 ? .4 : 1.);
           chipLight = light;
           vColor = soft ? vec4(light * level, level * .55) : vec4(light * level * .8, 0.);
         }
@@ -327,7 +350,7 @@ export function createSpray(course: CourseData, state: RaceState, events?: Event
       for (let i = 0; i < CARS; i++) {
         const car = near[i];
         if (!car || away(car) > 45) {
-          uniforms.uAt.value[i].w = 0;
+          uniforms.uAt.value[i].w = uniforms.uExhaust.value[i].x = 0;
           continue;
         }
         const spec = VEHICLE_SPECS[car.model];
@@ -335,6 +358,9 @@ export function createSpray(course: CourseData, state: RaceState, events?: Event
         forward.set(0, 0, -1).applyQuaternion(turn.copy(car.orientation));
         uniforms.uAt.value[i].set(car.position.x, car.position.y, car.position.z, strength);
         uniforms.uAhead.value[i].set(forward.x, forward.y, forward.z, spec.wheelbase / 2);
+        // 가속할수록 짙고, 빨리 달리면 바람에 묽어진다
+        const exhaust = spec.powertrain === 'combustion' ? (0.3 + 0.7 * car.throttle) * (1 - 0.6 * THREE.MathUtils.smoothstep(Math.abs(car.speed), 8, 45)) : 0;
+        uniforms.uExhaust.value[i].set(exhaust, spec.length / 2);
         uniforms.uMoving.value[i].set(car.velocity.x, car.velocity.y, car.velocity.z, spec.trackWidth / 2);
       }
     },

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { CourseData, CourseId } from '../core/course';
+import { graphics } from '../core/graphics';
+import { LAMP_SHADOW_GLSL, lampShadowUniforms } from '../effects/lampShadow';
 import { BAND, lightByNight, loadTexture, MAX_CARS } from './night';
 
 /** 노면의 반사 그림. effects/reflection.ts가 매 프레임 채운다. */
@@ -82,12 +84,12 @@ vec3 wetReflection(vec3 p, vec3 n, float roughness) {
   uv.x += (noise(p.xz * 1.1) - .5) * .008 * min(1., 8. / dist);
   roughness += .05 * smoothstep(12., 45., dist); // 먼 반사는 화소보다 잘아 어른거리므로 더 풀어 준다
   // 젖은 골재의 반사는 등에서 보는 쪽으로 길게 이어진 띠다. 화소마다 흩지 않고, 세로로 긴 표본(비등방 밉맵)을 이어 붙인다.
-  float reach = .010 + roughness * .92, step_ = reach * 2. / 7.;
+  float reach = .010 + roughness * .92, step_ = reach * 2. / 5.;
   vec2 wide_ = vec2((.0012 + roughness * .017), 0.), tall_ = vec2(0., step_ * 1.1);
   vec3 streak = vec3(0.);
   float all = 0.;
-  for (int i = 0; i < 7; i++) {
-    float t = (float(i) - 3.) / 3.5, w = 1. / (1. + t * t * 7.);
+  for (int i = 0; i < 5; i++) {
+    float t = (float(i) - 2.) / 2.5, w = 1. / (1. + t * t * 7.);
     streak += min(textureGrad(uReflection, uv + vec2(0., t * reach), wide_, tall_).rgb, vec3(24.)) * w;
     all += w;
   }
@@ -133,7 +135,8 @@ const surface = ({ tile, tint, rough, puddles, extra = '', plane = 'vNightPositi
   vec2 ripple = (vec2(noise(at * 1.7 + uTime * .5), noise(at * 1.7 + 40. - uTime * .4)) - .5) * .005 * nightPuddle;
   if (uRain > 0. && nightPuddle > .02) ripple += rainRings(at, fwidth(at.x) + fwidth(at.y)) * .055 * nightPuddle * uRain;
   nightNormal = normalize(nightNormal + vec3(bump.x + ripple.x, 0., -bump.y + ripple.y));
-  nightRoughness = mix(${rough.toFixed(3)} * mix(1.25, .85, nightWet) * nightHone, .09, nightPuddle);
+  nightRoughness = mix(${rough.toFixed(3)} * mix(1.25, .85, nightWet) * nightHone, .09, nightPuddle);${graphics.roughnessMaps ? '' : `
+  nightRoughness = ${rough.toFixed(3)};`}
   detailGrain = mix(detail.b, 1., nightPuddle);
   nightGap = carGap(vNightPosition);
   nightRoughness *= mix(.5, 1., smoothstep(.2, 1.6, nightGap));
@@ -146,7 +149,10 @@ const wetLight = (ambient: string) => /* glsl */ `
     float facing = clamp(dot(toEye, mix(vec3(0., 1., 0.), nightNormal, .35)), 0., 1.);
     float fresnel = .022 + .978 * pow(1. - facing, 5.);
     vec3 flatNormal = vec3(nightNormal.x, 0., nightNormal.z) * mix(.22, 1., nightPuddle);
-    vec3 mirrored = wetReflection(vNightPosition, flatNormal, nightRoughness);
+    ${graphics.planarReflection ? 'vec3 mirrored = wetReflection(vNightPosition, flatNormal, nightRoughness);' : `vec3 mirrored = vec3(0.);
+    #ifdef USE_ENVMAP
+      mirrored = getIBLRadiance(geometryViewDir, normal, nightRoughness);
+    #endif`}
     // 띠 안에는 굵은 골재와 얕은 굴곡 때문에 가로로 끊기는 밝은 결이 있다
     float near_ = clamp(1.4 - fwidth(at.x + at.y) * 20., 0., 1.), ridge = near_ > 0. ? noise(at * 11.) * .45 + noise(at * 29. + 5.) * .55 : .5;
     float broken = mix(mix(1., smoothstep(.25, .75, ridge) * .9 + .55, near_ * .8), 1., nightPuddle);
@@ -160,6 +166,9 @@ const wetLight = (ambient: string) => /* glsl */ `
     // 구름에 되비친 도심의 빛. 가게와 가로등에서 먼 차로 가운데도 아스팔트의 결이 보인다.
     reflectedLight.indirectDiffuse += material.diffuseColor * vec3(${ambient}) * nightShade;
     reflectedLight.indirectDiffuse *= mix(1., .55, nightPuddle);
+    ${graphics.softShadows ? `float lampless = lampShadow(vNightPosition);
+    reflectedLight.indirectDiffuse *= 1. - lampless;
+    reflectedLight.indirectSpecular *= 1. - .35 * lampless; // 젖은 막에 맺힌 등빛의 번짐` : ''}
   }
 `;
 
@@ -234,6 +243,21 @@ const PAINTS = `vec3 tone = vPaintKind < .5 ? vec3(.98, .97, .93) : vPaintKind <
   ${chipped(0.10, 'tone')}`;
 
 /**
+ * 바퀴 자국: 차로마다 두 줄로 얕게 팬 자리의 기울기를 법선에 더하고, 그 가운데에 고무가 묻은 짙고 매끈한 줄을 남긴다.
+ * 팬 방향은 코스 좌표(lane.x)가 땅 위에서 커지는 쪽이다.
+ */
+const ruts = () => /* glsl */ `
+    {
+      vec3 px = dFdx(vNightPosition), py = dFdy(vNightPosition), across = dFdx(lane.x) * cross(py, vNightNormal) + dFdy(lane.x) * cross(vNightNormal, px);
+      float turn = (lane.x / 3.2 * 2. + .5) * 6.2832, worn = .55 + .9 * noise(vec2(lane.x * .8, lane.y * .06) + 5.), fine = clamp(1.4 - fwidth(lane.x) * 2.5, 0., 1.);
+      ${graphics.normalMaps ? 'nightNormal = normalize(nightNormal - normalize(across + 1e-6) * sin(turn) * .014 * worn * fine);' : ''}
+      // 타이어 폭의 줄: 가늘게 여러 번 겹쳐 지난 자국이라 결이 길을 따라 난다
+      float tread = pow(rut, 5.) * worn * (.55 + .45 * noise(vec2(lane.x * 14., lane.y * .35))) * fine;
+      diffuseColor.rgb *= 1. - .34 * tread;
+      nightHone *= 1. - .30 * tread;
+    }`;
+
+/**
  * 차도. 물이 얕게 깔린 자리 사이로 거친 아스팔트가 드러난다: 골재의 윗면은 물 밖으로 나와 빛을 흩고, 바퀴가 지나는 자리는 닳아 매끈하다.
  * 군데군데 네모나게 덧씌운 자국은 바탕과 색과 거칠기가 조금 다르다.
  */
@@ -255,6 +279,7 @@ const ASPHALT = (road: boolean, seoul: boolean) => /* glsl */ `
     nightWet *= mix(1., .86, dry);
     nightHone = mix(mix(1., .62, damp), 1.25, dry) * mix(1., 1.10, mend) * mix(1., .7, tar);
     detail.rg = mix(vec2(.5), detail.rg, mix(1.15, 1.7, dry) * mix(1., .7, mend) * (1. - .7 * tar));
+    ${road ? ruts() : ''}
   }`;
 
 export interface WetMaterials {
@@ -401,9 +426,9 @@ export async function createWetMaterials(id: CourseId): Promise<WetMaterials> {
   const make = (options: Options, parameters: THREE.MeshStandardMaterialParameters = {}) =>
     lightByNight(new THREE.MeshStandardMaterial({ name: options.key, roughness: 1, ...parameters }), {
       key: `wet-${options.key}${seoul ? '-seoul' : ''}`,
-      uniforms: { ...reflection, uColorMap: { value: asphaltColor }, uDetailMap: { value: asphaltDetail } },
+      uniforms: { ...reflection, ...lampShadowUniforms, uColorMap: { value: asphaltColor }, uDetailMap: { value: asphaltDetail } },
       ...(options.vertex && { vertexHead: options.vertex[0], vertexMain: options.vertex[1] }),
-      fragmentHead: (options.vertex ? options.vertex[0] : '') + HEAD + BAND + TURNED,
+      fragmentHead: (options.vertex ? options.vertex[0] : '') + HEAD + BAND + TURNED + LAMP_SHADOW_GLSL,
       surface: surface(options),
       street: options.extra === GRANITE ? 2 : seoul ? 1.7 : 1,
       light: options.key.startsWith('marking') || options.key === 'lettering' ? wetLight(seoul ? '.22, .24, .30' : '.16, .16, .22') + SOFT_PAINT : options.extra === GRANITE ? wetLight('.07, .085, .12') : seoul && (options.key === 'road' || options.key === 'carriageway') ? wetLight('.62, .67, .82') : options.key === 'curb' ? wetLight(seoul ? '.62, .68, .84' : '.42, .40, .50') : seoul ? wetLight('.20, .23, .31') : options.key === 'road' || options.key === 'carriageway' ? wetLight('1.55, 1.45, 1.75') + SOFT_ROAD : wetLight('.13, .13, .19'), // 광장은 가로등 밑이 가장 밝다

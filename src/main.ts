@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createAudio } from './audio';
 import type { Quat, Vec3 } from './core/conventions';
 import { EventBus, type GameCommands, type GameEvents, type GameView } from './core/events';
+import { graphics } from './core/graphics';
 import { FixedLoop } from './core/loop';
 import type { VehicleSelection } from './core/race';
 import { parseUrlParams, searchForCourseChoice } from './core/urlParams';
@@ -20,6 +21,7 @@ import { createStage } from './world/stage';
 import type { QaHook } from '../tests/hook';
 
 const params = parseUrlParams(location.search);
+for (const effect of params.off) graphics[effect] = false;
 const ui = document.querySelector<HTMLElement>('#ui')!;
 ui.hidden = !params.hud;
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));

@@ -28,7 +28,7 @@ vec4 haze() {
 `;
 
 /**
- * 젖은 공기. 절반 해상도에서 시선을 10걸음 따라가며 지면의 조명 지도를 높이에 따라 줄여 읽어, 가로등과 가게 앞의 공기가 제 색으로 빛난다.
+ * 젖은 공기. 절반 해상도에서 시선을 8걸음 따라가며 지면의 조명 지도를 높이에 따라 줄여 읽어, 가로등과 가게 앞의 공기가 제 색으로 빛난다.
  * 시작 위치는 4×4 격자로 어긋나게 하고 같은 크기로 평균해 없앤다. 난수를 쓰지 않으므로 같은 시각이면 같은 그림이고 지글거리지 않는다.
  */
 export class Haze {
@@ -53,7 +53,7 @@ export class Haze {
         uniform mat4 uInverse;
         uniform vec3 uEye;
         ${NIGHT_GLSL}
-        const int STEPS = 10;
+        const int STEPS = 8;
         /** 전조등과 후미등이 공기를 비춘 빛. */
         vec3 carAir(vec3 p, vec3 ray, bool near[${MAX_CARS}]) {
           vec3 sum = vec3(0.);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { graphics } from '../core/graphics';
 import { download } from './download';
 import { AIR, mood } from './dusk';
 
@@ -62,6 +63,9 @@ uniform sampler2D uShadeMap;
 ${AIR}
 /** 지면에서는 구운 그늘을 읽고, 선 면은 밑동이 어둡다. */
 float contactShade(vec3 p, vec3 n) {
+#ifdef NO_CONTACT
+  return 1.;
+#endif
   vec2 at = (p.xz - uLightRect.xy) * uLightRect.zw;
   float h = p.y - textureLod(uLightMap, at, 0.).a;
   float lying = mix(1., textureLod(uShadeMap, at, 0.).r, smoothstep(.5, .15, abs(h)));
@@ -82,6 +86,7 @@ vec3 carIrradiance(vec3 p, vec3 n, inout float shade) {
     float side = dot(r, rightward);
     float up = r.y - ahead * f.y;
     // 차체 밑의 부드러운 그늘과, 타이어 네 개가 닿는 자리의 짙은 그늘. 차 자신의 옆면은 어두워지지 않는다.
+#ifndef NO_CONTACT
     if (far2 < 20.) {
       vec4 b = uCarBody[i];
       vec2 at = abs(vec2(side, ahead)), q = at - b.wz + .2, w = abs(at - b.yx) - vec2(.1, .1);
@@ -90,6 +95,7 @@ vec3 carIrradiance(vec3 p, vec3 n, inout float shade) {
       shade *= mix(1., mix(.05, 1., smoothstep(-.3, .95, edge)), level * smoothstep(.6, .15, abs(up)));
       shade *= mix(1., mix(.08, 1., smoothstep(0., .32, length(max(w, 0.)))), level * smoothstep(.2, .08, abs(up)));
     }
+#endif
     // 자기 범퍼는 비추지 않는다. 앞 끝은 가장 긴 차가 2.49m이고 바닥에서 0.14m 넘게 떠 있다.
     if (c.w > 0. && ahead > (up > .12 ? 2.55 : 2.) && abs(side) < ahead * 1.2 + 2.) {
       float d = ahead - 2.1;
@@ -162,7 +168,7 @@ export function lightByNight<T extends THREE.MeshStandardMaterial>(material: T, 
         vNightPosition = (modelMatrix * nightPosition).xyz;
         vNightNormal = normalize(mat3(modelMatrix) * nightN);`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vNightPosition;\nvarying vec3 vNightNormal;\n${dusk ? '#define DUSK\n' : ''}${NIGHT_GLSL}\n${fragmentHead}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vNightPosition;\nvarying vec3 vNightNormal;\n${dusk ? '#define DUSK\n' : ''}${graphics.contactShade ? '' : '#define NO_CONTACT\n'}${NIGHT_GLSL}\n${fragmentHead}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float nightRoughness = roughnessFactor;
         vec3 nightNormal = inverseTransformDirection(normal, viewMatrix);
@@ -215,9 +221,13 @@ export async function rest(renderer: THREE.WebGLRenderer): Promise<void> {
 /** loadTexture가 만든 것. stage가 처음 그리기 전에 하나씩 GPU에 올린다. */
 export const loadedTextures: THREE.Texture[] = [];
 
+/** 꺼 둔 텍스처는 평균색 한 점으로 줄인다. rows는 세로로 이어 붙인 그림의 수다. */
+const flattened = (name: string, rows = 1): ImageBitmapOptions =>
+  /^(asphalt|walls)_c/.test(name) && !graphics.textures || /^(asphalt|walls)_n/.test(name) && !graphics.normalMaps ? { resizeWidth: 1, resizeHeight: rows, resizeQuality: 'high' } : {};
+
 export async function loadTexture(name: string, { srgb = false, repeat = false, folder = 'textures' } = {}): Promise<THREE.Texture> {
   // <img>는 GPU에 올릴 때 메인 스레드를 멈추고 압축을 푼다. ImageBitmap은 미리 밖에서 푼다.
-  const image = await createImageBitmap(await (await download(`${folder}/${name}`)).blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const image = await createImageBitmap(await (await download(`${folder}/${name}`)).blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...flattened(name) });
   const texture = new THREE.Texture(image);
   texture.flipY = false;
   if (srgb) texture.colorSpace = THREE.SRGBColorSpace;
@@ -230,7 +240,9 @@ export async function loadTexture(name: string, { srgb = false, repeat = false, 
 
 /** 정사각형 그림을 세로로 이어 붙인 이미지를 텍스처 배열로 나눈다. */
 export async function loadTextureArray(name: string, srgb: boolean): Promise<THREE.DataArrayTexture> {
-  const image = await createImageBitmap(await (await download(`textures/${name}`)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const options = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as const;
+  let image = await createImageBitmap(await (await download(`textures/${name}`)).blob(), options);
+  image = await createImageBitmap(image, { ...options, ...flattened(name, image.height / image.width) });
   const size = image.width;
   const canvas = document.createElement('canvas');
   canvas.width = size;

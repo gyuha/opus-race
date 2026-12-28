@@ -11,6 +11,11 @@
         const query = new URLSearchParams(location.search);
         const { dataset } = document.documentElement;
         dataset.course = query.get('course') ?? 'shibuya';
+        // 화면 언어: 주소의 lang → 코스 선택에서 고른 값 → 브라우저 언어 → 영어.
+        let saved;
+        try { saved = localStorage.getItem('opus-race:lang'); } catch {}
+        document.documentElement.lang = [query.get('lang'), saved, ...navigator.languages.map((l) => l.slice(0, 2))]
+          .find((l) => ['ko', 'ja', 'en'].includes(l)) ?? 'en';
         // direct: 로딩 화면 뒤 바로 그 장면. car: 차량 선택. choose: 코스 선택. 뒤의 둘은 JS가 올 때까지 코스 그림 없는 대기 화면을 보여 준다.
         dataset.entry = query.get('start') === '1' || query.has('time') ? 'direct' : query.has('course') ? 'car' : 'choose';
       }
@@ -24,7 +29,11 @@
           // 코스를 고르기 전에는 오류 화면에도 특정 코스를 보여 주지 않는다.
           if (document.documentElement.dataset.entry !== 'choose') delete document.documentElement.dataset.entry;
           document.querySelector('.loading-run').hidden = true;
-          document.querySelector('.loading-detail').textContent = `자세한 정보: ${src} 을(를) 받지 못했습니다.`;
+          document.querySelector('.loading-detail').textContent = {
+            ko: `자세한 정보: ${src} 을(를) 받지 못했습니다.`,
+            ja: `詳細: ${src} を取得できませんでした。`,
+            en: `Details: could not download ${src}.`,
+          }[document.documentElement.lang];
           document.querySelector('.loading-error').hidden = false;
           document.querySelector('.loading-error button').focus();
         };
@@ -33,6 +42,9 @@
       }, true);
     </script>
     <style>
+      /* 글꼴과 줄바꿈은 언어를 따른다. 띄어쓰기가 없는 일본어에 keep-all을 쓰면 줄이 넘친다. */
+      :root { --ui-font: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif; --ui-break: keep-all; }
+      :root:lang(ja) { --ui-font: 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', Meiryo, system-ui, sans-serif; --ui-break: normal; }
       html, body { margin: 0; height: 100%; overflow: hidden; background: #05070c; }
       #view { display: block; width: 100%; height: 100%; touch-action: none; }
 
@@ -45,8 +57,8 @@
       .loading {
         position: fixed; inset: 0; z-index: 2; overflow: hidden;
         display: flex; align-items: flex-end;
-        background: #05070c; color: #fff; word-break: keep-all;
-        font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+        background: #05070c; color: #fff; word-break: var(--ui-break);
+        font-family: var(--ui-font);
         transition: opacity 0.35s, visibility 0s;
       }
       /* 대기 화면. 빠른 회선에서 번쩍이지 않도록 내용은 잠깐 뒤에 나타난다. */
@@ -115,7 +127,6 @@
           <p class="brand">OPUS RACE</p>
           <!-- 코스 이름은 여기에만 적는다. 메뉴(src/ui/menu.ts)도 이 값을 읽는다. -->
           <p class="loading-route" data-shibuya="시부야·하라주쿠 순환" data-gwanghwamun="광화문·세종대로 순환"></p>
-          <script>{ const route = document.querySelector('.loading-route'); route.textContent = route.dataset[document.documentElement.dataset.course]; }</script>
           <div class="loading-run">
             <div class="loading-bar" role="progressbar" aria-label="불러오기 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
             <div class="loading-lane" aria-hidden="true"><i></i></div>
@@ -131,6 +142,26 @@
         </div>
       </div>
     </div>
+    <script>
+      {
+        const { lang, dataset } = document.documentElement;
+        const route = document.querySelector('.loading-route');
+        // 위의 한국어를 고른 언어로 바꾼다.
+        if (lang !== 'ko') {
+          const at = lang === 'ja' ? 0 : 1;
+          const put = (selector, ...texts) => (document.querySelector(selector).textContent = texts[at]);
+          route.dataset.shibuya = ['渋谷・原宿周回', 'Shibuya–Harajuku Loop'][at];
+          route.dataset.gwanghwamun = ['光化門・世宗大路周回', 'Gwanghwamun–Sejong-daero Loop'][at];
+          document.querySelector('.loading-bar').setAttribute('aria-label', ['読み込みの進行状況', 'Loading progress'][at]);
+          put('.loading-boot', '読み込み中', 'Loading');
+          put('.loading-status span', '街を読み込み中', 'Loading the city');
+          put('.loading-error h2', '読み込めませんでした', 'Loading failed');
+          put('.loading-error h2 + p', 'ゲームデータを取得できませんでした。インターネット接続を確認して、もう一度読み込んでください。', 'Could not download the game data. Check your internet connection and reload.');
+          put('.loading-error button', '再読み込み', 'Reload');
+        }
+        route.textContent = route.dataset[dataset.course];
+      }
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -2,6 +2,7 @@ import { yawFromQuat } from '../core/conventions';
 import type { AudioControl, GameView } from '../core/events';
 import { findCorners, nextCorner } from './corners';
 import { formatTime, setText } from './format';
+import { t } from './i18n';
 import { soundButton } from './sound';
 import { createTouch } from './touch';
 import { WRECK_ICON } from './wreck';
@@ -15,34 +16,50 @@ const HIT_MIN = 3;
 const HIT_GAP = 0.7;
 /** 가속 중 거의 멈춘 상태가 이만큼(초) 이어지면 복귀를 알린다. */
 const STUCK_SECONDS = 1.5;
-const CORNER_WORDS = ['완만', '커브', '급커브'];
+const CORNER_WORDS = t(['완만', '커브', '급커브'], ['緩い', 'カーブ', '急カーブ'], ['Easy', 'Turn', 'Sharp']);
+const GO = t('출발', 'スタート', 'GO');
+/** 거리 이름의 일본어·영어 표기. 열쇠는 course.json의 name이고, 한국어는 nameKo를 쓴다. */
+const STREETS: Record<string, [ja: string, en: string]> = {
+  '青山通り': ['青山通り', 'Aoyama-dori'],
+  '宮益坂': ['宮益坂', 'Miyamasu-zaka'],
+  '旧大山街道': ['旧大山街道', 'Old Oyama Kaido'],
+  '神宮通り': ['神宮通り', 'Jingu-dori'],
+  '明治通り': ['明治通り', 'Meiji-dori'],
+  '表参道': ['表参道', 'Omotesando'],
+  'Sejong-daero': ['世宗大路', 'Sejong-daero'],
+  'Yulgok-ro': ['栗谷路', 'Yulgok-ro'],
+  'Ujeongguk-ro': ['郵征局路', 'Ujeongguk-ro'],
+  'Namdaemun-ro': ['南大門路', 'Namdaemun-ro'],
+  'Eulji-ro': ['乙支路', 'Eulji-ro'],
+  'Sogong-ro': ['小公路', 'Sogong-ro'],
+};
 
 const MARKUP = `
   <div class="hit" aria-hidden="true"></div>
   <div class="hud-place plate">
-    <p><span class="label">순위</span> <b data-hud="rank"></b><small data-hud="cars"></small></p>
-    <p><span class="label">랩</span> <b data-hud="lap"></b><small data-hud="laps"></small></p>
+    <p><span class="label">${t('순위', '順位', 'Pos')}</span> <b data-hud="rank"></b><small data-hud="cars"></small></p>
+    <p><span class="label">${t('랩', '周回', 'Lap')}</span> <b data-hud="lap"></b><small data-hud="laps"></small></p>
   </div>
-  <canvas class="minimap plate" width="${MAP_SIZE}" height="${MAP_SIZE}" role="img" aria-label="코스 지도"></canvas>
+  <canvas class="minimap plate" width="${MAP_SIZE}" height="${MAP_SIZE}" role="img" aria-label="${t('코스 지도', 'コースマップ', 'Course map')}"></canvas>
   <p class="street"><b data-hud="street-ko"></b><span data-hud="street"></span></p>
   <div class="hud-time plate">
-    <p><span class="label">현재 랩</span> <b data-hud="time"></b></p>
-    <p><span class="label">최고 랩</span> <b data-hud="best"></b></p>
+    <p><span class="label">${t('현재 랩', '現在', 'Current')}</span> <b data-hud="time"></b></p>
+    <p><span class="label">${t('최고 랩', 'ベスト', 'Best')}</span> <b data-hud="best"></b></p>
   </div>
   <div class="hud-tools">
-    <button type="button" class="pause-button" aria-label="일시정지"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+    <button type="button" class="pause-button" aria-label="${t('일시정지', '一時停止', 'Pause')}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
   </div>
   <p class="speed plate"><b data-hud="speed"></b><span>km/h</span></p>
   <div class="notices">
     <div class="wreck plate" hidden>
-      <b role="alert">${WRECK_ICON}리타이어</b>
-      <p>복귀까지 <span data-hud="wreck"></span>초</p>
+      <b role="alert">${WRECK_ICON}${t('리타이어', 'リタイア', 'Wrecked')}</b>
+      <p>${t('복귀까지', '復帰まで', 'Back in')} <span data-hud="wreck"></span>${t('초', '秒', 's')}</p>
       <i class="wreck-bar" aria-hidden="true"></i>
-      <small>코너 전에 속도를 줄이세요</small>
+      <small>${t('코너 전에 속도를 줄이세요', 'コーナーの手前で減速しよう', 'Slow down before corners')}</small>
     </div>
     <p class="corner plate" role="img" hidden><svg viewBox="0 0 44 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5"></svg><b data-hud="corner"></b><small data-hud="corner-distance"></small></p>
-    <p class="respawn-hint plate" role="status" hidden><kbd>R</kbd> 복귀</p>
-    <p class="wrong-way" role="alert" hidden>역주행! 돌아가세요</p>
+    <p class="respawn-hint plate" role="status" hidden><kbd>R</kbd> ${t('복귀', '復帰', 'Reset')}</p>
+    <p class="wrong-way" role="alert" hidden>${t('역주행! 돌아가세요', '逆走！引き返してください', 'Wrong way! Turn around')}</p>
     <p class="lap-notice" role="status" hidden></p>
   </div>
 `;
@@ -185,7 +202,7 @@ export function createHud(game: GameView, root: HTMLElement, audio: AudioControl
       const paths = Array.from({ length: level }, (_, i) => `<path d="M${(3 - level) * 6 + i * 12 + 4} 3l10 9-10 9"/>`).join('');
       arrows.innerHTML = turn === 'left' ? `<g transform="matrix(-1 0 0 1 44 0)">${paths}</g>` : paths;
       setText(value('corner'), CORNER_WORDS[level - 1]);
-      corner.setAttribute('aria-label', `${turn === 'left' ? '왼쪽' : '오른쪽'} ${CORNER_WORDS[level - 1]}`);
+      corner.setAttribute('aria-label', `${turn === 'left' ? t('왼쪽', '左', 'Left') : t('오른쪽', '右', 'Right')} ${CORNER_WORDS[level - 1]}`);
     }
     setText(value('corner-distance'), distance >= 10 ? `${Math.round(distance / 10) * 10}m` : '');
   }
@@ -256,7 +273,7 @@ export function createHud(game: GameView, root: HTMLElement, audio: AudioControl
   events.on('lap', ({ vehicle, lap, lapTime }) => {
     // 마지막 랩이 끝나면 결과 화면이 대신한다.
     if (vehicle !== state.playerIndex || lap >= state.totalLaps) return;
-    notice.textContent = [`${lap}랩 완료`, formatTime(lapTime), lap === state.totalLaps - 1 && '마지막 랩']
+    notice.textContent = [t(`${lap}랩 완료`, `${lap}周目完了`, `Lap ${lap} complete`), formatTime(lapTime), lap === state.totalLaps - 1 && t('마지막 랩', '最終ラップ', 'Final lap')]
       .filter(Boolean)
       .join(' · ');
     noticeUntil = state.time + NOTICE_SECONDS;
@@ -267,12 +284,12 @@ export function createHud(game: GameView, root: HTMLElement, audio: AudioControl
     const racing = state.phase === 'countdown' || state.phase === 'racing';
     hud.hidden = !racing || state.paused;
     // 출발 신호는 1초 동안 남긴다.
-    const signal = state.phase === 'countdown' ? String(count) : state.phase === 'racing' && state.raceTime < 1 ? '출발' : '';
+    const signal = state.phase === 'countdown' ? String(count) : state.phase === 'racing' && state.raceTime < 1 ? GO : '';
     countdown.hidden = !signal || state.paused;
     if (signal !== shownCount) {
       shownCount = signal;
       countdown.textContent = signal;
-      countdown.classList.toggle('go', signal === '출발');
+      countdown.classList.toggle('go', signal === GO);
       if (signal) pop(countdown, 'scale(1.5)');
     }
     touch.update(!hud.hidden);
@@ -304,8 +321,9 @@ export function createHud(game: GameView, root: HTMLElement, audio: AudioControl
     const { name, nameKo } = course.streets[index];
     // 마지막 구간과 첫 구간이 같은 길이면 다시 알리지 않는다.
     if (shownStreet < 0 || course.streets[shownStreet].name !== name) {
-      setText(value('street-ko'), nameKo);
-      setText(value('street'), name === nameKo ? '' : name);
+      const title = t(nameKo, STREETS[name]?.[0] ?? name, STREETS[name]?.[1] ?? name);
+      setText(value('street-ko'), title);
+      setText(value('street'), name === title ? '' : name);
       streetUntil = state.time + STREET_SECONDS;
     }
     shownStreet = index;

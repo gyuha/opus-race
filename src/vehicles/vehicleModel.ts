@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { graphics } from '../core/graphics';
 import type { VehicleState } from '../core/race';
 import { VEHICLE_NODES, WHEEL_NODES, type VehicleModelId } from '../core/vehicle';
 
@@ -22,7 +23,7 @@ function loadLods(model: VehicleModelId): Promise<THREE.Group[]> {
   if (!lods) {
     lods = Promise.all(
       LOD_DISTANCES.map(async (_, level) => {
-        const { scene } = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${model}_lod${level}.glb`);
+        const { scene } = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${model}_lod${Math.max(level, graphics.highPoly ? 0 : 1)}.glb`);
         for (const name of VEHICLE_NODES) {
           if (!scene.getObjectByName(name)) throw new Error(`${model} LOD${level}에 노드 ${name}이 없습니다`);
         }

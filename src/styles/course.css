@@ -14,14 +14,17 @@
     max(5vw, env(safe-area-inset-left));
   background: #05070c;
   color: #fff;
-  font: 500 var(--u) / 1.35 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
-  word-break: keep-all;
+  font: 500 var(--u) / 1.35 var(--ui-font);
+  word-break: var(--ui-break);
 }
 .chooser h1, .chooser h2, .chooser p { margin: 0; }
 .chooser header, .chooser h2, .chooser .cards { width: 100%; max-width: 1200px; margin-inline: auto; }
-.chooser header { display: flex; align-items: center; gap: var(--u); }
+.chooser header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--u); }
 .chooser h1 { font: 400 calc(var(--u) * 3.6) / 0.95 'Opus Sign', Impact, sans-serif; letter-spacing: 0.02em; white-space: nowrap; }
 .chooser .steps { margin-left: auto; }
+.chooser .langs { display: flex; gap: 4px; }
+.chooser .langs button { min-width: 44px; height: 44px; padding: 0 8px; font-size: max(12px, 0.85em); font-weight: 800; background: transparent; border: 1px solid rgb(255 255 255 / 0.45); border-radius: 4px; }
+.chooser .langs button[aria-pressed='true'] { background: #fff; border-color: #fff; color: #0b0e14; }
 .chooser h2 { font-size: 1.4em; }
 .chooser button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
 .chooser .sound {

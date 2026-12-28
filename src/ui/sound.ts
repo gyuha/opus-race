@@ -1,4 +1,5 @@
 import type { AudioControl } from '../core/events';
+import { t } from './i18n';
 
 const ICON = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
   <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>
@@ -12,7 +13,7 @@ export function soundButton(audio: AudioControl): { element: HTMLButtonElement; 
   element.type = 'button';
   element.className = 'sound';
   element.innerHTML = ICON;
-  element.setAttribute('aria-label', '음소거');
+  element.setAttribute('aria-label', t('음소거', 'ミュート', 'Mute'));
   element.addEventListener('click', () => {
     audio.setMuted(!audio.muted);
     update();

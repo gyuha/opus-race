@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { coursePath, type CourseId } from '../core/course';
+import { graphics } from '../core/graphics';
 import { download } from './download';
 import { AIR, duskDefine } from './dusk';
 import { BEYOND_FAR } from './skyline';
@@ -7,13 +8,29 @@ import { BEYOND_FAR } from './skyline';
 /** 높이 격자. 0은 산이 아닌 곳이다. tools/city/seoul/mass.py가 만든다. */
 interface Grid { x: number; z: number; dx: number; dz: number; columns: number; heights: number[] }
 
+const cell = (x: number, z: number) => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); };
+function noise(x: number, z: number): number {
+  const i = Math.floor(x), k = Math.floor(z), u = THREE.MathUtils.smoothstep(x - i, 0, 1), v = THREE.MathUtils.smoothstep(z - k, 0, 1), { lerp } = THREE.MathUtils;
+  return lerp(lerp(cell(i, k), cell(i + 1, k), u), lerp(cell(i, k + 1), cell(i + 1, k + 1), u), v);
+}
+/** 네 겹의 노이즈를 더한 기복. 대략 −0.5~0.5다. */
+function fbm(x: number, z: number): number {
+  let sum = 0;
+  for (let i = 0, size = 1; i < 4; i++, size *= 0.5) sum += (noise(x / size + i * 17, z / size + i * 31) - 0.5) * size * 0.6;
+  return sum;
+}
+
 /** 도심을 둘러싼 산. 숲은 어둡고, 기슭과 능선 둘레의 공기가 도심의 빛에 조금 물든다. */
 export async function createMountains(id: CourseId): Promise<THREE.Mesh> {
   const grids = await (await download(coursePath(id, 'mountains.json'))).json() as Grid[];
   const position: number[] = [], index: number[] = [];
   for (const { x, z, dx, dz, columns, heights } of grids) {
     const base = position.length / 3;
-    heights.forEach((y, i) => position.push(x + (i % columns) * dx, y, z + Math.floor(i / columns) * dz));
+    heights.forEach((y, i) => {
+      const px = x + (i % columns) * dx, pz = z + Math.floor(i / columns) * dz;
+      // 실측 격자가 뭉갠 골과 바위 턱을 더한다. 봉우리의 자리와 높이는 거의 그대로다. 도심의 땅은 건물과 노면이 실측 높이에 서 있으므로 건드리지 않는다
+      position.push(px, graphics.terrainNoise ? y + fbm(px / 190, pz / 190) * Math.min(y * 0.22, 34) : y, pz);
+    });
     for (let i = 0; i < heights.length - columns; i++) {
       if (i % columns === columns - 1) continue;
       const [a, b, c, d] = [i, i + 1, i + columns, i + columns + 1];
