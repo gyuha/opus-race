@@ -106,24 +106,48 @@ async function run(width: number, height: number) {
   await resume();
   await log('둘째 손가락 일시정지 → 계속 뒤 남은 입력 없음', (c) => !c.paused && c.throttle === 0 && c.down === '', 300);
 
-  await touch('touchStart', [gas]);
-  await page.waitForTimeout(500);
-  const muteAt = await center2('.hud .sound', 3);
-  const muteBefore = await pressed2();
-  await touch('touchStart', [gas, muteAt]);
-  await page.waitForTimeout(100);
-  await touch('touchEnd', [muteAt]);
-  await page.waitForTimeout(300);
-  note('가속 중 둘째 손가락으로 음소거', (await pressed2()) !== muteBefore, `${muteBefore} → ${await pressed2()}`);
-  await log('음소거한 뒤에도 가속 유지', (c) => c.throttle === 1, 100);
-  await release();
+  // 가속만 계속하면 벽에 부딪혀 리타이어하고 조작이 막힌다. 달리며 누르는 항목은 출발선에서 다시 시작해 본다.
+  const restart = async () => {
+    await page.locator('.pause-button').tap();
+    await page.locator('[data-screen="pause"] [data-do="restart"]').tap();
+    await phase(page, 'countdown');
+    await phase(page, 'racing', 30_000);
+  };
 
-  // 한 손가락 탭이 두 번 눌리지 않는다(touchend와 click이 겹치지 않는다).
-  const once = await pressed2();
-  await page.locator('.hud .sound').tap();
-  await page.waitForTimeout(400);
-  note('한 손가락 음소거는 한 번만', (await pressed2()) !== once, `${once} → ${await pressed2()}`);
-  if ((await pressed2()) === 'true') await page.locator('.hud .sound').tap();
+  if (width > height) {
+    // 휴대폰 가로: 음소거는 HUD에 없고 일시정지 창에 있다. 한 번 탭하면 한 번만 바뀐다.
+    note('가로 HUD에는 음소거 버튼 없음', !(await page.locator('.hud .sound').isVisible()), '');
+    await page.locator('.pause-button').tap();
+    const sound = page.locator('[data-screen="pause"] .sound');
+    const muteBefore = await sound.getAttribute('aria-pressed');
+    await sound.tap();
+    await page.waitForTimeout(400);
+    const muteAfter = await sound.getAttribute('aria-pressed');
+    note('일시정지 창에서 음소거는 한 번만', muteAfter !== muteBefore, `${muteBefore} → ${muteAfter}`);
+    await log('음소거해도 일시정지 유지', (c) => c.paused, 0);
+    if (muteAfter === 'true') await sound.tap();
+    await resume();
+  } else {
+    await restart();
+    await touch('touchStart', [gas]);
+    await page.waitForTimeout(500);
+    const muteAt = await center2('.hud .sound', 3);
+    const muteBefore = await pressed2();
+    await touch('touchStart', [gas, muteAt]);
+    await page.waitForTimeout(100);
+    await touch('touchEnd', [muteAt]);
+    await page.waitForTimeout(300);
+    note('가속 중 둘째 손가락으로 음소거', (await pressed2()) !== muteBefore, `${muteBefore} → ${await pressed2()}`);
+    await log('음소거한 뒤에도 가속 유지', (c) => c.throttle === 1, 100);
+    await release();
+
+    // 한 손가락 탭이 두 번 눌리지 않는다(touchend와 click이 겹치지 않는다).
+    const once = await pressed2();
+    await page.locator('.hud .sound').tap();
+    await page.waitForTimeout(400);
+    note('한 손가락 음소거는 한 번만', (await pressed2()) !== once, `${once} → ${await pressed2()}`);
+    if ((await pressed2()) === 'true') await page.locator('.hud .sound').tap();
+  }
 
   // 버튼을 누른 손가락을 밖으로 밀어서 떼면 눌리지 않는다.
   await touch('touchStart', [pauseAt]);
@@ -134,6 +158,7 @@ async function run(width: number, height: number) {
   await page.waitForTimeout(600);
   // 달리는 중에는 6m 뒤로 옮긴 것을 진행 거리로 볼 수 없어 플레이어의 respawn 이벤트를 센다.
   const respawns = () => page.evaluate(() => ((window as any).__respawns ?? 0) as number);
+  await restart();
   await touch('touchStart', [gas]);
   await page.waitForTimeout(500);
   const respawnAt = await center('respawn', 3);

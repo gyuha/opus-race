@@ -109,6 +109,12 @@ export async function waitForHook(page: Page): Promise<void> {
     throw new Error(`window.__qa가 없습니다. ?qa=1로 열었는지와 src/main.ts의 접점을 확인하세요.`);
   }
   await page.evaluate(() => window.__qa!.ready);
+  await waitStartReady(page);
+}
+
+/** 출발 버튼은 startReady 전의 누름을 버린다(예약하지 않는다). 차를 바꾼 뒤에도 누르기 전에 기다린다. */
+export async function waitStartReady(page: Page): Promise<void> {
+  await page.waitForFunction(() => window.__qa!.read().startReady, undefined, { timeout: 120_000 });
 }
 
 /** 다른 작업이 CPU를 쓰고 있으면 fps 값을 믿기 어렵다. */

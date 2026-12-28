@@ -146,6 +146,8 @@ export function createDriver(track: Track, line: RacingLine, spec: VehicleSpec, 
       if (finished) target = Math.min(target * COOL_DOWN_PACE, 20);
       if (Math.abs(error) > 1.6) target = Math.min(target, 5);
       for (const other of neighbors) {
+        // 리타이어한 차와는 부딪히지 않으므로, 비켜 가되 뒤에서 기다리지 않는다.
+        if (other.car.wreckTime > 0) continue;
         const follow = followSpeed(track, car, other, lineShift, spec, skill);
         // 이미 비켜 갈 진로를 잡았으면 앞이 가까워도 천천히 꺾어 나간다.
         const clear = Math.abs(shift - other.shift) >= other.gap - 0.25;

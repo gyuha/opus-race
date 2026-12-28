@@ -1,5 +1,5 @@
 /** 흐름: 마우스만 / 키보드만. `node tests/menu/flow.ts` */
-import { launch, openPage, VEHICLES } from '../lib.ts';
+import { launch, openPage, VEHICLES, waitStartReady } from '../lib.ts';
 import { dir, info, save, serveCounted, waitMenu } from './common.ts';
 import type { Page } from 'playwright-core';
 
@@ -52,6 +52,7 @@ try {
       await page.locator(`dialog[data-dialog="${id}"] form button`).click();
       await step(page, f, `${id} 닫기`);
     }
+    await waitStartReady(page);
     await page.locator('.start').dblclick();
     await step(page, f, '시작 더블클릭');
     await racing(page);
@@ -132,6 +133,7 @@ try {
     }
     // 시작 버튼에서 Enter를 오래 누른다.
     await tabTo('button"레이스', 'Shift+Tab');
+    await waitStartReady(page);
     await page.keyboard.down('Enter');
     for (let i = 0; i < 6; i++) await page.keyboard.down('Enter'); // 자동 반복
     await page.keyboard.up('Enter');

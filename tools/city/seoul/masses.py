@@ -9,6 +9,8 @@ import numpy as np
 import shapely
 from shapely import LineString, Point, Polygon, box
 
+from city import triangulate
+
 
 G1 = 1                                                       # OSM에 없는 G1 서울에 붙인 번호
 G1_SITE = box(684, -190, 762, -118)
@@ -119,7 +121,7 @@ def embassy(shape, high, parts):
     stairs = box(60, -385, 66, -379.5)
     return {'': [(shape, 0, high - .4)], 'cement': [*slabs(shape, 1.35, .3, rows), (shape.buffer(1.4, join_style='mitre'), high - .5, high)], 'lattice': [(skin(shape, stairs, .75), 4.2, high - .5)],
             'metal': [(box(57.5, -376, 65, -352), 4.0, 4.5), *((box(57.8, z, 58.2, z + .4), 0, 4.0) for z in (-375.8, -368, -360.2, -352.4)), *((box(57.5, z, 65, z + .3), 4.5, 5.1) for z in np.arange(-376, -352, 2.3))],   # 정문 앞의 흰 캐노피
-            'white': [(box(57, -401, 57.4, -377.5), 0, 3), (box(57, -350.5, 57.4, -342), 0, 3), (box(67, -392, 80, -374), high, high + 4.2), (box(69, -389, 77, -380), high + 4.2, high + 6)]}
+            'white': [(box(57, -401, 57.4, -342), 0, 3), (box(67, -392, 80, -374), high, high + 4.2), (box(69, -389, 77, -380), high + 4.2, high + 6)]}
 
 
 def museum(shape, high, parts):
@@ -166,7 +168,7 @@ def annex(shape, high, parts):
 def plaza_office(shape, high, parts):
     """광화문빌딩: 베이지 돌의 가로 띠. 세종대로와 새문안로 쪽 벽의 가운데는 유리다."""
     glass = box(-60, 11, -55, 51).union(box(-85, 0, -65, 6.5))
-    return {'': [(shape, 0, high)], 'teal': [(skin(shape, glass, .2), 9, high - 8)], 'greenGlass': [(skin(shape, shape.buffer(3), .25), 0, 9)], 'sand': [(skin(shape, shape.buffer(3), .3), high - 7, high)]}
+    return {'': [(shape, 0, high)], 'teal': [(skin(shape, glass, .2), 9, high - 8)], 'greenGlass': [(skin(shape, shape.buffer(3), .25), 0, 9)], 'travertineTop': [(skin(shape, shape.buffer(3), .3), high - 7, high)]}
 
 
 def hyundai(shape, high, parts):
@@ -245,19 +247,21 @@ def centropolis(shape, high, parts):
     foot = shape.difference(lobby)
     inner = lambda p, d: p.buffer(-d, join_style='mitre')
     rows = [7.4, 12, 16.6, 21.2]
-    return {'': [(main, 24, 90.5), (main, 92.5, high - 4.2), (side, 24, high - 5)], 'black': [(inner(main, 1.2), 90.5, 92.5), (shape.intersection(box(cut - 1, z0 + 2, cut + 1, z1 - 2)), 20, high - 14)],
+    slit, shoulder = high * .77, high * .74                  # 사진: 어깨는 한 단이고 홈은 그 위에 있다
+    return {'': [(main, 24, slit), (main, slit + 2.6, high - 4.2), (side, 24, shoulder)], 'black': [(inner(main, 1.8), slit, slit + 2.6), (shape.intersection(box(cut - 1, z0 + 2, cut + 1, z1 - 2)), 20, shoulder - 1)],
             'cage': [(main, high - 4.2, high)], 'centroStone': [(foot, 0, 24)], 'umber': [*slabs(foot, .35, .5, rows)], 'pale': [(shape.intersection(lobby), 0, 20)]}
 
 
 def lotte_store(shape, high, parts):
-    """롯데백화점: 밝은 돌판 벽에 촘촘한 세로 유리 홈, 길모퉁이의 둥근 유리 탑. 위로 두 번 물러나는 넓은 저층 덩어리이고 1층은 밝은 진열창이다."""
-    corner = Point(449, 498).buffer(11)
+    """롯데백화점: 창이 거의 없는 밝은 돌판 벽. 길모퉁이에 좁고 둥근 유리 띠 하나, 벽에는 세로 띠창이 짝지어 드문드문 있고 맨 위층은 켜진 띠창이다. 거리 쪽 2층은 켜진 갈색 유리, 1층은 밝은 진열창이다."""
+    corner = Point(457.3, 493).buffer(3.6)
     inner = lambda d: shape.buffer(-d, join_style='mitre')
     c = np.array(shape.simplify(1).exterior.coords)
-    slots = shapely.union_all([pilasters(a, b, 4.6, 1.1, 2) for a, b in zip(c, c[1:]) if math.dist(a, b) > 14]).difference(corner)
-    return {'': [(shape, 5.4, high - 14), (inner(6), high - 14, high - 6), (inner(15), high - 6, high)], 'drum': [(skin(shape, corner, .35), 6, high - 20), (inner(3).intersection(corner), high - 14, high - 6)],
-            'pale': [(shape, 0, 5.4), (skin(shape, slots, .2), 9, high - 17), (skin(inner(6), slots.buffer(6).intersection(inner(6).buffer(1)), .15), high - 12.5, high - 7.5)],
-            'cream': [(skin(shape, shape.buffer(3), .45), 5.2, 6.4), (skin(shape, shape.buffer(3), .4), high - 15.4, high - 13.4), (skin(inner(6), shape, .4), high - 7.2, high - 5.6)], 'cement': [(inner(22), high, high + 4)]}
+    slots = shapely.union_all([pilasters(p + (q - p) * k - (q - p) / math.dist(p, q) * 3, p + (q - p) * k + (q - p) / math.dist(p, q) * 3, 5, 1.1, 2)
+                               for p, q in zip(c, c[1:]) if math.dist(p, q) > 14 for k in (np.arange(max(1, round(math.dist(p, q) / 22))) + .5) / max(1, round(math.dist(p, q) / 22))]).difference(corner)
+    return {'': [(shape, 0, high - 14), (inner(1.5), high - 14, high - 6), (inner(15), high - 6, high)], 'lotteGlass': [(skin(shape, shape.buffer(3), .3), 5.8, 8.8), (skin(shape, corner, .35), 9.5, high - 14), (skin(shape, slots, .2), 12, high - 19), (skin(inner(1.5), shape, .15), high - 13, high - 6.5)],
+            'pale': [(skin(shape, shape.buffer(3), .08), 0, 5.4)],
+            'cream': [(skin(shape, shape.buffer(3), .45), 5.2, 5.8), (skin(shape, shape.buffer(3), .4), high - 15.4, high - 13.4), (skin(inner(1.5), shape, .4), high - 6.6, high - 5.6)], 'cement': [(inner(22), high, high + 4)]}
 
 
 def lotte_hotel(shape, high, parts):
@@ -320,9 +324,10 @@ def east_wall(inset, more=()):
 
 
 def hankook(shape, high, parts):
-    """을지한국빌딩: 양 끝이 둥근 회색 돌 몸통, 넓은 두 면은 푸른 유리. 유리 위로 창 없는 돌 머리가 남는다."""
+    """을지한국빌딩: 양 끝이 둥근 회색 돌 몸통, 넓은 두 면은 푸른 유리. 유리는 가운데 돌 띠에서 한 번 끊기고, 그 위로 창 없는 돌 머리가 남는다."""
     axis = LineString([(545.2, 474.6), (568.8, 454.0)])
-    return {'': [(shape, 0, high)], 'blueBands': [(skin(shape, axis.buffer(30, cap_style='flat'), .15), 11, high - 6)], 'black': [(skin(shape, axis.buffer(30, cap_style='flat'), .3), 5, 9)]}
+    face = skin(shape, axis.buffer(30, cap_style='flat'), .15)
+    return {'': [(shape, 0, high)], 'blueBands': [(face, 7, high * .56), (face, high * .56 + 1.6, high - 6)], 'pale': [(face, 0, 5.2)]}
 
 
 def samsung_fire(shape, high, parts):
@@ -345,12 +350,13 @@ def zigzag(shape, high, parts):
 
 
 def hana(shape, high, parts):
-    """을지로입구의 짙푸른 유리 탑: 네거리 모서리가 위로 갈수록 조금 넓어지는 큰 원통이고, 남쪽 벽에 깊은 세로 홈 하나. 꼭대기에 작은 구멍 줄, 아래 두 층은 맑은 유리."""
+    """을지로입구의 짙푸른 유리 탑: 네거리 모서리가 위로 갈수록 조금 넓어지는 큰 원통이고, 남쪽 벽에 깊은 세로 홈 하나. 원통 꼭대기의 금속 띠에 지름 1m의 구멍 한 줄, 아래 두 층은 맑은 유리."""
     corner = Point(444, 389.6)
     slot = box(430.6, 393.5, 432.8, 400)
     drum = [(corner.buffer(9.3 + .28 * k, quad_segs=12), a, b) for k, (a, b) in enumerate(zip(np.linspace(9, high, 6), np.linspace(9, high, 6)[1:]))]
-    crown = shapely.union_all([shape.difference(slot), drum[-1][0]])
-    return {'': [(shape.difference(slot), 0, high), *drum], 'black': [(shape.intersection(slot).buffer(-.05), 9, high - 1)], 'holesDark': [(skin(crown, crown.buffer(3), .12), high - 2.7, high - .6)],
+    top = drum[-1][0].exterior
+    holes = [(top.interpolate(d), k) for d in np.arange(0, top.length, 1.75) for k in ((.5, 0, .22), (.42, .22, .5), (.28, .5, .72))]
+    return {'': [(shape.difference(slot), 0, high), *drum], 'black': [(shape.intersection(slot).buffer(-.05), 9, high - 1), *((p.buffer(r, quad_segs=2), high - 1.3 + s * a, high - 1.3 + s * b) if s > 0 else (p.buffer(r, quad_segs=2), high - 1.3 - b, high - 1.3 - a) for p, (r, a, b) in holes for s in (1, -1))], 'metal': [(skin(drum[-1][0], drum[-1][0].buffer(3), .12), high - 2.6, high)],
             'graphite': [(skin(shape, shape.buffer(3), .5), 8.4, 9.2)]}
 
 
@@ -385,7 +391,9 @@ def president_hotel(shape, high, parts):
     u, c = np.array([-.39, .92]), np.array([211.0, 472.0])
     n = np.array([u[1], -u[0]])
     tower = Polygon([c + u * 18.5 * a + n * 9.5 * b for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]).intersection(shape.buffer(-.8))
-    return {'': [(tower, 24, high - 4)], 'presidentTop': [(tower, high - 4, high - .6)], 'white': [(corners(tower.simplify(2), 1.2, .4), 24, high), (skin(tower, tower.buffer(3), .4), high - .6, high)],
+    c = np.array(tower.simplify(2).exterior.coords)
+    posts = shapely.union_all([pilasters(a, b, 3.5, .42, .36) for a, b in zip(c, c[1:])])
+    return {'': [(tower, 24, high - 4)], 'presidentTop': [(tower, high - 4, high - .6)], 'white': [(corners(tower.simplify(2), 1.2, .4), 24, high), (posts, 24, high - 4), *slabs(tower, .12, .3, np.arange(24, high - 4, 3) - .15), (skin(tower, tower.buffer(3), .4), high - .6, high)],
             'black': [(shape, 0, 9)], 'screen': [(shape.buffer(.9, join_style='mitre'), 9, 23)], 'cement': [(shape.buffer(1.1, join_style='mitre'), 23, 24), (shape.buffer(1.1, join_style='mitre'), 8.4, 9)]}
 
 
@@ -436,7 +444,7 @@ def gwanggyo(shape, high, parts):
     u, n, at = np.array([.980, .197]), np.array([-.197, .980]), np.array([533, 142.4])
     plate = lambda a, b, c, d: Polygon([at + u * p + n * q for p, q in ((a, c), (b, c), (b, d), (a, d))])
     podium = shape.buffer(-9).buffer(9, quad_segs=8)
-    return {'': [(podium, 0, 12.6)], 'white': [(podium.buffer(.5), 12.6, 14.6), (podium.buffer(.5), 4.7, 5.9)], 'reflect': [(plate(3, 58, 3.5, 19.5), 14.6, high)], 'metal': [(plate(20, 42, 3.9, 7.5), high, high + 5)], 'cement': [(shape.intersection(box(520, 183, 545, 200)).buffer(-3), 14.6, 19)]}
+    return {'': [(podium, 0, 12.6)], 'white': [(podium.buffer(.5), 12.6, 14.6), (podium.buffer(.5), 4.7, 5.9), (plate(20, 42, 3.2, 7.5), high, high + 5.5)], 'reflect': [(plate(3, 58, 3.5, 19.5), 14.6, high)], 'cement': [(shape.intersection(box(520, 183, 545, 200)).buffer(-3), 14.6, 19)]}
 
 
 def ninetree(shape, high, parts):
@@ -448,9 +456,9 @@ def ninetree(shape, high, parts):
     grooves = (7, 17.4, 36.6)
     c = np.array(shape.exterior.coords)
     posts = shapely.union_all([pilasters(a, b, 5.4, 1.2, 1.5) for a, b in zip(c, c[1:]) if math.dist(a, b) > 9])
-    screen = shapely.union_all([pilasters(a, b, .5, .14, .5) for a, b in (((548, -501.8), (565, -507.2)), ((565.4, -507.4), (568, -498)))])
+    screen = shapely.union_all([pilasters(a, b, .55, .2, .6) for a, b in (((541, -499.6), (553, -503.4)), ((565.4, -507.4), (569.5, -492)))])
     return {'': [(p, a + .45, min(b, top)) for p, top in boxes for a, b in zip(grooves, (*grooves[1:], high)) if a + 1 < top and not p.is_empty], 'graphite': [(core, 7, high - 3), (posts, 0, 7.3), (box(562, -500, 570, -492).intersection(shape.buffer(-1.5)), high - 3, high + 4)],
-            'smoke': [(core, 0, 7)], 'terracotta': [(screen, 0, 7)]}
+            'smoke': [(core, 0, 7)], 'rust': [(screen, 0, 7), *((LineString(line).buffer(.28, cap_style='flat'), h, h + .22) for line in ([(541, -499.6), (553, -503.4)], [(565, -507.2), (569.5, -492)]) for h in (2.9, 4.8, 6.8))]}
 
 
 def kyowon_tower(shape, high, parts):
@@ -466,37 +474,54 @@ def kyowon_tower(shape, high, parts):
 def curved_tower(shape, high, parts):
     """소공로의 어두운 곡면 탑: 서쪽으로 휜 짙은 유리면에 층마다 가로 띠창, 북쪽 끝은 창 없는 회베이지 판벽."""
     end = LineString([(162.5, 539.2), (184, 548)]).buffer(2.4)
-    return {'': [(shape, 0, high)], 'taupe': [(skin(shape, end, .5), 0, high + 1.6)], 'umber': [*slabs(shape, .35, .5, np.arange(8, high - 4, 3.6)), (skin(shape, shape.buffer(3), .35), high - 3, high)]}
+    return {'': [(shape, 0, high)], 'taupe': [(skin(shape, end, .5), 0, high + 1.6), (skin(shape, shape.buffer(3), .3), high - 3.2, high - .4)], 'umber': [*slabs(shape, .35, .5, np.arange(8, high - 4, 3.6)), (skin(shape, shape.buffer(3), .35), high - .4, high)]}
 
 
-def arches(shape, low, high, span, thick=.75):
-    """벽마다 span(m) 폭의 뾰족한 아치 틀을 두 단으로 엇갈리게 세운다. 아치는 짧은 덩어리를 쌓아 만든다."""
+def arches(shape, low, high, span, thick=.75, hidden=None):
+    """벽마다 span(m) 폭의 둥근 아치 틀을 두 단으로 엇갈리게 세운다. 벽면에서 thick만큼 나온 판 하나이고, 삼각형 그대로 돌려준다.
+    hidden = (점, 높이)이면 그 점을 지나는 벽은 옆 건물에 가려 높이 위에만 세운다."""
     c, out = np.array(shapely.geometry.polygon.orient(shape, 1).exterior.coords), []
-    rise = np.append(0, .45 + .55 * np.sin(np.linspace(0, math.pi / 2, 14)))
+    turn = np.linspace(0, math.pi, 41)
+
+    def add(tri, toward):
+        """삼각형을 toward 쪽이 앞이 되게 넣는다."""
+        back = (np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]) * toward).sum(1) < 0
+        tri[back] = tri[back][:, ::-1]
+        out.append(tri)
+
     for a, b in zip(c, c[1:]):
         length = math.dist(a, b)
         if length < 5:
             continue
         u, count = (b - a) / length, max(1, round(length / span))
         n, wide, tall = np.array([u[1], -u[0]]), length / count, (high - low) / 2
-        block = lambda p, q: Polygon([a + u * x + n * y for x, y in ((p, -.3), (q, -.3), (q, thick), (p, thick))])
+        rings = []
         for tier in (0, 1):
             for k in range(count + tier):
-                x = (k + (.5 if tier == 0 else 0)) * wide
-                y0 = low + tier * tall
-                for h0, h1 in zip(rise, rise[1:]):
-                    reach = lambda h: wide * .5 * (1 if h < .45 else math.sqrt(max(1 - ((h - .45) / .55) ** 2, 0)))
-                    far, near = reach(h0), reach(h1)
-                    for s in (-1, 1):
-                        p, q = sorted((np.clip(x + s * far, 0, length), np.clip(x + s * max(near - .75, 0), 0, length)))
-                        if q - p > .1:
-                            out.append((block(p, q), y0 + tall * h0, y0 + tall * h1 + .15))
-    return out
+                x, y0 = (k + (.5 if tier == 0 else 0)) * wide, low + tier * tall
+                line = lambda w, h: Polygon([(x + w, y0), *zip(x + w * np.cos(turn), y0 + tall * .45 + h * np.sin(turn)), (x - w, y0)])
+                rings.append(line(wide / 2 + .02, tall * .55 + .1).difference(line(wide / 2 - .75, tall * .55 - .8)))
+        shut = hidden and LineString([a, b]).distance(Point(hidden[0])) < 1
+        face = shapely.union_all(rings).intersection(box(0, hidden[1] if shut else low, length, high + .1))
+        at = lambda q, d: np.stack([a[0] + u[0] * q[..., 0] + n[0] * d, q[..., 1], a[1] + u[1] * q[..., 0] + n[1] * d], -1)
+        for part in shapely.get_parts(face):
+            if part.geom_type != 'Polygon':
+                continue
+            v, f = triangulate(part)
+            add(at(v[f], thick), np.array([n[0], 0, n[1]]))
+            for ring in (shapely.geometry.polygon.orient(part, 1).exterior, *shapely.geometry.polygon.orient(part, 1).interiors):
+                q = np.array(ring.coords)
+                d, p0, p1, q0, q1 = np.diff(q, axis=0), at(q[:-1], thick), at(q[1:], thick), at(q[:-1], -.3), at(q[1:], -.3)
+                side = np.column_stack([u[0] * d[:, 1], -d[:, 0], u[1] * d[:, 1]])
+                add(np.stack([p0, p1, q1], 1), side)
+                add(np.stack([p0, q1, q0], 1), side)
+    return [(np.concatenate(out), 0, 0)]
 
 
 def arch_east(shape, high, parts):
     """율곡로 남쪽의 11층(동쪽): 흰 뾰족아치 틀이 엇갈려 덮은 유리 덩어리 위에, 짙은 천장으로 떠 있는 촘촘한 세로 핀 상자."""
-    return {'': [(shape, 0, 33)], 'white': [*arches(shape, .4, 33, 8.4), (skin(shape, shape.buffer(3), .8), 33, 33.7)], 'black': [(shape.buffer(-2.5, join_style='mitre'), 33.7, 36.6)], 'finBox': [(shape.buffer(.6, join_style='mitre'), 36.6, high)]}
+    frames = arches(shape, .4, 33, 8.4, hidden=((450, -614.3), 24.4))   # 서쪽 벽은 6층 흰 상자와 맞닿는다
+    return {'': [(shape, 0, 33)], 'white': [*frames, (skin(shape, shape.buffer(3), .8), 33, 33.7)], 'black': [(shape.buffer(-2.5, join_style='mitre'), 33.7, 36.6)], 'finBox': [(shape.buffer(.6, join_style='mitre'), 36.6, high)]}
 
 
 def arch_west(shape, high, parts):

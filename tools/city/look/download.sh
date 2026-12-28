@@ -8,7 +8,7 @@ export -f get
 for f in notosansjp/NotoSansJP%5Bwght%5D notoserifjp/NotoSerifJP%5Bwght%5D delagothicone/DelaGothicOne-Regular rocknrollone/RocknRollOne-Regular reggaeone/ReggaeOne-Regular rampartone/RampartOne-Regular yuseimagic/YuseiMagic-Regular pottaone/PottaOne-Regular mochiypopone/MochiyPopOne-Regular kaiseidecol/KaiseiDecol-Bold zenantique/ZenAntique-Regular shipporimincho/ShipporiMincho-ExtraBold dotgothic16/DotGothic16-Regular trainone/TrainOne-Regular yujisyuku/YujiSyuku-Regular yujiboku/YujiBoku-Regular mplusrounded1c/MPLUSRounded1c-ExtraBold zenkakugothicnew/ZenKakuGothicNew-Black hachimarupop/HachiMaruPop-Regular kiwimaru/KiwiMaru-Medium bebasneue/BebasNeue-Regular righteous/Righteous-Regular monoton/Monoton-Regular pacifico/Pacifico-Regular oswald/Oswald%5Bwght%5D abrilfatface/AbrilFatface-Regular; do
   echo "https://raw.githubusercontent.com/google/fonts/main/ofl/$f.ttf .cache/fonts/$(basename "$f" | sed 's/%5B.*//').ttf"
 done | xargs -P 8 -L1 bash -c 'get "$0" "$1"'
-for m in Asphalt025C PavingStones128 Tiles133A Tiles107 Tiles138 Concrete031 Concrete034 CorrugatedSteel007A; do
+for m in Asphalt025C Tiles133A Tiles107 Tiles138 Concrete031 Concrete034 CorrugatedSteel007A; do
   echo "https://ambientcg.com/get?file=${m}_1K-JPG.zip .cache/mats/$m.zip"
 done | xargs -P 4 -L1 bash -c 'get "$0" "$1"'
 for z in .cache/mats/*.zip; do [ -d "${z%.zip}" ] || unzip -q "$z" -d "${z%.zip}"; done

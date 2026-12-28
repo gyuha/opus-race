@@ -18,6 +18,8 @@ export interface MutableRaceState {
   phase: RacePhase;
   /** 메뉴에서 출발을 눌렀지만 도시나 이번 판의 차를 아직 읽는 중이면 true. 다 읽는 즉시 카운트다운이 시작되고 false가 된다. */
   startPending: boolean;
+  /** 도시와, 지금 고른 구성의 모든 차(상대 포함)가 준비돼 출발을 누르면 바로 시작되면 true. 차종을 바꿔 새 차를 읽는 동안에는 다시 false다. */
+  startReady: boolean;
   paused: boolean;
   /**
    * 시뮬레이션 시작 후 흐른 시간(초). 일시정지 중에는 멈춘다.
@@ -77,6 +79,8 @@ export interface MutableVehicleState extends VehicleSelection {
   /** 1부터 시작하는 순위. 완주한 차는 완주 순서로 고정된다. */
   rank: number;
   wrongWay: boolean;
+  /** 벽에 세게 부딪혀 일시 리타이어한 차가 다시 조작할 수 있을 때까지 남은 시간(초). 평소 0. */
+  wreckTime: number;
   /** 완료한 랩 기록(초). 첫 랩은 출발 신호부터 재므로 합이 finishTime과 같다. */
   lapTimes: number[];
   bestLap: number | null;

@@ -53,14 +53,17 @@ def grand(m, u):
     h, stone = w / 2, np.sqrt(np.array(u['wall'] or (.4, .39, .37)) * .92)
     if u['drop'] > .04:
         add(box(0, -u['drop'] - .1, .2, w + .04, u['drop'] + .1, .44), stone, GRANITE)
-    for x in (-h, h):
+    if u['glass']:                                             # 유리가 바닥까지 내려오는 건물: 돌기둥 대신 가는 쇠기둥
+        for x in (-h, h):
+            add(rod((x, 0, .2), (x, high + .3, .2), .11, sides=8)[0], METAL)
+    for x in () if u['glass'] else (-h, h):
         if u['square']:
             add(panel(x - .42, x + .42, 0, high + .5, .62), stone, GRANITE, .16)
         else:
             add(rod((x, 0, .42), (x, high + .3, .42), .40, sides=12)[0], stone, GRANITE, .16)
         add(panel(x - .55, x + .55, 0, .3, .8), stone, GRANITE)
     add(panel(-h, h, high, high + .55, .5), stone, GRANITE, .16)
-    add(quad((-h, high - .01, .1), (h, high - .01, .1), (h, high - .01, .5), (-h, high - .01, .5)), WARM, GLOW, 0)
+    add(quad((-h, high - .01, .1), (h, high - .01, .1), (h, high - .01, .5), (-h, high - .01, .5)), '#cfe0ff' if u['glass'] else WARM, GLOW, 0)
     for y in np.arange(2.75, high - .8, 2.2):                 # 유리벽의 가로대
         add(panel(-h + .3, h - .3, y, y + .07, .16), METAL)
     if u['door']:

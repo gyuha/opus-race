@@ -8,6 +8,7 @@ import { babble, crossingSignal, railClacks, splashes, underpassImpulse } from '
 import { createGearbox, createImpactLimiter, engineSound, ENGINES, motorSound, otherMotor, reverseBeeps, roadSound, spatial } from './params';
 import { createAudio } from './index';
 import { createSoundscape } from './soundscape';
+import { Track } from '../physics/track';
 
 const drive = { speed: 20, throttle: 1, brake: 0, reversing: false };
 
@@ -166,6 +167,7 @@ class Param {
   cancelScheduledValues() {}
 }
 const sources: Node[] = [];
+const nodes: Node[] = [];
 class Node {
   gain = new Param();
   frequency = new Param();
@@ -178,6 +180,7 @@ class Node {
   get outputs() { return this.targets.length; }
   constructor(_ctx?: unknown, options: { gain?: number } = {}) {
     created++;
+    nodes.push(this);
     this.gain.value = options.gain ?? 1;
   }
   connect<T>(to: T) { this.targets.push(to); return to; }
@@ -205,6 +208,81 @@ describe('소리 그래프', () => {
     velocity: { x: 0, y: 0, z: -20 }, speed: 20, throttle: 1, brake: 0, slip: 0, reversing: false,
   });
   const state = { phase: 'racing', paused: false, time: 0, playerIndex: 0, totalLaps: 2, vehicles: [0, 1, 2, 3, 4, 5].map(car) } as unknown as MutableRaceState;
+
+  /** 지금까지 만든 한 번 내는 소리의 음원 수를 센다. */
+  const made = (action: () => void) => {
+    const from = sources.length;
+    action();
+    return sources.length - from;
+  };
+
+  it('순위 신호는 출발 직후, 일시정지, 떨림에는 조용하고 2.5초 간격을 둔다', () => {
+    const scape = createSoundscape(ctx as unknown as BaseAudioContext, course, 'shibuya');
+    const at = (time: number, rank: number, extra: object = {}) =>
+      made(() => scape.frame({ ...state, time, raceTime: time, ...extra, vehicles: [{ ...state.vehicles[0], rank }, ...state.vehicles.slice(1)] }));
+    expect(at(1, 6) + at(2, 5) + at(3, 5)).toBe(0);
+    expect(at(10, 4) + at(10.2, 5) + at(10.3, 4) + at(10.5, 4)).toBe(0);
+    expect(at(10.8, 4)).toBe(2);
+    expect(at(11, 3) + at(12, 3)).toBe(0);
+    expect(at(14, 3, { paused: true })).toBe(0);
+    expect(at(14, 3)).toBe(2);
+    expect(at(20, 2, { phase: 'menu' }) + at(21, 2, { phase: 'menu' })).toBe(0);
+  });
+
+  it('1위 완주는 다른 순위보다 음이 많다', () => {
+    const scape = createSoundscape(ctx as unknown as BaseAudioContext, course, 'shibuya');
+    expect(made(() => scape.finish(1))).toBeGreaterThan(made(() => scape.finish(4)));
+  });
+
+  it('벽에 닿아 미끄러지는 동안에만 긁는 소리가 난다', () => {
+    const scape = createSoundscape(ctx as unknown as BaseAudioContext, course, 'shibuya');
+    const track = new Track(course);
+    const [wall] = track.wallsNear(course.boundary.left[0].x, course.boundary.left[0].z, 1);
+    const player = (x: number, z: number, speed: number) => ({ ...state.vehicles[0], position: { x, y: 0, z }, speed });
+    /** 20m/s로 긁을 때의 음량을 가진 노드 수. */
+    const run = (x: number, z: number, speed: number) => {
+      ctx.currentTime += 1;
+      scape.frame({ ...state, vehicles: [player(x, z, speed), ...state.vehicles.slice(1)] });
+      return nodes.filter((node) => Math.abs(node.gain.value - (0.2 + (0.35 * 20) / 30)) < 1e-9).length;
+    };
+    expect(run(1e5, 1e5, 20)).toBe(0);
+    expect(run(wall.ax, wall.az, 20)).toBe(1);
+    expect(run(wall.ax, wall.az, 0)).toBe(0);
+  });
+
+  it('리타이어하면 방금 낸 타격음을 끄고, 되돌아오면 시동 소리를 한 번 낸다', () => {
+    const scape = createSoundscape(ctx as unknown as BaseAudioContext, course, 'shibuya');
+    const frame = (extra: object, wreckTime: number) =>
+      made(() => scape.frame({ ...state, ...extra, vehicles: [{ ...state.vehicles[0], wreckTime }, ...state.vehicles.slice(1)] }));
+    const from = sources.length;
+    ctx.currentTime += 1;
+    scape.collision(state, { vehicle: 0, other: null, impactSpeed: 40, position: state.vehicles[0].position });
+    const thud = sources.slice(from);
+    expect(thud.length).toBeGreaterThan(0);
+    expect(made(() => scape.wreck('creta'))).toBeGreaterThan(thud.length);
+    expect(thud.every((source) => source.stopped)).toBe(true);
+    expect(made(() => scape.collision(state, { vehicle: 0, other: 1, impactSpeed: 40, position: state.vehicles[0].position }))).toBe(0);
+    expect(frame({}, 3) + frame({ paused: true }, 3)).toBe(0);
+    expect(made(() => scape.respawn())).toBe(0);
+    expect(frame({}, 0)).toBeGreaterThan(0);
+    expect(frame({}, 0)).toBe(0);
+  });
+
+  it.each([
+    ['메뉴', { phase: 'menu' }],
+    ['카운트다운', { phase: 'countdown' }],
+    ['결과 확정', { phase: 'finished', resultsFinal: true }],
+  ])('리타이어 중에 %s로 바뀌면 비상등과 시동 소리가 남지 않는다', (_, next) => {
+    const scape = createSoundscape(ctx as unknown as BaseAudioContext, course, 'shibuya');
+    const vehicles = [{ ...state.vehicles[0], wreckTime: 3 }, ...state.vehicles.slice(1)];
+    const from = nodes.length;
+    scape.frame({ ...state, vehicles });
+    const lit = () => nodes.slice(0, from).filter((node) => node.gain.value === 0.3).length;
+    const during = lit();
+    ctx.currentTime += 1;
+    expect(made(() => scape.frame({ ...state, ...next, vehicles } as unknown as MutableRaceState))).toBe(0);
+    expect(lit()).toBe(during - 1);
+  });
 
   it('프레임과 재시작을 반복해도 계속 나는 소리의 노드가 늘지 않고, 한 번 내는 소리는 정리된다', () => {
     const scape = createSoundscape(ctx as unknown as BaseAudioContext, course, 'shibuya');
@@ -262,7 +340,7 @@ describe('소리 그래프', () => {
         reverbMax = Math.max(reverbMax, send.gain.value);
       }
     }
-    // 광화문에는 낮은 배경음 하나와 비(쏴 소리 2, 물방울 2, 지붕 2)만 있다. 바람은 주행 갈래에서 두 코스 모두 난다.
+    // 비(쏴 소리 2, 물방울 2, 지붕 2)는 두 코스에 있고, 광화문에는 그 밖에 낮은 배경음 하나만 있다. 바람은 주행 갈래에서 두 코스 모두 난다.
     if (places) expect(cityMax).toBeGreaterThanOrEqual(8);
     else expect(cityMax).toBe(7);
     expect(reverbMax > 0).toBe(places);

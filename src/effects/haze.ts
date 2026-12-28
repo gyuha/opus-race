@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+import { duskDefine, mood } from '../world/dusk';
 import { MAX_CARS, night, NIGHT_GLSL } from '../world/night';
 
 const VERTEX = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
@@ -27,7 +28,7 @@ vec4 haze() {
 `;
 
 /**
- * 저녁의 젖은 공기. 절반 해상도에서 시선을 12걸음 따라가며 지면의 조명 지도를 높이에 따라 줄여 읽어, 가로등과 가게 앞의 공기가 제 색으로 빛난다.
+ * 젖은 공기. 절반 해상도에서 시선을 10걸음 따라가며 지면의 조명 지도를 높이에 따라 줄여 읽어, 가로등과 가게 앞의 공기가 제 색으로 빛난다.
  * 시작 위치는 4×4 격자로 어긋나게 하고 같은 크기로 평균해 없앤다. 난수를 쓰지 않으므로 같은 시각이면 같은 그림이고 지글거리지 않는다.
  */
 export class Haze {
@@ -43,7 +44,7 @@ export class Haze {
   constructor(depth: THREE.DepthTexture) {
     this.uniforms = { uHaze: { value: this.smooth.texture }, uDepth: { value: depth }, uClip: { value: new THREE.Vector2() } };
     this.march = new FullScreenQuad(new THREE.ShaderMaterial({
-      defines: { DUSK: '' },
+      defines: duskDefine(),
       uniforms: { ...night, uDepth: { value: depth }, uInverse: { value: this.inverse }, uEye: { value: this.eye } },
       vertexShader: VERTEX,
       fragmentShader: /* glsl */ `
@@ -52,7 +53,7 @@ export class Haze {
         uniform mat4 uInverse;
         uniform vec3 uEye;
         ${NIGHT_GLSL}
-        const int STEPS = 12;
+        const int STEPS = 10;
         /** 전조등과 후미등이 공기를 비춘 빛. */
         vec3 carAir(vec3 p, vec3 ray, bool near[${MAX_CARS}]) {
           vec3 sum = vec3(0.);
@@ -87,18 +88,29 @@ export class Haze {
           ivec2 b = px & 3;
           int order = ((b.x ^ b.y) & 1) * 8 + (b.y & 1) * 4 + (((b.x ^ b.y) >> 1) & 1) * 2 + ((b.y >> 1) & 1);   // 4×4 베이어
           float start = (float(order) + .5) / 16.;
-          vec3 air = duskHaze(vec3(ray.x, 0., ray.z)) * .8, sum = vec3(0.);
+          vec3 air = airLight(vec3(ray.x, 0., ray.z)) * .8, sum = vec3(0.);
           for (int i = 0; i < STEPS; i++) {
             float a = (float(i) + start) / float(STEPS), t = reach * a * a, width = reach * 2. * a / float(STEPS);
             vec3 p = uEye + ray * t;
             vec4 lit = textureLod(uLightMap, (p.xz - uLightRect.xy) * uLightRect.zw, 0.);
             float high = max(p.y - lit.a, 0.);
+            float amount = dot(lit.rgb, vec3(.3, .5, .2));
+            #ifdef DUSK
+              // 가게가 이어진 길의 공기가 갈색으로 흐려지지 않도록, 센 빛은 누르고 색은 반쯤 뺀다
+              lit.rgb = mix(vec3(.92, .98, 1.05) * amount, lit.rgb, .5) / (1. + amount * .30);
+              float lit_ = exp(-max(high - 5.5, 0.) / 2.4);
+            #else
+              // 네온은 건물 높이까지 걸려 있어 빛나는 공기도 높다. 가게의 노란빛은 그 구간의 공기 색으로 끌어당겨 탁해지지 않게 한다
+              vec3 hue = airTint(vec3(p.x - uEye.x, 0., p.z - uEye.z) + .01);
+              lit.rgb = mix(hue * amount * 1.15, max(mix(vec3(amount), lit.rgb, 1.35), 0.), .34) / (1. + amount * .55);
+              float lit_ = exp(-max(high - 7., 0.) / 7.) * .8;
+            #endif
             // 낮게 깔린 물안개는 바람에 밀리며 뭉치고, 위로는 고르고 옅다
             float mist = exp(-high / 2.6) * mix(.35, 1.65, noise(p.xz * .085 + vec2(uTime * .22, uTime * .10) + high * .15));
             float dense = .55 * exp(-high / 26.) + 1.15 * mist;
-            sum += (lit.rgb * exp(-max(high - 5.5, 0.) / 2.4) + carAir(p, ray, near) + air) * dense * width * exp(-t * .007);
+            sum += (lit.rgb * lit_ + carAir(p, ray, near) + air) * dense * width * exp(-t * .007);
           }
-          gl_FragColor = vec4(min(sum * .00094, vec3(4.)), min(dot(h.xyz / h.w - uEye, ray) , 400.));
+          gl_FragColor = vec4(min(sum * ${mood.dusk ? '.00094' : '.00145'}, vec3(4.)), min(dot(h.xyz / h.w - uEye, ray) , 400.));
         }`,
       depthTest: false, depthWrite: false,
     }));

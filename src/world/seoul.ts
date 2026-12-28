@@ -164,7 +164,7 @@ export async function createLandmarks(): Promise<THREE.Group> {
         paint = mix(paint * .9 + .015, band_, seen);
       } else if (vKind > 11.5 && vAt.x > 200.) { // 신청사의 유리. x가 200을 넘으면 물결 지붕, 400을 넘으면 불룩 나온 덩어리다
         // 유리 너머로 층마다의 천장과 안쪽 벽, 유리를 받치는 세모 트러스가 시선을 따라 보인다. 아래쪽은 여러 층을 튼 홀이다
-        vec3 eye_ = normalize(vNightPosition - cameraPosition), away = reflect(eye_, normalize(nightNormal + (hash32(floor(vAt / vec2(1.33, 2.))) - .5) * .035));
+        vec3 eye_ = normalize(vNightPosition - cameraPosition), away = reflect(eye_, normalize(nightNormal + (hash32(floor(vAt / vec2(1.33, 2.))) - .5) * (vAt.x > 400. ? .006 : .035)));
         bool bulb = vAt.x > 400.;
         float soft = max(fw.x, fw.y), tall = vNightPosition.y < 27. ? 27. : 4.3, foot = tall > 9. ? 0. : 27. + floor((vNightPosition.y - 27.) / tall) * tall;
         float rise = eye_.y > 0. ? (foot + tall - vNightPosition.y) / max(eye_.y, .02) : (foot - vNightPosition.y) / min(eye_.y, -.02), back = 9. / max(-eye_.z, .05), t = min(rise, back);
@@ -183,8 +183,7 @@ export async function createLandmarks(): Promise<THREE.Group> {
           inside = mix(inside, lamp * vec3(.05, .09, .03) * (.5 + noise(hit.xy * 3.)) * 1.8, green);
         }
         inside *= on * mix(1., .55, smoothstep(6., 27., vNightPosition.y) * step(9., tall));
-        float facet = hash12(floor(nightNormal.xy * 37.) + floor(nightNormal.z * 41.));             // 세모 판마다 조금씩 다르게 비친다
-        if (bulb) inside = lamp * (.035 + .13 * smoothstep(13., 1., vNightPosition.y)) * mix(.55, 1.3, facet);
+        if (bulb) inside = lamp * (.035 + .13 * smoothstep(13., 1., vNightPosition.y));
         // 트러스: 유리에서 1.6m 안쪽의 관이 세모를 이룬다
         vec2 g = vAt + vec2(eye_.x, eye_.y) / max(-eye_.z, .25) * 1.2, c = g / vec2(4., 4.);
         float web = min(min(abs(fract(c.y) - .5), abs(fract(c.x + c.y * .5) - .5)), abs(fract(c.x - c.y * .5) - .5)) * 4., pipe = smoothstep(.11 + soft, .11 - soft, web) * clamp(1.4 - soft * 1.2, 0., 1.);
@@ -192,11 +191,15 @@ export async function createLandmarks(): Promise<THREE.Group> {
         // 멀리언: 폭 1.33m, 높이 2m의 판. 멀어지면 옅어진다
         vec2 f = fract(vAt / vec2(1.33, 2.)) * vec2(1.33, 2.), seen = clamp(1.4 - fw / vec2(1.33, 2.) * 1.8, 0., 1.);
         float line = mix(.95, band(f.x, .035, 1.295, fw.x), seen.x) * mix(.95, band(f.y, .035, 1.965, fw.y), seen.y);
-        if (bulb) line = 1.;
+        if (bulb) { // 세모꼴 이음쇠. 면의 가로와 세로, 빗금을 따라 휜다
+          vec2 q = (vAt - vec2(500., 0.)) / vec2(60. / 14., 42. / 8.);
+          vec3 net = abs(fract(vec3(q, q.x - q.y) + .5) - .5), e = fwidth(vec3(q, q.x - q.y)), rib = clamp((.016 + e * .5 - net) / e, 0., 1.);
+          line = 1. - .75 * max(rib.x, max(rib.y, rib.z)) * step(.6, q.y);
+        }
         float facing = saturate(-dot(eye_, nightNormal)), roof = smoothstep(.35, .7, nightNormal.y);
         float fresnel = .13 + .87 * pow(1. - facing, 4.);
-        vec3 sky = mix(vec3(.030, .032, .038), duskSky(away), smoothstep(-.10, .25, away.y + (noise(away.xz * 9.) - .5) * .12));
-        nightGlow = (inside * vec3(.80, 1., .92) * (1. - fresnel) * (1. - roof) * 1.05 + sky * vec3(.72, 1., .94) * fresnel * (bulb ? mix(.8, 2.6, facet) : 1.) + paint * .05) * line;
+        vec3 sky = mix(vec3(.030, .032, .038), skyLight(away), smoothstep(-.10, .25, away.y + (noise(away.xz * 9.) - .5) * .12));
+        nightGlow = (inside * vec3(.80, 1., .92) * (1. - fresnel) * (1. - roof) * 1.05 + sky * vec3(.72, 1., .94) * fresnel * (bulb ? .55 : 1.) + paint * .05) * line;
         paint = mix(vec3(.20, .23, .23), paint * .10, line);
         nightRoughness = .12;
       } else if (vKind > 11.5) { // 유리 커튼월: 층마다 다른 불빛과 가는 멀리언. y가 300을 넘으면 모두 불 켜진 전망층, 500을 넘으면 불 꺼진 유리다
@@ -210,7 +213,7 @@ export async function createLandmarks(): Promise<THREE.Group> {
         nightGlow = lamp * (on * slab * mix(.5, 1.1, noise(vAt * vec2(.9, 1.7))) * .55 + .012) * line * vFlood.r + paint * vec3(.15, .17, .19) * line * mix(vAt.y > 500. ? .62 : .55, vAt.y > 500. ? 1.45 : 1.3, hash12(floor(vAt / vec2(1.5, 2.)))) * vFlood.r * .5;
         vec3 eye_ = normalize(vNightPosition - cameraPosition), away = reflect(eye_, normalize(nightNormal + (hash32(floor(vAt / vec2(1.5, 2.))) - .5) * .05));
         // 아래를 보는 유리에는 어두운 광장이, 위를 보는 유리에는 저녁 하늘이 비친다
-        nightGlow += mix(vec3(.02, .022, .028), duskSky(away), smoothstep(-.05, .22, away.y)) * mix(vec3(.6, 1., .95), vec3(1.), .4) * (.14 + .86 * pow(1. - saturate(-dot(eye_, nightNormal)), 5.)) * line; // 꺼진 칸도 하늘을 받아 초록빛 유리로 읽힌다
+        nightGlow += mix(vec3(.02, .022, .028), skyLight(away), smoothstep(-.05, .22, away.y)) * mix(vec3(.6, 1., .95), vec3(1.), .4) * (.14 + .86 * pow(1. - saturate(-dot(eye_, nightNormal)), 5.)) * line; // 꺼진 칸도 하늘을 받아 초록빛 유리로 읽힌다
         paint = mix(vec3(.22, .24, .25), paint * .12, line);
         nightRoughness = .12;
       } else if (vKind > 10.5) { // 돌벽에 세로로 긴 창이 줄지은 관청
@@ -246,7 +249,7 @@ export async function createLandmarks(): Promise<THREE.Group> {
         nightGlow += room * hole * pane * bars * on;
         paint = mix(paint, mix(vec3(.05, .042, .035), vec3(.02, .024, .03), bars), hole * pane);
         paint *= mix(1., .45, hole * (1. - pane));
-        nightGlow += duskSky(reflect(look, nightNormal)) * hole * pane * bars * (.05 + .6 * pow(1. - into, 5.));
+        nightGlow += skyLight(reflect(look, nightNormal)) * hole * pane * bars * (.05 + .6 * pow(1. - into, 5.));
         nightRoughness = mix(.8, .15, hole * pane);
       } else { // 불 켜진 유리문
         vec2 q = vAt / vec2(1.4, 2.6);
@@ -267,7 +270,7 @@ export async function createLandmarks(): Promise<THREE.Group> {
       }
       diffuseColor.rgb = paint;`,
     // 투광은 정점에 구웠다. 거리의 빛은 바닥등이 닿지 않는 곳에도 옅게 남는다.
-    light: 'reflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseColor) * ((vKind > 9.5 && vKind < 12.5 && abs(vKind - 11.) > .5 ? vec3(0.) : vFlood) + cityGlow(vNightPosition, nightNormal) * air) * nightShade;',
+    light: '// 투광한 광화문과 궁담은 비안개 너머 길 끝에서도 가장 밝다\nfloat beacon = 1. + 2.6 * smoothstep(110., 420., distance(vNightPosition, cameraPosition)) * step(-720., vNightPosition.z) * step(vNightPosition.z, -640.) * step(abs(vNightPosition.x + 16.), 240.);\nreflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseColor) * ((vKind > 9.5 && vKind < 12.5 && abs(vKind - 11.) > .5 ? vec3(0.) : vFlood * beacon) + cityGlow(vNightPosition, nightNormal) * air) * nightShade;',
   });
   const river: THREE.Mesh[] = [], fronts: THREE.Mesh[] = [];
   scene.traverse((object) => {

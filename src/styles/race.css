@@ -53,24 +53,34 @@
   border-radius: 8px;
 }
 
+/* 거리 이름: 실제 도로표지와 헷갈리지 않게 판 없이 글자와 노란 밑줄만. 구간에 들어설 때만 보인다. */
 .street {
   position: absolute;
   top: var(--top);
   left: 50%;
   translate: -50% 0;
-  transform-origin: top center;
   display: grid;
   justify-items: center;
-  padding: 0.3em 1.4em;
-  background: #0a4a9c;
-  border: 2px solid #fff;
-  border-radius: 8px;
-  box-shadow: 0 0 0 3px #0a4a9c;
+  padding: 0.2em 2.4em 0.5em;
+  background: radial-gradient(closest-side, rgb(5 7 12 / 0.65), transparent);
+  text-shadow: 0 1px 4px #000;
   white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s, visibility 0s 0.4s;
 }
+.street.show { opacity: 1; visibility: visible; transition: opacity 0.4s; }
 .street b { font-size: 1.5em; }
+.street b::after { content: ''; display: block; width: 2em; height: 3px; margin: 2px auto 3px; background: #ffcb1f; }
 .street span { font-size: max(12px, 0.85em); font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif; }
 .street span:lang(en) { font-family: inherit; }
+
+/* 충돌: 부딪힌 쪽 가장자리를 잠깐 밝힌다. */
+.hit { position: absolute; inset: 0; opacity: 0; }
+.hit[data-side='top'] { background: linear-gradient(to bottom, rgb(255 120 60 / 0.8), rgb(255 120 60 / 0.2) 4%, transparent 9%); }
+.hit[data-side='bottom'] { background: linear-gradient(to top, rgb(255 120 60 / 0.8), rgb(255 120 60 / 0.2) 4%, transparent 9%); }
+.hit[data-side='left'] { background: linear-gradient(to right, rgb(255 120 60 / 0.8), rgb(255 120 60 / 0.2) 3%, transparent 7%); }
+.hit[data-side='right'] { background: linear-gradient(to left, rgb(255 120 60 / 0.8), rgb(255 120 60 / 0.2) 3%, transparent 7%); }
 
 .minimap { position: absolute; left: var(--left); bottom: var(--bottom); width: clamp(130px, 26vh, 260px); height: auto; aspect-ratio: 1; }
 .speed { position: absolute; right: var(--right); bottom: var(--bottom); padding: 0.2em 0.8em; text-align: right; }
@@ -78,9 +88,25 @@
 .speed span { margin-left: 0.4em; color: #c4ccd9; }
 
 .notices { position: absolute; top: calc(var(--top) + 6em); left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: 8px; white-space: nowrap; }
-.wrong-way, .lap-notice { padding: 0.4em 1.1em; border-radius: 6px; font-size: 1.35em; font-weight: 800; }
+.wrong-way, .lap-notice, .respawn-hint { padding: 0.4em 1.1em; border-radius: 6px; font-size: 1.35em; font-weight: 800; }
 .wrong-way { background: #b3161b; border: 2px solid #fff; }
-.lap-notice { background: #ffcb1f; color: #111; }
+.lap-notice { background: #ffcb1f; color: #111; border: 3px solid #fff; box-shadow: 0 4px 18px rgb(0 0 0 / 0.55); font-size: 1.8em; padding: 0.35em 1.2em; }
+.respawn-hint kbd { font: inherit; border: 2px solid currentColor; border-radius: 4px; padding: 0 0.4em; margin-right: 0.3em; }
+.wreck { display: grid; justify-items: center; gap: 0.2em; min-width: 15em; padding: 0.5em 1.4em 0.7em; border: 3px solid #ff5a4f; }
+.wreck b { font-size: 2.8em; font-weight: 900; line-height: 1.1; color: #ff5a4f; }
+.hud .wreck p { font-size: 1.25em; font-weight: 800; font-variant-numeric: tabular-nums; }
+.wreck-bar { width: 100%; height: 6px; background: #fff; transform-origin: left; }
+.wreck small { font-size: max(12px, 0.9em); color: #c4ccd9; }
+/* 리타이어 중에는 3D 화면의 채도를 낮춘다. */
+#view { transition: filter 0.4s; }
+body.wrecked #view { filter: saturate(0.45) brightness(0.88); }
+@media (prefers-reduced-motion: reduce) {
+  #view { transition: none; }
+}
+.corner { display: flex; align-items: center; gap: 0.6em; padding: 0.3em 0.9em; border: 2px solid #ffcb1f; }
+.corner svg { width: 4.4em; height: 2.4em; color: #ffcb1f; }
+.corner b { font-size: 1.25em; }
+.corner small { font-size: 1.1em; font-weight: 800; min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
 
 .countdown {
   position: fixed;
@@ -112,7 +138,8 @@
 .volume input { flex: 1; min-width: 0; height: 44px; accent-color: #ffcb1f; }
 .volume .sound { width: 46px; padding: 0; display: grid; place-items: center; }
 
-.result .panel-box { width: min(32em, 100%); }
+.result { background-color: rgb(3 5 9 / 0.72); font-size: clamp(14px, 2.2vh, 22px); }
+.result .panel-box { width: min(36em, 100%); }
 .result table { border-collapse: collapse; width: 100%; }
 .result th { font-size: max(12px, 0.8em); font-weight: 500; color: #c4ccd9; text-align: left; }
 .result td:nth-child(2) { white-space: normal; }
@@ -121,6 +148,26 @@
 .result td i { display: inline-block; width: 0.85em; height: 0.85em; margin-right: 0.5em; border-radius: 50%; box-shadow: 0 0 0 1px #fff; }
 .result tr.me { background: #0a4a9c; font-weight: 800; }
 .result em { font-style: normal; font-size: 0.8em; background: #ffcb1f; color: #111; border-radius: 3px; padding: 0 0.35em; margin-left: 0.3em; }
+.hero { display: grid; grid-template-columns: auto 1fr 1fr; gap: 0.4em 1.4em; margin: 0; padding: 0.2em 0 0.4em; font-variant-numeric: tabular-nums; }
+.hero dt { font-size: max(12px, 0.8em); color: #c4ccd9; }
+.hero dd { margin: 0; font: 400 2.8em/1.05 'Opus Sign', 'Apple SD Gothic Neo', Impact, sans-serif; white-space: nowrap; }
+.hero div:first-child dd { color: #ffcb1f; font-size: 3.6em; }
+.hero small { font-size: 0.45em; color: #c4ccd9; }
+.hero div:first-child ~ div { align-self: end; }
+.finish { position: absolute; inset: 0; display: grid; place-content: start center; justify-items: center; padding-top: 7vh; margin: 0; pointer-events: none; text-shadow: 0 4px 24px rgb(0 0 0 / 0.8); animation: finish 1.3s forwards; }
+.finish span { font-size: clamp(22px, 4vmin, 44px); font-weight: 800; }
+.finish b { font: 400 clamp(96px, 30vmin, 280px)/1 'Opus Sign', 'Apple SD Gothic Neo', Impact, sans-serif; color: #ffcb1f; }
+.result { animation: result-dim 0.3s 1.3s both; }
+.result .panel-box { animation: result-in 0.25s 1.3s both; }
+/* 커졌다 줄어드는 중심을 글자 쪽에 둔다. */
+.finish { transform-origin: 50% 25%; }
+@keyframes finish { 0% { opacity: 0; scale: 1.6; } 14%, 85% { opacity: 1; scale: 1; } 100% { opacity: 0; visibility: hidden; } }
+@keyframes result-dim { from { background-color: transparent; } }
+@keyframes result-in { from { opacity: 0; pointer-events: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .finish { animation-name: finish-still; }
+}
+@keyframes finish-still { 0%, 99% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 .my-laps { display: flex; flex-wrap: wrap; gap: 0.2em 1.2em; margin: 0; font-variant-numeric: tabular-nums; }
 .my-laps .best { color: #ffcb1f; font-weight: 800; }
 .actions { display: flex; gap: 8px; }
@@ -141,6 +188,9 @@
   .touch-steer button { font-size: 26px; }
   .touch button[data-touch='respawn'], .touch button[data-touch='handbrake'] { width: 60px; height: 60px; font-size: 12px; place-self: end center; }
   .touch button.down { background: #fff; color: #0b0e14; }
+  .touch button.hint { background: #ffcb1f; border-color: #fff; color: #111; animation: hint 0.8s ease-in-out infinite alternate; }
+  /* 화면 버튼이 있으면 글자 안내 대신 복귀 버튼을 강조한다. */
+  .respawn-hint { display: none; }
 
   /* 아래 모서리는 엄지 자리이므로 지도와 속도를 위로 올린다. */
   .minimap { top: calc(var(--top) + 4.6em); bottom: auto; width: clamp(96px, 28vmin, 150px); }
@@ -148,9 +198,13 @@
   .speed b { font-size: 3.4em; }
 }
 
+@keyframes hint { to { scale: 1.12; } }
+@media (prefers-reduced-motion: reduce) {
+  .touch button.hint { animation: none; }
+}
+
 /* 낮은 가로 화면(휴대폰) */
 @media (orientation: landscape) and (max-height: 500px) {
-  .street { --pop: 1.2; }
   .countdown { top: 30%; font-size: 60px; }
   .panel { font-size: 13px; }
   .panel-box { gap: 6px; padding: 10px 16px; }
@@ -158,12 +212,27 @@
   .panel h2 { font-size: 1.4em; }
   .pause .panel-box { width: 26em; display: grid; grid-template-columns: 1fr 1fr 1fr; }
   .pause h2, .pause .volume { grid-column: 1 / -1; }
+  /* 결과표: 왼쪽에 내 기록과 버튼, 오른쪽에 순위표 */
+  .result .panel-box { width: 100%; max-width: 60em; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto auto; align-content: center; column-gap: 20px; }
+  .result .panel-box > * { grid-column: 1; }
+  .result .panel-box > table { grid-column: 2; grid-row: 1 / -1; align-self: center; }
+  .result .hero { grid-template-columns: auto auto; justify-content: start; }
+  .result .hero div:first-child { grid-column: 1 / -1; }
+  .lap-notice { font-size: 1.5em; }
+  .wreck { font-size: 0.9em; }
+  .corner { font-size: 0.95em; }
+}
+
+/* 휴대폰 가로: 화면 버튼은 비치게 해 지나는 차가 보이게 하고, 음소거는 일시정지 창에서 한다. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .touch button:not(.down, .hint) { background: rgb(5 7 12 / 0.35); text-shadow: 0 0 4px #000; }
+  .hud-tools .sound { display: none; }
+  .minimap { width: clamp(80px, 22vmin, 100px); }
 }
 
 /* 세로 화면: 윗줄은 순위와 시간, 그 아래에 거리 이름 */
 @media (orientation: portrait) {
   .hud { --u: clamp(13px, 3.5vw, 19px); }
-  .street { --pop: 1.2; }
   .street { top: calc(var(--top) + 4.8em); }
   .notices { top: calc(var(--top) + 19em); }
   .countdown { top: 25%; font-size: 60px; }

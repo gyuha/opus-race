@@ -4,6 +4,7 @@ import type { VehicleModelId, VehicleSpec } from '../core/vehicle';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import '../styles/menu.css';
 import { PLAYER_COLORS } from './colors';
+import { setText } from './format';
 import { soundButton } from './sound';
 import { stillUrl } from './stills';
 
@@ -85,7 +86,7 @@ const MARKUP = `
           `<label title="${name}"><input type="radio" name="color" value="${color}" aria-label="${name}"><span style="background:${color}"></span></label>`,
       ).join('')}
     </fieldset>
-    <button type="button" class="start"><span>레이스 시작</span> <kbd aria-hidden="true">Enter</kbd></button>
+    <button type="button" class="start" aria-disabled="true" aria-busy="true" data-wait><span>불러오는 중 0%</span> <kbd aria-hidden="true">Enter</kbd></button>
     <div class="menu-foot">
       <button type="button" data-open="controls">조작법</button>
       <button type="button" data-open="credits">출처</button>
@@ -93,7 +94,8 @@ const MARKUP = `
     </div>
   </div>
   <div class="preload">
-    <p role="progressbar" aria-label="도시 불러오기 진행률" aria-valuemin="0" aria-valuemax="100">도시 불러오는 중 <b></b><i></i></p>
+    <!-- 눈에 보이는 진행률은 시작 버튼 하나다. -->
+    <p class="sr-only" role="progressbar" aria-label="도시 불러오기 진행률" aria-valuemin="0" aria-valuemax="100"></p>
     <p class="preload-color" hidden>고른 색은 3D 화면에서 보입니다.</p>
   </div>
   <dialog data-dialog="controls" aria-labelledby="controls-title">
@@ -107,6 +109,7 @@ const MARKUP = `
       <div><dt>P / Esc</dt><dd>일시정지</dd></div>
       <div><dt>M</dt><dd>소리 끄기·켜기</dd></div>
     </dl>
+    <p>빠른 속도로 벽에 부딪히면 잠시 리타이어한 뒤 코스로 돌아옵니다.</p>
     <p>게임패드(주행 전용): 왼쪽 스틱·십자키 좌우로 조향, RT 가속, LT 제동, A 핸드브레이크</p>
     <p>터치 기기에서는 화면 버튼으로 운전합니다.</p>
     <form method="dialog"><button>닫기</button></form>
@@ -164,10 +167,39 @@ export function createMenu(
   const start = find<HTMLButtonElement>('.start');
   const radio = (name: string, value: string) => menu.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`);
   const startLabel = find('.start span');
-  /** phase나 startPending이 바로 바뀌므로 다음 호출은 걸러진다. */
+  /** 준비되기 전에는 보내지 않는다(예약도 하지 않는다). phase가 바로 바뀌므로 다음 호출은 걸러진다. */
   const go = () => {
-    if (!menu.hidden && !state.startPending) commands.emit('start');
+    if (!menu.hidden && state.startReady && !state.startPending) commands.emit('start');
   };
+  /** 잠깐이면 끝나는 준비(이미 받은 차로 바꿀 때)는 모습을 바꾸지 않는다. 첫 로딩은 바로 잠긴 모습이다. */
+  const LOOK_DELAY = 250;
+  let wasReady = false;
+  let lockedAt: number | null = null;
+  function updateStart(): void {
+    const locked = !state.startReady;
+    if (start.getAttribute('aria-disabled') !== String(locked)) {
+      start.setAttribute('aria-disabled', String(locked));
+      start.setAttribute('aria-busy', String(locked));
+    }
+    if (!locked) {
+      wasReady = true;
+      lockedAt = null;
+      // 잠긴 모습에서 풀릴 때만 한 번 켜진다.
+      if (start.hasAttribute('data-wait')) {
+        start.removeAttribute('data-wait');
+        start.classList.add('lit');
+        setText(startLabel, '레이스 시작');
+      }
+      return;
+    }
+    lockedAt ??= performance.now();
+    if (wasReady && !start.hasAttribute('data-wait') && performance.now() - lockedAt < LOOK_DELAY) return;
+    start.classList.remove('lit');
+    start.toggleAttribute('data-wait', true);
+    const loaded = state.loadProgress === 1;
+    setText(startLabel, loaded ? '차 준비 중…' : `불러오는 중 ${Math.floor(state.loadProgress * 100)}%`);
+    start.style.setProperty('--progress', String(state.loadProgress));
+  }
 
   menu.addEventListener('change', (event) => {
     const { name, value } = event.target as HTMLInputElement;
@@ -177,6 +209,10 @@ export function createMenu(
     });
   });
   start.addEventListener('click', go);
+  // 잠긴 동안 누른 Space가 풀린 뒤에 떼어져 눌리지 않게 keydown에서 막는다.
+  start.addEventListener('keydown', (event) => {
+    if (event.code === 'Space' && !state.startReady) event.preventDefault();
+  });
   for (const button of menu.querySelectorAll<HTMLButtonElement>('[data-open]')) {
     button.addEventListener('click', () => find<HTMLDialogElement>(`[data-dialog="${button.dataset.open}"]`).showModal());
   }
@@ -200,12 +236,14 @@ export function createMenu(
     preload.hidden = loaded;
     if (!loaded && !direct) {
       const url = stillUrl(courseId, state.selection.model);
-      if (shot.getAttribute('src') !== url) shot.src = url;
+      if (shot.getAttribute('src') !== url) {
+        // 첫 그림은 도시 파일보다 먼저 받는다. 기본 우선순위로는 느린 회선에서 도시 파일 뒤로 계속 밀린다.
+        shot.fetchPriority = shot.hasAttribute('src') ? 'auto' : 'high';
+        shot.src = url;
+      }
       const value = Math.floor(state.loadProgress * 100);
       if (value !== percent) {
         percent = value;
-        meter.querySelector('b')!.textContent = `${value}%`;
-        meter.querySelector('i')!.style.transform = `scaleX(${state.loadProgress})`;
         meter.setAttribute('aria-valuenow', String(value));
       }
       find('.preload-color').hidden = state.selection.color === PLAYER_COLORS[0][0];
@@ -219,13 +257,8 @@ export function createMenu(
     }
     if (!visible) return;
     sound.update();
-    // 비활성화하면 초점을 잃으므로 표시만 바꾼다.
-    const pending = String(state.startPending);
-    if (start.getAttribute('aria-busy') !== pending) {
-      start.setAttribute('aria-busy', pending);
-      start.setAttribute('aria-disabled', pending);
-      startLabel.textContent = state.startPending ? '차 준비 중…' : '레이스 시작';
-    }
+    // disabled로 막으면 초점을 잃으므로 aria와 모습만 바꾼다.
+    updateStart();
     const { model, color } = state.selection;
     const key = `${model} ${color} ${state.totalLaps}`;
     if (key === shown) return;

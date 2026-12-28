@@ -1,14 +1,14 @@
 /** 1층 유리 너머의 방 번호. tools/city/seoul/street.py의 furnish가 쓴다. 20보다 작은 번호는 그림(rooms.webp)이다. */
 export const INTERIOR_FIRST = 20;
 
-/** 방마다 거리로 새는 빛의 색. 번호는 INTERIOR_FIRST부터다. 돌벽 로비, 카페, 은행, 편의점, 빈 점포, 나무벽 로비, 라운지, 커튼 */
-export const INTERIOR_LIGHT = [[0.3, 0.26, 0.2], [0.26, 0.18, 0.1], [0.32, 0.31, 0.29], [0.42, 0.44, 0.45], [0.02, 0.02, 0.022], [0.28, 0.2, 0.12], [0.25, 0.2, 0.14], [0.12, 0.1, 0.08]];
+/** 방마다 거리로 새는 빛의 색. 번호는 INTERIOR_FIRST부터다. 돌벽 로비, 카페, 은행, 편의점, 빈 점포, 나무벽 로비, 라운지, 커튼, 흰 등의 유리 로비, 식당, 옷 가게, 잡화점 */
+export const INTERIOR_LIGHT = [[0.3, 0.26, 0.2], [0.26, 0.18, 0.1], [0.32, 0.31, 0.29], [0.42, 0.44, 0.45], [0.02, 0.02, 0.022], [0.28, 0.2, 0.12], [0.25, 0.2, 0.14], [0.12, 0.1, 0.08], [0.2, 0.24, 0.29], [0.34, 0.25, 0.15], [0.36, 0.33, 0.28], [0.38, 0.36, 0.33]];
 
 /**
  * 유리 너머를 시선을 따라 그린다. at은 유리의 점(m, 바닥에서 높이), ray는 (벽을 따라, 위, 안쪽) 방향, W와 H는 칸의 폭과 천장 높이다.
  * 방의 껍데기와 상자, 공, 사람의 윤곽 가운데 가장 가까운 것을 남긴다. 로비는 옆으로 이어져 옆벽이 없다.
  */
-export const INTERIOR_GLSL = /* glsl */ `
+const source = (shops: boolean) => /* glsl */ `
 float inT; vec3 inC;
 void slab(vec3 o, vec3 r, vec3 lo, vec3 hi, vec3 color) {
   vec3 a = (lo - o) / r, b = (hi - o) / r, n = min(a, b), f = max(a, b);
@@ -46,7 +46,14 @@ vec3 goods(vec2 p, float w, float shelf, float soft) {
   vec3 item = mix(vec3(.10), hue * .62, step(f.y, .45 + .4 * k.z) * step(.08, f.x) * step(.08, f.y));
   return mix(item, vec3(.33, .32, .30), clamp(soft / w * .9 - .3, 0., 1.));
 }
-/** 안쪽 벽. 0 돌, 1 카페, 2 은행, 3 편의점, 4 빈 점포, 5 나무, 6 라운지 */
+${shops ? `/** 옷걸이에 걸린 옷: 옷마다 폭과 길이, 색이 다르다. p.y는 걸이에서 아래로 잰다. */
+vec3 clothes(vec2 p, float seed, float soft, vec3 behind) {
+  float id = floor(p.x / .07), f = fract(p.x / .07), a = hash12(vec2(id, seed * 91.)), b = hash12(vec2(floor(id / 5.), seed * 37.));
+  vec3 dye = b < .3 ? vec3(.07, .08, .11) : b < .5 ? vec3(.52, .49, .43) : b < .65 ? vec3(.30, .22, .15) : b < .78 ? vec3(.13, .20, .27) : b < .9 ? vec3(.36, .10, .10) : vec3(.20, .24, .16);
+  float shape = step(p.y, .75 + .35 * a) * step(.02 + .05 * abs(f - .5), p.y);
+  return mix(behind, dye * (.7 + .5 * a) * mix(1., .55 + .7 * f, clamp(1.4 - soft * 18., 0., 1.)), shape);
+}
+` : ''}/** 안쪽 벽. 0 돌, 1 카페, 2 은행, 3 편의점, 4 빈 점포, 5 나무, 6 라운지, 9 식당, 10 옷 가게, 11 잡화점 */
 vec3 backWall(int kind, vec2 p, float H, float seed, float soft) {
   float wash = .42 + .9 * exp(-(H - p.y) * .55), fine = clamp(1.4 - soft * 9., 0., 1.);
   if (kind == 0 || kind == 5) {
@@ -93,7 +100,39 @@ vec3 backWall(int kind, vec2 p, float H, float seed, float soft) {
     if (p.y > .3 && p.y < 2.15) return goods(p - vec2(0., .3), .085, .37, soft) * 1.35 * vec3(.92, 1., 1.06) * mix(1., .25, step(door, .05)) + .06;
     return p.y > 2.15 && p.y < 2.6 ? vec3(.25, .5, .42) * 1.2 : vec3(.62) * wash;
   }
-  if (kind == 8) return (p.y < 1.9 && hash12(vec2(floor(p.x / 1.8), 5. + floor(seed * 90.))) < .5 ? goods(p, .06, .38, soft) * vec3(.7, .66, .6) : vec3(.50, .49, .46)) * wash * .75;
+${shops ? `  if (kind == 9) {
+    // 식당: 아래는 나무 판, 위는 칠한 벽. 주방으로 뚫린 창과 줄지어 붙인 차림표
+    vec3 upper = seed < .35 ? vec3(.62, .55, .44) : seed < .7 ? vec3(.50, .52, .48) : vec3(.56, .36, .22);
+    vec3 c = (p.y < 1.05 ? vec3(.30, .17, .09) * (.75 + .5 * hash12(vec2(floor(p.x / .11), 5.))) : upper) * wash * (p.y < 1.05 && p.y > 1.0 ? .5 : 1.);
+    float x = p.x - (seed < .5 ? .4 : 2.4);
+    if (x > 0. && x < 1.9 && p.y > 1.12 && p.y < 2.0) c = vec3(.62, .64, .62) * (.35 + .8 * smoothstep(1.1, 2., p.y)) * (.8 + .3 * step(.5, fract(x * 1.7))) * step(.05, min(x, 1.9 - x));
+    float y = p.x - (seed < .5 ? 2.6 : .3), card = fract(y / .36);
+    if (y > 0. && y < 1.8 && p.y > 1.35 && p.y < 2.15) c = card > .1 && card < .9 ? mix(vec3(.78, .72, .58), vec3(.20, .08, .05), step(abs(card - .5), .12) * step(.5, hash12(vec2(floor(y / .36), floor(p.y / .07)))) * fine) * wash : c;
+    return c;
+  }
+  if (kind == 10) {
+    // 옷 가게: 옷걸이 두 단과 거울
+    vec3 plain = seed < .4 ? vec3(.66, .62, .55) : seed < .75 ? vec3(.36, .35, .34) : vec3(.55, .42, .30), c = plain * wash;
+    float x = mod(p.x + seed * 5., 3.1);
+    if (x < .75) return p.y < 2.1 && x > .06 && x < .69 ? vec3(.36, .38, .40) * (.5 + .4 * p.y) : c;
+    if (p.y < 1.9) c = clothes(vec2(p.x, 1.9 - p.y), seed, soft, c);
+    if (p.y < 2.35 && p.y > 2.05) c = goods(p - vec2(0., 2.05), .34, .3, soft) * .6 * wash;
+    if (abs(p.y - 1.92) < .015 || abs(p.y - 2.04) < .02) c = vec3(.25, .17, .10);
+    return c;
+  }
+  if (kind == 11) {
+    // 잡화점: 등을 단 선반. 칸 폭과 물건의 크기가 가게마다 다르다. seed가 .5를 넘으면 약국과 화장품의 흰 선반이다
+    bool white = seed > .5;
+    float w = white ? .10 : .30 + .16 * fract(seed * 17.), h = white ? .30 : .46;
+    vec2 q = p - vec2(0., .45);
+    if (q.y < 0.) return (white ? vec3(.66) : vec3(.26, .17, .11)) * wash * (.8 + .2 * step(.02, fract(p.x / .9)));
+    if (q.y > h * (white ? 6. : 4.)) return (white ? vec3(.70, .72, .70) : vec3(.44, .38, .32)) * wash;
+    float f = fract(q.y / h);
+    vec3 item = goods(q, w, h, soft), board = white ? vec3(.80, .82, .80) : vec3(.42, .29, .18);
+    if (!white) { vec3 k = hash32(floor(q / vec2(w, h)) + 3.); item = f < .3 + .35 * k.x && abs(fract(q.x / w) - .5) < .30 + .1 * k.y ? mix(vec3(.10, .07, .05), k.z < .5 ? vec3(.34, .17, .09) : k.z < .8 ? vec3(.46, .40, .32) : vec3(.12, .17, .20), .3 + .7 * k.y) * (1.1 - .6 * f) : board * .8; }
+    return f < .06 ? board : item * (.55 + .8 * f) * (.7 + .4 * wash);
+  }
+` : ''}  if (kind == 8) return (p.y < 1.9 && hash12(vec2(floor(p.x / 1.8), 5. + floor(seed * 90.))) < .5 ? goods(p, .06, .38, soft) * vec3(.7, .66, .6) : vec3(.50, .49, .46)) * wash * .75;
   if (kind == 4) return vec3(.05, .048, .045) * (.6 + .6 * noise(p * 1.4 + seed * 20.));
   // 라운지: 책장과 녹색 식물 벽
   float third = mod(p.x + seed * 11., 7.5);
@@ -104,10 +143,12 @@ vec3 backWall(int kind, vec2 p, float H, float seed, float soft) {
 }
 vec3 interior(float style, vec2 at, float W, float H, vec3 ray, float seed, float soft) {
   int kind = int(style + .5) - ${INTERIOR_FIRST};
+  bool cool = kind == 8;    // 흰 등을 켠 돌벽 로비. 아래에서 8은 위층의 사무실이다
+  if (cool) { kind = 0; seed = .5 + .19 * seed; }
   vec3 o = vec3(at, 0.), r = normalize(vec3(ray.xy, max(ray.z, .02)) + 1e-5);
   bool wide = kind == 0 || kind == 5 || kind == 6;
   float D = wide ? 8.5 : kind == 7 ? 1.2 : 6., top = min(H, kind == 0 || kind == 5 ? 9. : kind == 3 || kind == 2 ? 3.4 : 4.);
-  vec3 lamp = kind == 2 || kind == 3 || kind == 8 ? vec3(1., .99, .93) : seed < .5 ? vec3(1.08, .82, .55) : vec3(1.05, .90, .70);
+  vec3 lamp = cool ? vec3(.72, .88, 1.08) : kind == 2 || kind == 3 || kind == 8 ? vec3(1., .99, .93) : seed < .5 ? vec3(1.08, .82, .55) : vec3(1.05, .90, .70);
   // 천장보다 높은 유리의 뒤는 바닥판과 그 위층의 사무실이다
   if (at.y > top) {
     if (at.y < top + .5) return vec3(.05, .046, .042);
@@ -125,7 +166,8 @@ vec3 interior(float style, vec2 at, float W, float H, vec3 ray, float seed, floa
   vec3 p = o + r * inT;
   float far = soft * (1. + inT * .25);
   if (inT == back) inC = backWall(kind, p.xy, top, seed, far) * lamp * 1.25;
-  else if (inT == side) inC = (kind == 1 ? vec3(.34, .24, .16) : kind == 3 ? vec3(.58) : kind == 4 ? vec3(.05) : vec3(.55, .54, .51)) * (.45 + .6 * exp(-(top - p.y) * .6)) * lamp;
+${shops ? `  else if (inT == side && (kind == 1 || kind == 3 || kind > 8)) inC = backWall(kind, vec2(p.z + .4 + 3. * seed, p.y), top, seed, far) * lamp * 1.05;    // 비스듬히 지나가며 볼 때는 옆벽이 거의 다 보인다
+` : ''}  else if (inT == side) inC = (kind == 1 || kind == 9 ? vec3(.34, .24, .16) : kind == 3 ? vec3(.58) : kind == 4 ? vec3(.05) : vec3(.55, .54, .51)) * (.45 + .6 * exp(-(top - p.y) * .6)) * lamp;
   else if (r.y > 0.) {
     // 천장: 로비는 작은 매입등, 가게는 줄등
     vec2 cell = kind == 2 || kind == 3 || kind == 8 ? vec2(1.5, 2.) : vec2(1.8, 1.7), q = (fract(p.xz / cell) - .5) * cell;
@@ -133,7 +175,7 @@ vec3 interior(float style, vec2 at, float W, float H, vec3 ray, float seed, floa
     inC = (kind == 1 ? vec3(.05, .045, .04) : kind == 4 ? vec3(.02) : vec3(.40, .38, .35)) * lamp + (kind == 4 ? 0. : 3.4) * lit * lamp * clamp(1.6 - far * 3., .25, 1.);
   } else {
     // 바닥은 안쪽 벽과 등을 비춘다
-    vec3 tile = kind == 1 || kind == 6 ? vec3(.24, .15, .09) * (.8 + .4 * hash12(vec2(floor(p.x / .14), floor(p.z / 1.2 + hash12(vec2(floor(p.x / .14), 1.)) * 3.)))) : kind == 4 ? vec3(.04) : vec3(.36, .35, .33) * (.94 + .1 * hash12(floor(p.xz / .9)));
+    vec3 tile = kind == 1 || kind == 6 || kind == 10 ? vec3(.24, .15, .09) * (.8 + .4 * hash12(vec2(floor(p.x / .14), floor(p.z / 1.2 + hash12(vec2(floor(p.x / .14), 1.)) * 3.)))) : kind == 4 ? vec3(.04) : vec3(.36, .35, .33) * (.94 + .1 * hash12(floor(p.xz / .9)));
     vec2 q = fract(p.xz / .9);
     tile *= mix(1., mix(.7, 1., step(.012, q.x) * step(.012, q.y)), clamp(1.3 - far * 10., 0., 1.));
     float rise = p.y + (D - p.z) * -r.y / r.z;
@@ -187,7 +229,55 @@ vec3 interior(float style, vec2 at, float W, float H, vec3 ray, float seed, floa
     slab(o, r, vec3(W * .78, 0., 2.), vec3(W * .97, 1.05, 3.8), vec3(.55, .53, .48));
     figure(o, r, vec3(W * .9, 0., 4.1), 1.7, a);
     figure(o, r, vec3(W * (.2 + .5 * b), 0., 2.2), 1.68, c);
-  } else if (kind == 8) {
+${shops ? `  } else if (kind == 9) {
+    // 식탁과 둥근 의자, 갓등. 줄마다 어긋나 있고 몇 자리에는 손님이 앉았다
+    vec3 top_ = seed < .5 ? vec3(.46, .30, .17) : vec3(.55, .54, .50);
+    for (int i = 0; i < 4; i++) {
+      float x = W * (.18 + .24 * float(i)) + .2 * (b - .5), z = (i % 2 == 0 ? 1.1 : 2.9) + .5 * c;
+      slab(o, r, vec3(x - .42, .71, z - .32), vec3(x + .42, .75, z + .32), top_);
+      slab(o, r, vec3(x - .03, 0., z - .03), vec3(x + .03, .71, z + .03), vec3(.05));
+      slab(o, r, vec3(x - .12, .75, z - .08), vec3(x + .10, .90, z + .08), a < .5 ? vec3(.60, .60, .56) : vec3(.48, .22, .08));
+      slab(o, r, vec3(x - .78, 0., z - .16), vec3(x - .48, .45, z + .16), vec3(.13, .10, .08));
+      slab(o, r, vec3(x + .48, 0., z - .16), vec3(x + .78, .45, z + .16), vec3(.13, .10, .08));
+      if (fract(a * 5. + float(i) * .39) < .55) figure(o, r, vec3(x - .62, -.42, z + .05), 1.64, fract(b + float(i) * .29));
+      if (fract(c * 3. + float(i) * .47) < .55) figure(o, r, vec3(x + .62, -.40, z + .05), 1.68, fract(a + float(i) * .43));
+      slab(o, r, vec3(x - .008, 2.2, z - .008), vec3(x + .008, top, z + .008), vec3(.03));
+      slab(o, r, vec3(x - .17, 2.02, z - .17), vec3(x + .17, 2.2, z + .17), seed < .35 ? vec3(1.7, 1.1, .55) : seed < .7 ? vec3(.08, .07, .06) : vec3(1.5, 1.25, .9));
+    }
+    figure(o, r, vec3(W * (seed < .5 ? .25 : .72), 0., 5.4), 1.7, .85);
+  } else if (kind == 10) {
+    // 창가의 마네킹과 가운데 옷걸이 줄, 접은 옷을 올린 탁자
+    for (int i = 0; i < 3; i++) {
+      float x = W * (.16 + .34 * float(i)) + .3 * (a - .5), pick = fract(b + float(i) * .37);
+      slab(o, r, vec3(x - .28, 0., .55), vec3(x + .28, .14, 1.1), vec3(.40, .37, .32));
+      if (fract(c + float(i) * .53) < .72) figure(o, r, vec3(x, .14, .82), 1.76, pick);
+    }
+    float t = inT;
+    slab(o, r, vec3(W * .1, .42, 2.6), vec3(W * .52, 1.5, 3.0), vec3(.3));
+    if (inT < t) { vec3 q = o + r * inT; inC = clothes(vec2(q.x, 1.5 - q.y), seed + .3, far, vec3(.10)); }
+    slab(o, r, vec3(W * .62, 0., 2.4), vec3(W * .9, .78, 3.4), vec3(.44, .32, .20));
+    for (int i = 0; i < 3; i++) slab(o, r, vec3(W * .64 + .4 * float(i), .78, 2.6), vec3(W * .64 + .4 * float(i) + .28, .86 + .1 * fract(a * 7. + float(i) * .6), 3.1), .5 + .4 * cos(vec3(0., 1.7, 3.1) + float(i) * 2. + seed * 9.) * .5);
+    figure(o, r, vec3(W * b, 0., 4.2), 1.66, c);
+  } else if (kind == 11) {
+    // 창가 진열대와 가운데 진열대, 계산대
+    bool white = seed > .5;
+    vec3 stand = white ? vec3(.72, .74, .72) : vec3(.40, .28, .17);
+    for (int i = 0; i < 3; i++) {
+      float x = W * (.17 + .33 * float(i)), z = .7 + .5 * fract(a + float(i) * .5), high = white ? 1.15 : .55 + .5 * fract(b + float(i) * .41), t = inT;
+      slab(o, r, vec3(x - .5, 0., z), vec3(x + .5, high, z + .5), stand);
+      if (white && inT < t) { vec3 q = o + r * inT; if (q.y < 1.14) inC = goods(q.xy, .09, .28, far) * (.6 + .5 * q.y); }
+      if (!white) {
+        vec3 dye = fract(c * 5. + float(i) * .38) < .5 ? vec3(.34, .16, .08) : vec3(.12, .16, .19);
+        slab(o, r, vec3(x - .20, high, z + .14), vec3(x + .20, high + .27, z + .34), dye);
+        slab(o, r, vec3(x - .11, high + .27, z + .23), vec3(x - .09, high + .44, z + .25), dye * .6);
+        slab(o, r, vec3(x + .09, high + .27, z + .23), vec3(x + .11, high + .44, z + .25), dye * .6);
+        slab(o, r, vec3(x - .11, high + .42, z + .23), vec3(x + .11, high + .44, z + .25), dye * .6);
+      }
+    }
+    slab(o, r, vec3(W * .55, 0., 3.9), vec3(W * .95, 1.05, 4.5), stand * .9);
+    figure(o, r, vec3(W * .75, 0., 5.), 1.68, white ? .8 : a);
+    figure(o, r, vec3(W * b * .5, 0., 2.6), 1.7, c);
+` : ''}  } else if (kind == 8) {
     for (int i = 0; i < 4; i++) slab(o, r, vec3(float(i) * 2.3 + a, 0., 2.6), vec3(float(i) * 2.3 + a + 1.7, 1.15, 2.7), vec3(.30, .31, .32));
     figure(o, r, vec3(W * b, 0., 2.2), 1.7, c);
   } else if (kind == 4) {
@@ -210,5 +300,31 @@ vec3 interior(float style, vec2 at, float W, float H, vec3 ray, float seed, floa
   // 거리의 노출에서 방은 그늘까지 읽히고 등만 하얗게 넘친다
   inC *= mix(.45, 1.35, smoothstep(.02, .55, dot(inC, vec3(.33))));
   return inC * (.42 + .3 * smoothstep(.8, 2.5, max(inC.r, inC.g)));
+}
+`;
+/** 1층 점포와 로비에 쓴다. */
+export const INTERIOR_GLSL = source(true);
+/** 외벽의 창에 쓴다. 점포(식당, 옷 가게, 잡화점)를 빼지 않으면 벽을 그리는 시간이 프레임당 2ms 늘어난다. */
+export const ROOMS_GLSL = source(false);
+/** 위층 사무실. 여러 물건을 그리는 interior보다 훨씬 싸다. */
+export const OFFICE_GLSL = /* glsl */ `
+/** 창 너머의 방: 줄지어 켜진 천장등, 뒷벽, 책상 높이의 어두운 띠. at은 창 안의 자리(m), room은 방의 폭과 높이. */
+vec3 officeRoom(vec2 at, vec2 room, vec3 ray, float seed, vec3 lamp) {
+  float depth = mix(3.5, 9., fract(seed * 17.3));
+  vec3 r = ray / max(ray.z, .05);
+  float up = r.y > 0. ? (room.y - at.y) / max(r.y, 1e-3) : at.y / max(-r.y, 1e-3), t = min(up, depth);
+  vec3 hit = vec3(at + r.xy * t, t);
+  if (up < depth && r.y > 0.) {
+    // 천장등: 세입자마다 가로로 긴 등, 세로로 긴 등, 매입등, 천장 전체가 은은한 간접등 가운데 하나다
+    float style = fract(seed * 7.7), soft = clamp(t * .12, .05, .4), tube;
+    vec2 cell = style < .35 ? vec2(3.1, 1.9) : style < .6 ? vec2(1.7, 2.8) : vec2(1.6, 1.5), q = (fract(vec2(hit.x, hit.z) / cell + vec2(seed * 5.3, .5)) - .5) * cell;
+    if (style < .35) tube = smoothstep(.62 + soft * .3, .55, abs(q.x)) * smoothstep(.10 + soft * .3, .06, abs(q.y));
+    else if (style < .6) tube = smoothstep(.09 + soft * .3, .06, abs(q.x)) * smoothstep(.75 + soft * .3, .68, abs(q.y));
+    else if (style < .84) tube = .8 * smoothstep(.10 + soft * .3, .05, length(q));
+    else tube = .12;
+    return lamp * (.34 + 2.2 * tube);
+  }
+  float shelf = hash12(vec2(floor(hit.x / 1.3), floor(seed * 90.))), back = .35 + .4 * shelf * step(hit.y, 1.2 + 1.2 * shelf) + .25 * noise(vec2(hit.x * 1.7, seed * 20.));
+  return lamp * mix(.24, .62, back) * (up < depth ? .5 : mix(.45, 1., smoothstep(.7, 1.3, hit.y)));
 }
 `;

@@ -110,12 +110,16 @@ export function createAudio(): AudioControl & { update(): void; attach(game: Gam
       });
       events.on('countdown', ({ count }) => cues()?.countdown(count));
       events.on('collision', (collision) => cues()?.collision(state, collision));
+      events.on('wreck', ({ vehicle }) => {
+        // 상대 차는 앞서 온 collision의 거리에 따른 충돌음만 낸다.
+        if (vehicle === state.playerIndex) cues()?.wreck(state.vehicles[vehicle].model);
+      });
       events.on('lap', ({ vehicle, lap }) => {
         // 마지막 랩은 완주 신호가 대신한다.
         if (vehicle === state.playerIndex && lap < state.totalLaps) cues()?.lap();
       });
-      events.on('finish', ({ vehicle }) => {
-        if (vehicle === state.playerIndex) cues()?.finish();
+      events.on('finish', ({ vehicle, rank }) => {
+        if (vehicle === state.playerIndex) cues()?.finish(rank);
       });
       events.on('respawn', ({ vehicle }) => {
         if (vehicle === state.playerIndex) cues()?.respawn();

@@ -19,7 +19,7 @@ export function createUi(game: GameView, root: HTMLElement, audio: AudioControl)
   const updateMenu = createMenu(game, root, audio, direct);
   const updateHud = createHud(game, root, audio);
   const updatePanels = createPanels(game, root, audio);
-  bindKeys(game, audio);
+  bindKeys(game, root, audio);
   let shown = -1;
   let covered = false;
 
@@ -50,11 +50,16 @@ export function createUi(game: GameView, root: HTMLElement, audio: AudioControl)
 }
 
 /** P·Esc 일시정지, M 음소거, 결과 화면의 Enter 다시 시작. R은 playerInput이 처리한다. */
-function bindKeys({ state, commands }: GameView, audio: AudioControl): void {
+function bindKeys({ state, commands }: GameView, root: HTMLElement, audio: AudioControl): void {
   addEventListener('keydown', (event) => {
     const { code, repeat, target } = event;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const enter = code === 'Enter' || code === 'NumpadEnter';
+    // 핸드브레이크(Space)를 누른 채 완주하는 일이 흔하다. 결과표가 보이기 전에는 재시작시키지 않는다.
+    if ((enter || code === 'Space') && state.phase === 'finished' && root.querySelector('.result[data-wait]')) {
+      event.preventDefault();
+      return;
+    }
     // 주행 중 누르고 있던 키의 반복 입력이 새로 열린 화면의 버튼을 누르지 않게 한다.
     if (repeat) {
       if ((enter || code === 'Space') && (state.paused || state.phase === 'finished')) event.preventDefault();

@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import type { CourseData } from '../core/course';
+import { mood } from '../world/dusk';
 import { night, REFLECTED } from '../world/night';
 import { reflection } from '../world/wetGround';
 
 /** 화면보다 이만큼 넓게 그린다. 노면의 물결과 경사가 화면 바로 바깥의 것을 비출 수 있기 때문이다. */
 const MARGIN = 1.2;
-const WIDTH = 1152;
-const HEIGHT = 648;
+/** 반사 그림의 크기. 시부야는 군중과 가게가 많아 조금 작게 그린다. */
+const size = (): [number, number] => (mood.dusk ? [1088, 612] : [800, 450]);
 
 /** 앞쪽 노면의 접평면에 비친 거리를 축소 해상도로 그린다. 노면 셰이더가 이 그림을 거칠기만큼 흐려 쓴다. */
 export class GroundReflection {
-  readonly target = new THREE.WebGLRenderTarget(WIDTH, HEIGHT, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  readonly target = new THREE.WebGLRenderTarget(...size(), { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 });
   private readonly camera = new THREE.PerspectiveCamera();
   private readonly normal = new THREE.Vector3();
   private readonly point = new THREE.Vector3();

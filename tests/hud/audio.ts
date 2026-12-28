@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 import type { Page } from 'playwright-core';
 import { build, preview } from 'vite';
-import { launch, ROOT } from '../lib.ts';
+import { launch, ROOT, waitStartReady } from '../lib.ts';
 import { autopilot, phase, save } from './common.ts';
 
 // 갈래별 음량을 밖에서 읽을 수 있게 한 것만 다른 프로덕션 빌드(게임 소스는 그대로).
@@ -118,6 +118,7 @@ try {
   await measure(page, '메뉴 음소거(M)');
   await page.keyboard.press('KeyM');
 
+  await waitStartReady(page);
   await page.locator('.start').click();
   await measure(page, '카운트다운', 1500, 300);
   await phase(page, 'racing');

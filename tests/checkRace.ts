@@ -3,14 +3,14 @@
  *   npm run check:race -- [--vehicle <id>[,<id>]] [--concurrency 4] [--timeout 480] [--course shibuya|gwanghwamun]
  * 1) 메뉴에서 마우스·키보드로 차종·색 선택  2) 실제 키보드 이벤트로 가속·조향·제동  3) 메뉴 → 카운트다운 → 2랩 완주 → 결과 화면, 콘솔 오류 0건.
  * 3)의 자동 운전은 게임패드 입력 경로만 쓴다(raceDriver.ts).
- * 첫 차종에서는 코스 선택 → 읽는 중에 출발 → 코스 다시 고르기도 본다.
+ * 첫 차종에서는 코스 선택 → 읽는 중의 출발 누름 무시 → 코스 다시 고르기도 본다.
  *
  * UI에는 data-screen="menu"와 data-screen="result" 요소가 있어야 한다(docs/qa.md).
  */
 import { parseArgs } from 'node:util';
 import type { Browser, Locator, Page } from 'playwright-core';
 import { COURSE_IDS, type CourseId } from '../src/core/course.ts';
-import { courseOption, FAULT, launch, openPage, readCourse, requireGpu, serve, VEHICLES, waitForHook, writeResult } from './lib.ts';
+import { courseOption, FAULT, launch, openPage, readCourse, requireGpu, serve, VEHICLES, waitForHook, waitStartReady, writeResult } from './lib.ts';
 import { installPad, type Telemetry } from './raceDriver.ts';
 
 const { values } = parseArgs({
@@ -99,6 +99,7 @@ async function selection(page: Page, vehicle: string, check: (name: string, ok: 
   await page.keyboard.press('ArrowRight');
   const chosen = `${vehicle} ${colors[3]}`;
   await expect('방향키로 차종·색 선택', chosen);
+  await waitStartReady(page);
   await page.keyboard.press('Enter');
   await waitForPhase(page, 'countdown', 3000);
   await expect('고른 차로 출발', chosen, 'countdown');
@@ -110,7 +111,7 @@ async function selection(page: Page, vehicle: string, check: (name: string, ok: 
 
 type Report = (name: string, ok: boolean, detail: string) => void;
 
-/** 코스 선택 → 도시를 읽는 중에 차를 바꿔 출발 → 코스 다시 고르기. 코스 매개변수 없이 연다. */
+/** 코스 선택 → 도시를 읽는 중에 차를 바꾸고 출발을 눌러도 무시 → 다 읽은 뒤 출발 → 코스 다시 고르기. 코스 매개변수 없이 연다. */
 async function courseFlow(browser: Browser, url: string, vehicle: string, check: Report): Promise<string[]> {
   const { page, errors } = await openPage(browser, 1280, 720);
   const data: string[] = [];
@@ -161,16 +162,25 @@ async function courseFlow(browser: Browser, url: string, vehicle: string, check:
   const color = await menu.locator('input[name="color"]').nth(2).getAttribute('value');
   await menu.locator(`label:has(input[name="model"][value="${model}"])`).click();
   await menu.locator(`label:has(input[name="color"][value="${color}"])`).click();
-  await menu.locator('.start').click();
+  // 잠긴 버튼은 aria-disabled라 Playwright의 대기를 건너뛰고 누른다.
+  await menu.locator('.start').click({ force: true });
+  await menu.locator('.start').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
   await page.waitForTimeout(300);
   const waiting = await car();
-  check('읽는 중에 차를 바꾸고 출발을 누름',
-    waiting.phase === 'menu' && waiting.pending && waiting.progress < 1 && (await page.locator('[data-screen="loading"]').isVisible()),
+  check('읽는 중의 클릭·Enter·Space는 무시',
+    waiting.phase === 'menu' && !waiting.pending && waiting.progress < 1 && (await menu.locator('.start').getAttribute('aria-disabled')) === 'true',
     `phase=${waiting.phase} 출발 대기=${waiting.pending} 진행 ${(waiting.progress * 100).toFixed(0)}%`);
   release();
-  await waitForPhase(page, 'countdown', 120_000);
+  await waitStartReady(page);
+  await page.waitForTimeout(1000);
+  const opened = await car();
+  check('다 읽어도 저절로 출발하지 않음', opened.phase === 'menu' && !opened.pending, `phase=${opened.phase} 출발 대기=${opened.pending}`);
+  await menu.locator('.start').click();
+  await waitForPhase(page, 'countdown', 5000);
   const gone = await car();
-  check('읽은 뒤 고른 차로 저절로 출발', gone.car === `${model} ${color}`, `차 ${gone.car} (기대 ${model} ${color})`);
+  check('읽은 뒤 누르면 고른 차로 출발', gone.car === `${model} ${color}`, `차 ${gone.car} (기대 ${model} ${color})`);
 
   await page.keyboard.press('KeyP');
   await page.locator('[data-screen="pause"] [data-do="exit"]').click();

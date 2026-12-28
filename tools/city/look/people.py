@@ -37,7 +37,7 @@ PEOPLE = {
 WALKERS = ['man_jacket', 'man_coat', 'woman_coat', 'woman_skirt']
 # 우산을 쓰고 걷는 사람. 나머지는 두 팔을 흔든다.
 SHELTERED = {'man_coat', 'woman_coat'}
-IDLE = {'man_jacket': 'phone', 'man_coat': 'pocket', 'man_hood': 'talk', 'woman_coat': 'talk', 'woman_skirt': 'phone', 'woman_jacket': 'pocket'}
+IDLE = {'man_jacket': 'cheer', 'man_coat': 'pocket', 'man_hood': 'clap', 'woman_coat': 'talk', 'woman_skirt': 'phone', 'woman_jacket': 'film'}
 
 
 def body(kind):
@@ -245,6 +245,13 @@ STANDS = {
                'thighL': d(.1, -.1, -1), 'shinL': d(.05, .06, -1), 'thighR': d(-.03, .02, -1), 'shinR': d(-.01, .03, -1), 'head': d(.12, -.1, 1)},
     'talk': {'armL': d(.22, -.05, -1), 'foreL': d(.12, -.95, .1), 'handL': d(.25, -.9, .3), 'armR': d(-.12, .06, -1), 'foreR': d(.02, -.28, -1),
              'thighL': d(.04, .02, -1), 'shinL': d(.02, .05, -1), 'thighR': d(-.09, -.08, -1), 'shinR': d(-.04, .1, -1), 'head': d(-.1, -.12, 1)},
+    # 경주를 보는 사람: 한 팔을 들어 응원하고, 손뼉을 치고, 두 손으로 전화기를 들어 찍는다
+    'cheer': {'armR': d(-.55, -.22, .62), 'foreR': d(-.05, -.18, 1), 'handR': d(.05, -.2, 1), 'armL': d(.24, -.1, -1), 'foreL': d(-.1, -.95, .35), 'handL': d(-.1, -.8, .6),
+              'thighL': d(.12, -.04, -1), 'shinL': d(.06, .08, -1), 'thighR': d(-.1, .02, -1), 'shinR': d(-.05, .05, -1), 'head': d(.03, -.1, 1)},
+    'clap': {'armL': d(.16, -.32, -1), 'foreL': d(-.42, -.85, .42), 'handL': d(-.3, -.75, .55), 'armR': d(-.16, -.32, -1), 'foreR': d(.42, -.85, .30), 'handR': d(.3, -.8, .4),
+             'thighL': d(.07, .0, -1), 'shinL': d(.03, .05, -1), 'thighR': d(-.08, -.05, -1), 'shinR': d(-.03, .08, -1), 'head': d(-.04, -.08, 1)},
+    'film': {'armL': d(.16, -.72, -.62), 'foreL': d(-.58, -.62, .85), 'handL': d(-.2, -.35, .9), 'armR': d(-.16, -.72, -.62), 'foreR': d(.58, -.62, .85), 'handR': d(.2, -.35, .9),
+             'thighL': d(.08, -.05, -1), 'shinL': d(.04, .08, -1), 'thighR': d(-.06, .02, -1), 'shinR': d(-.02, .05, -1), 'head': d(0, -.06, 1)},
 }
 
 
@@ -266,6 +273,16 @@ def walk(t, sheltered):
 
 
 def add_prop(o, prop, wrist):
+    if prop == 'film':
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        layer = bm.loops.layers.float_color.get('Color')
+        made = bmesh.ops.create_cube(bm, size=1, matrix=Matrix.Translation(wrist + np.array([0, -.03, .05])) @ Matrix.Diagonal((.155, .010, .078, 1)))
+        for q in {q for v in made['verts'] for q in v.link_faces}:
+            for loop in q.loops:
+                loop[layer] = (0, 0, 0, .5)
+        bm.to_mesh(o.data)
+        bm.free()
     if prop not in ('briefcase', 'tote'):
         return
     sx, sy, sz = (.04, .17, .12) if prop == 'briefcase' else (.045, .14, .15)
@@ -309,6 +326,8 @@ for name, triangles in [(n, t) for n in PEOPLE for t in (3600, 900)]:
         o = finish(f'{name}_{stand}' + ('' if detailed else '_lod'), q, f, color, p, neck)
         side = names.index('handL' if stand == 'umbrella' else 'handR')
         add_prop(o, prop, q[w[:, side] > .8].mean(0))
+        if stand == 'idle' and IDLE[name] == 'film':
+            add_prop(o, 'film', q[(w[:, names.index('handL')] > .8) | (w[:, names.index('handR')] > .8)].mean(0))
         if stand == 'umbrella' and detailed:
             print('손', name, np.round(q[w[:, names.index('handR')] > .8].mean(0), 3))
         made.append(o)

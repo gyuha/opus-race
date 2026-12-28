@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { FINISH, FINISH_GLSL } from './finish';
-import { INTERIOR_GLSL } from './interior';
+import { OFFICE_GLSL, ROOMS_GLSL } from './interior';
 import { BAND, type Patch } from './night';
 
 /** 가로등과 하늘에서 온 옅은 빛. 투광등이 없는 벽도 색이 읽히게 한다. 높이 오를수록 어둡다. */
 export const CITY_GLOW = /* glsl */ `
-/** 해 진 하늘의 푸른 빛과 거리에서 되비친 따뜻한 빛. 거리의 빛은 1층 처마를 넘으면 급히 줄고, 서쪽을 보는 면은 남은 노을을 받는다. */
+/** 해 진 하늘의 푸른 빛과 거리에서 되비친 따뜻한 빛. 거리의 빛은 1층 처마를 넘으면 급히 줄지만 젖은 노면에서 되비친 몫이 위층까지 남고, 서쪽을 보는 면은 남은 노을을 받는다. */
 vec3 cityGlow(vec3 p, vec3 n) {
   float h = max(p.y - textureLod(uLightMap, (p.xz + n.xz * 2. - uLightRect.xy) * uLightRect.zw, 0.).a, 0.);
-  vec3 sky = mix(vec3(.05, .085, .16), vec3(.36, .33, .36), pow(clamp(.5 - .5 * n.x, 0., 1.), 2.)) * mix(.5, 1.15, n.y * .5 + .5);
-  return sky + vec3(1.5, .98, .55) * exp(-max(h - 3., 0.) / 3.2);
+  vec3 sky = mix(vec3(.15, .18, .24), vec3(.37, .35, .35), pow(clamp(.5 - .5 * n.x, 0., 1.), 2.)) * mix(.5, 1.15, n.y * .5 + .5);
+  return sky + vec3(1.5, .98, .55) * (exp(-max(h - 3., 0.) / 3.2) + .10 * exp(-h / 22.));
 }
 `;
 
@@ -58,17 +58,19 @@ const LOOKS = {
   media: { mode: 'curtain', wall: [0.46, 0.5, 0.49], grid: [1.7, 4.05, 0.95, 0.68], glass: [0.14, 0.19, 0.19, 0.42], base: [0.1, 0.13, 0.13, 17.5], lamp: [0.25, 0.3] },
   drum: { mode: 'curtain', wall: [0.4, 0.45, 0.44], grid: [1.4, 4.05, 0.95, 0.74], glass: [0.17, 0.215, 0.205, 0.5], base: [0.06, 0.09, 0.09, 18], lamp: [0.35, 0.3] },
   gwanghwamunBuilding: { mode: 'ribbon', wall: [0.52, 0.44, 0.34], grid: [3.4, 3.85, 0.97, 0.3], glass: [0.02, 0.024, 0.026, 0.3], base: [0.03, 0.035, 0.035, 9], lamp: [0.3, 0.3] },
+  travertine: { mode: 'ribbon', wall: [0.7, 0.58, 0.44], grid: [3.4, 3.85, 0.97, 0.3], glass: [0.02, 0.024, 0.026, 0.3], base: [0.03, 0.035, 0.035, 9], lamp: [0.3, 0.3] },
+  travertineTop: { mode: 'blank', wall: [0.7, 0.58, 0.44], grid: [3, 4, 0.5, 0.5], glass: [0.02, 0.02, 0.02, 0], base: [0.5, 0.5, 0.5, 0], lamp: [0.4, 0.2] },
   teal: { mode: 'curtain', wall: [0.1, 0.13, 0.13], grid: [1.7, 3.85, 0.95, 0.76], glass: [0.035, 0.075, 0.085, 0.32], base: [0.03, 0.03, 0.03, 0], lamp: [0.2, 0.1] },
   sand: { mode: 'blank', wall: [0.54, 0.46, 0.355], grid: [3, 4, 0.5, 0.5], glass: [0.02, 0.02, 0.02, 0], base: [0.5, 0.5, 0.5, 0], lamp: [0.4, 0.2] },
   hyundai: { mode: 'ribbon', wall: [0.13, 0.095, 0.072], grid: [2.6, 3.13, 0.97, 0.54], glass: [0.02, 0.022, 0.026, 0.36], base: [0.06, 0.05, 0.045, 7], lamp: [0.4, 0.4] },
   graphite: { mode: 'blank', wall: [0.15, 0.155, 0.17], grid: [3, 4, 0.5, 0.5], glass: [0.02, 0.02, 0.02, 0], base: [0.1, 0.1, 0.1, 0], lamp: [0.2, 0.2] },
-  council: { mode: 'punched', wall: [0.67, 0.62, 0.52], grid: [3.3, 4.6, 0.36, 0.7], glass: [0.012, 0.014, 0.018, 0.3], base: [0.31, 0.09, 0.06, 2], lamp: [0.5, 0.9, 0, 1] },
+  council: { mode: 'punched', wall: [0.67, 0.62, 0.52], grid: [3.3, 4.6, 0.36, 0.7], glass: [0.012, 0.014, 0.018, 0.3], base: [0.2, 0.085, 0.065, 2], lamp: [0.5, 0.45, 0, 1] },
   cream: { mode: 'blank', wall: [0.68, 0.615, 0.49], grid: [3, 4, 0.5, 0.5], glass: [0.02, 0.02, 0.02, 0], base: [0.6, 0.5, 0.4, 0], lamp: [0.6, 1, 0, 1] },
   slit: { mode: 'curtain', wall: [0.03, 0.03, 0.035], grid: [0.9, 4.4, 0.9, 0.8], glass: [0.02, 0.022, 0.027, 0.3], base: [0.02, 0.02, 0.02, 0], lamp: [0.6, 0] },
   black: { mode: 'blank', wall: [0.018, 0.018, 0.02], grid: [3, 4, 0.5, 0.5], glass: [0.02, 0.02, 0.02, 0], base: [0.02, 0.02, 0.02, 0], lamp: [0.3, 0.2] },
-  plinth: { mode: 'blank', wall: [0.31, 0.09, 0.06], grid: [3, 4, 0.5, 0.5], glass: [0.02, 0.02, 0.02, 0], base: [0.4, 0.1, 0.065, 0], lamp: [0.6, 0.7] },
+  plinth: { mode: 'blank', wall: [0.2, 0.085, 0.065], grid: [3, 4, 0.5, 0.5], glass: [0.02, 0.02, 0.02, 0], base: [0.4, 0.1, 0.065, 0], lamp: [0.6, 0.2] },
   koreana: { mode: 'blank', wall: [0.58, 0.6, 0.62], grid: [3, 4, 0.5, 0.5], glass: [0.02, 0.02, 0.02, 0], base: [0.35, 0.35, 0.36, 9], lamp: [0.2, 0.7] },
-  navy: { mode: 'curtain', wall: [0.11, 0.13, 0.16], grid: [1.7, 3.55, 0.95, 0.76], glass: [0.028, 0.042, 0.065, 0.42], base: [0.02, 0.02, 0.02, 0], lamp: [0.4, 0.1] },
+  anguk: { mode: 'curtain', wall: [0.16, 0.18, 0.2], grid: [1.35, 1.8, 0.94, 0.94], glass: [0.028, 0.045, 0.07, 0.1], base: [0.02, 0.02, 0.02, 0], lamp: [0.4, 0.1] },
   dtower: { mode: 'ribbon', wall: [0.25, 0.11, 0.065], grid: [3.4, 4.1, 0.92, 0.52], glass: [0.02, 0.022, 0.024, 0.6], base: [0.05, 0.04, 0.035, 5], lamp: [0.6, 0.7] },
   holesDark: { mode: 'punched', wall: [0.095, 0.08, 0.072], grid: [1.8, 2.05, 0.5, 0.5], glass: [0.03, 0.034, 0.04, 0.36], base: [0.05, 0.05, 0.05, 0], lamp: [0.35, 0.1] },
   holesCopper: { mode: 'punched', wall: [0.52, 0.3, 0.175], grid: [1.8, 2.05, 0.5, 0.5], glass: [0.016, 0.016, 0.018, 0.36], base: [0.05, 0.05, 0.05, 0], lamp: [0.35, 0.1] },
@@ -82,12 +84,13 @@ const LOOKS = {
   plaza: { mode: 'hive', wall: [0.42, 0.35, 0.27], grid: [3.7, 3.3, 0.4, 0.46], glass: [0.05, 0.06, 0.075, 0.42], base: [0.03, 0.06, 0.035, 0], lamp: [0.85, 0.1] },
   cocoa: { mode: 'ribs', wall: [0.062, 0.038, 0.034], grid: [0.9, 4, 0.5, 0], glass: [0.02, 0.02, 0.02, 0], base: [0.05, 0.03, 0.03, 0], lamp: [0.4, 0.3] },
   tan: { mode: 'blank', wall: [0.33, 0.265, 0.205], grid: [3, 4, 0.5, 0.5], glass: [0.02, 0.02, 0.02, 0], base: [0.3, 0.2, 0.1, 0], lamp: [0.6, 0.1] },
-  moss: { mode: 'ribbon', wall: [0.03, 0.085, 0.045], grid: [5.5, 4.2, 0.97, 0.5], glass: [0.03, 0.026, 0.02, 0.7], base: [0.03, 0.03, 0.028, 4.4], lamp: [0.85, 0.5] },
-  net: { mode: 'cells', wall: [0.6, 0.55, 0.48], grid: [2.6, 3.8, 0.5, 0.5], glass: [0.03, 0.03, 0.034, 0.5], base: [0.05, 0.05, 0.05, 0], lamp: [0.8, 0.6] },
-  centro: { mode: 'stagger', wall: [0.18, 0.185, 0.21], grid: [1.75, 4.15, 0.6, 0.82], glass: [0.14, 0.185, 0.23, 0.16], base: [0.1, 0.1, 0.1, 0], lamp: [0.2, 0.2] },
-  cage: { mode: 'stagger', wall: [0.18, 0.185, 0.21], grid: [1.75, 4.15, 0.6, 0.82], glass: [0.012, 0.018, 0.035, 0], base: [0.1, 0.1, 0.1, 0], lamp: [0.2, 0] },
+  moss: { mode: 'punched', wall: [0.05, 0.12, 0.07], grid: [2.75, 4.2, 0.8, 0.56], glass: [0.03, 0.026, 0.02, 0.2], base: [0.03, 0.03, 0.028, 4.4], lamp: [0.85, 0.5] },
+  net: { mode: 'cells', wall: [0.6, 0.57, 0.52], grid: [0.9, 3.8, 0.5, 0.5], glass: [0.03, 0.03, 0.034, 0.5], base: [0.05, 0.05, 0.05, 0], lamp: [0.8, 0.6] },
+  centro: { mode: 'stagger', wall: [0.34, 0.34, 0.37], grid: [1.75, 4.15, 0.5, 0.7], glass: [0.03, 0.045, 0.065, 0.16], base: [0.1, 0.1, 0.1, 0], lamp: [0.2, 0.2] },
+  cage: { mode: 'stagger', wall: [0.34, 0.34, 0.37], grid: [1.75, 4.15, 0.5, 0.7], glass: [0.012, 0.018, 0.035, 0], base: [0.1, 0.1, 0.1, 0], lamp: [0.2, 0] },
   centroStone: { mode: 'punched', wall: [0.27, 0.205, 0.175], grid: [5, 4.6, 0.72, 0.66], glass: [0.03, 0.045, 0.05, 0.5], base: [0.03, 0.028, 0.028, 5.6], lamp: [0.6, 0.6] },
   lotteStore: { mode: 'blank', wall: [0.66, 0.62, 0.55], grid: [3, 4, 0.5, 0.5], glass: [0.02, 0.02, 0.02, 0], base: [0.42, 0.38, 0.32, 9], lamp: [0.7, 2.4] },
+  lotteGlass: { mode: 'curtain', wall: [0.4, 0.37, 0.31], grid: [1.5, 4.05, 0.95, 0.76], glass: [0.12, 0.11, 0.08, 0.8], base: [0.06, 0.06, 0.05, 0], lamp: [0.95, 0.1] },
   lotteHotel: { mode: 'ribs', wall: [0.72, 0.71, 0.69], grid: [1.9, 3.75, 0.62, 0.6], glass: [0.014, 0.014, 0.018, 0.14], base: [0.05, 0.05, 0.05, 0], lamp: [0.75, 0.2] },
   forecourt: { mode: 'ribbon', wall: [0.27, 0.15, 0.095], grid: [4, 4.4, 0.96, 0.3], glass: [0.03, 0.025, 0.02, 0.6], base: [0.24, 0.13, 0.085, 5], lamp: [0.95, 1.6] },
   redStone: { mode: 'punched', wall: [0.36, 0.15, 0.085], grid: [3.25, 3.75, 0.5, 0.48], glass: [0.018, 0.022, 0.028, 0.34], base: [0.22, 0.095, 0.055, 6], lamp: [0.45, 0.8] },
@@ -110,7 +113,7 @@ const LOOKS = {
   twintree: { mode: 'fins', wall: [0.2, 0.26, 0.34], grid: [2.6, 3.75, 1, 0.84], glass: [0.022, 0.06, 0.12, 0.42], base: [0.05, 0.06, 0.07, 6], lamp: [0.35, 0.3] },
   kTwin: { mode: 'ribs', wall: [0.42, 0.46, 0.5], grid: [2.1, 3.9, 0.84, 0.9], glass: [0.025, 0.05, 0.085, 0.36], base: [0.05, 0.08, 0.08, 9], lamp: [0.25, 0.2] },
   kto: { mode: 'punched', wall: [0.74, 0.735, 0.72], grid: [3.3, 3.75, 0.6, 0.48], glass: [0.022, 0.026, 0.032, 0.38], base: [0.09, 0.09, 0.09, 6.5], lamp: [0.3, 0.7] },
-  president: { mode: 'punched', wall: [0.36, 0.17, 0.11], grid: [1.75, 3, 0.8, 0.5], glass: [0.035, 0.04, 0.046, 0.42], base: [0.03, 0.03, 0.032, 0], lamp: [0.8, 0] },
+  president: { mode: 'punched', wall: [0.46, 0.21, 0.14], grid: [3.5, 3, 0.8, 0.5], glass: [0.035, 0.04, 0.046, 0.42], base: [0.03, 0.03, 0.032, 0], lamp: [0.8, 0] },
   presidentTop: { mode: 'ribs', wall: [0.6, 0.59, 0.56], grid: [3.5, 3.2, 0.8, 0.8], glass: [0.05, 0.06, 0.07, 0.7], base: [0.03, 0.03, 0.03, 0], lamp: [0.7, 0] },
   screen: { mode: 'stagger', wall: [0.5, 0.36, 0.23], grid: [1.15, 1, 0.56, 0.56], glass: [0.05, 0.03, 0.02, 0], base: [0.03, 0.03, 0.03, 0], lamp: [0.9, 0.8] },
   kookje: { mode: 'ribbon', wall: [0.5, 0.38, 0.27], grid: [3, 3.8, 0.97, 0.72], glass: [0.04, 0.03, 0.022, 0.36], base: [0.12, 0.09, 0.07, 6], lamp: [0.5, 0.5] },
@@ -139,7 +142,8 @@ const LOOKS = {
   buff: { mode: 'punched', wall: [0.5, 0.41, 0.3], grid: [3.4, 3.8, 0.66, 0.56], glass: [0.016, 0.02, 0.026, 0.3], base: [0.34, 0.3, 0.25, 8], lamp: [0.15, 0.6] },
   // 광교의 은행 저층부, 푸른 반사 유리, 회백색 불투명 유리, 세로 유리 띠, 아치 건물의 유리와 핀 상자, 흰 상자
   gwanggyo: { mode: 'ribs', wall: [0.66, 0.65, 0.62], grid: [2.1, 6.6, 0.72, 0.86], glass: [0.03, 0.045, 0.05, 0.4], base: [0.03, 0.035, 0.04, 4.7], lamp: [0.2, 0.7, 0, 1] },
-  reflect: { mode: 'curtain', wall: [0.08, 0.14, 0.22], grid: [1.9, 3.7, 0.95, 0.8], glass: [0.035, 0.11, 0.21, -0.07], base: [0.03, 0.04, 0.06, 0], lamp: [0.15, 0.1] },
+  rust: { mode: 'blank', wall: [0.19, 0.068, 0.045], grid: [3, 4, 0.5, 0.5], glass: [0.02, 0.02, 0.02, 0], base: [0.19, 0.068, 0.045, 0], lamp: [0.9, 0.7, 0, 1] },
+  reflect: { mode: 'curtain', wall: [0.08, 0.14, 0.22], grid: [1.9, 3.43, 0.95, 0.8], glass: [0.035, 0.11, 0.21, -0.07], base: [0.03, 0.04, 0.06, 0], lamp: [0.15, 0.1] },
   frost: { mode: 'curtain', wall: [0.5, 0.515, 0.53], grid: [1.5, 3.2, 0.97, 0.1], glass: [0.24, 0.25, 0.262, 0.05], base: [0.05, 0.05, 0.05, 0], lamp: [0.2, 0.2] },
   scGlass: { mode: 'curtain', wall: [0.03, 0.08, 0.09], grid: [2.3, 3.8, 0.97, 0.88], glass: [0.02, 0.12, 0.14, 0.2], base: [0.03, 0.03, 0.03, 0], lamp: [0.25, 0.1] },
   archGlass: { mode: 'curtain', wall: [0.4, 0.42, 0.44], grid: [1.5, 4.1, 0.95, 0.84], glass: [0.06, 0.11, 0.17, 0.42], base: [0.3, 0.3, 0.3, 5], lamp: [0.45, 0.5] },
@@ -147,7 +151,7 @@ const LOOKS = {
   whiteBox: { mode: 'blank', wall: [0.62, 0.61, 0.59], grid: [3, 4, 0.5, 0.5], glass: [0.02, 0.02, 0.02, 0], base: [0.1, 0.1, 0.1, 4.4], lamp: [0.3, 0.8] },
   // ── 나머지 건물 ──
   basalt: { mode: 'punched', wall: [0.19, 0.195, 0.2], grid: [3.3, 3.1, 0.64, 0.6], glass: [0.045, 0.065, 0.085, 0.34], base: [0.05, 0.05, 0.055, 7], lamp: [0.3, 0.3] },
-  blueBands: { mode: 'ribbon', wall: [0.045, 0.06, 0.085], grid: [2.4, 3.85, 0.97, 0.6], glass: [0.04, 0.15, 0.3, 0.2], base: [0.05, 0.05, 0.05, 0], lamp: [0.25, 0.1] },
+  blueBands: { mode: 'ribbon', wall: [0.06, 0.1, 0.15], grid: [2.4, 3.85, 0.97, 0.78], glass: [0.045, 0.16, 0.31, 0.2], base: [0.05, 0.05, 0.05, 0], lamp: [0.25, 0.1] },
   koreanaGlass: { mode: 'curtain', wall: [0.36, 0.385, 0.41], grid: [1.5, 3.4, 0.95, 0.56], glass: [0.1, 0.13, 0.165, 0.12], base: [0.05, 0.05, 0.05, 0], lamp: [0.2, 0.2] },
   skyrexBase: { mode: 'punched', wall: [0.43, 0.39, 0.345], grid: [4.4, 3.4, 0.84, 0.72], glass: [0.035, 0.085, 0.135, 0.4], base: [0.3, 0.27, 0.24, 4.2], lamp: [0.5, 0.2] },
   granite: { mode: 'punched', wall: [0.43, 0.41, 0.385], grid: [3.0, 3.7, 0.56, 0.56], glass: [0.018, 0.022, 0.028, 0.3], base: [0.26, 0.25, 0.24, 5.5], lamp: [0.3, 0.5] },
@@ -162,13 +166,13 @@ const LOOKS = {
 const NAMED: Record<string, keyof typeof LOOKS> = {
   osm_way_141957172: 'kyobo', osm_way_141957176: 'ktWest', osm_way_525629947: 'ktEast', osm_way_196076051: 'complex', osm_way_196076050: 'annex',
   osm_way_141957171: 'museum', osm_way_1215689839: 'museum', osm_way_196079106: 'embassy', osm_way_223158436: 'arts', osm_way_223158439: 'arts', osm_way_543729862: 'arts',
-  osm_way_223166193: 'media', osm_way_141779172: 'ilmin', osm_way_141957147: 'post', osm_way_142096705: 'gwanghwamunBuilding', osm_way_142096702: 'basalt',
+  osm_way_223166193: 'media', osm_way_141779172: 'ilmin', osm_way_141957147: 'post', osm_way_142096705: 'travertine', osm_way_142096702: 'basalt',
   osm_way_377289798: 'koreana', osm_way_223418692: 'council', osm_way_537163288: 'hotel', osm_way_506252766: 'dtower', osm_way_233593643: 'lemeilleur', osm_way_141957173: 'seorin',
   osm_way_233593617: 'press', osm_way_332565592: 'sfc', osm_way_1215689859: 'sfcWing', osm_way_1215689858: 'sfcWing', osm_way_332565595: 'arcade', osm_way_332565598: 'arcade',
   osm_way_233593619: 'plaza', osm_way_233593641: 'blueGlass', osm_way_233593622: 'hanwha', osm_way_233593644: 'president', osm_way_233593627: 'oliveGrid', osm_way_233593640: 'curvedDark',
   osm_way_233593626: 'blueGlass', osm_way_196077510: 'terracotta', osm_relation_18709268: 'grand',
   // 율곡로·우정국로·종각·을지로입구 둘레의 큰 건물
-  osm_way_446597148: 'twintree', osm_way_446597149: 'twintree', osm_way_560045906: 'navy', osm_way_355644303: 'dongduk', osm_way_840120858: 'centro', osm_way_840120859: 'centro',
+  osm_way_446597148: 'twintree', osm_way_446597149: 'twintree', osm_way_560045906: 'anguk', osm_way_355644303: 'dongduk', osm_way_840120858: 'centro', osm_way_840120859: 'centro',
   // 도로명 주소가 사진 자료와 맞은 건물
   osm_way_400821755: 'forecourt', osm_way_142096704: 'imCenter', osm_way_431428106: 'donga', osm_way_431428105: 'greyStone', osm_way_518561379: 'greyStone', osm_way_233593620: 'samsungFire', osm_way_233593621: 'rosyBand',
   osm_way_506246962: 'daeil', osm_way_355849661: 'kyowon', osm_way_554305325: 'kTwin', osm_way_223158453: 'kTwin', osm_way_256815224: 'kto', osm_way_431428104: 'kookje', osm_way_492414693: 'tileWhite',
@@ -192,7 +196,7 @@ export function seoulLook(id: string, usage: string, height: number, seed: numbe
 /** 마감재. 적지 않은 것은 유리와 금속 외벽이 금속판, 이음매 없는 벽이 미장, 나머지는 버너구이 화강석이다. */
 const FINISHES: Partial<Record<keyof typeof LOOKS, keyof typeof FINISH>> = {
   kyobo: 'brick', brick: 'brick', redBrick: 'brick', terracotta: 'brick', tile: 'brick', tileWhite: 'brick', tileBands: 'brick', rosyBand: 'brick', president: 'brick', dtower: 'brick',
-  hyundai: 'honed', gwanghwamunBuilding: 'honed', sfc: 'honed', sfcWing: 'honed', sfcStone: 'honed', redStone: 'honed', black: 'honed', centroStone: 'honed', scStone: 'honed', slate: 'honed', rose: 'honed', kookje: 'honed',
+  hyundai: 'honed', gwanghwamunBuilding: 'honed', travertine: 'honed', sfc: 'honed', sfcWing: 'honed', sfcStone: 'honed', redStone: 'honed', black: 'honed', centroStone: 'honed', scStone: 'honed', slate: 'honed', rose: 'honed', kookje: 'honed',
   embassy: 'concrete', kto: 'concrete', oliveGrid: 'concrete', beige: 'concrete', daeil: 'concrete',
   basalt: 'metal', graphite: 'metal', seorin: 'metal', semicolon: 'metal', samsungFire: 'metal', kTwin: 'metal', koreana: 'metal', skyrex: 'metal', skyrexBase: 'metal', hanwha: 'metal', palace: 'render',
 };
@@ -219,22 +223,9 @@ export const SEOUL_FACADE: Pick<Patch, 'key' | 'fragmentHead' | 'surface' | 'lig
     flat varying vec4 vStyle;
     ${BAND}
     ${CITY_GLOW}
-    ${INTERIOR_GLSL}
+    ${ROOMS_GLSL}
     ${FINISH_GLSL}
-    /** 창 너머의 방: 줄지어 켜진 천장등, 뒷벽, 책상 높이의 어두운 띠. at은 창 안의 자리(m), room은 방의 폭과 높이. */
-    vec3 officeRoom(vec2 at, vec2 room, vec3 ray, float seed, vec3 lamp) {
-      float depth = 6.5;
-      vec3 r = ray / max(ray.z, .05);
-      float up = r.y > 0. ? (room.y - at.y) / max(r.y, 1e-3) : at.y / max(-r.y, 1e-3), t = min(up, depth);
-      vec3 hit = vec3(at + r.xy * t, t);
-      if (up < depth && r.y > 0.) {
-        vec2 q = vec2(fract(hit.x / 2.4 + seed) - .5, fract(hit.z / 2.2) - .5);
-        float soft = clamp(t * .12, .05, .4);
-        return lamp * (.42 + 2.2 * smoothstep(.12 + soft * .3, .08, abs(q.x)) * smoothstep(.42, .36, abs(q.y)));
-      }
-      float shelf = hash12(vec2(floor(hit.x / 1.3), floor(seed * 90.))), back = .35 + .4 * shelf * step(hit.y, 1.2 + 1.2 * shelf) + .25 * noise(vec2(hit.x * 1.7, seed * 20.));
-      return lamp * mix(.24, .62, back) * (up < depth ? .5 : mix(.45, 1., smoothstep(.7, 1.3, hit.y)));
-    }`,
+    ${OFFICE_GLSL}`,
   surface: /* glsl */ `
     vec3 N = normalize(vNightNormal), T = normalize(vec3(N.z, 0., -N.x));
     int look = int(vStyle.x + .5);
@@ -306,7 +297,7 @@ export const SEOUL_FACADE: Pick<Patch, 'key' | 'fragmentHead' | 'surface' | 'lig
     }
     // 크기가 다른 둥근 구멍이 뚫린 그물
     if (mode > 6.5 && mode < 7.5) {
-      vec2 g = vec2(u / grid.x, v / 1.9); g.x += .5 * mod(floor(g.y), 2.);
+      vec2 g = vec2(u, v) / grid.x; g.x += .5 * mod(floor(g.y), 2.);
       vec2 r = hash32(vec2(floor(g))).xy, d = (fract(g) - .5 - (r - .5) * .12) / vec2(.24 + .34 * r.x, .22 + .34 * r.y);
       float hole = smoothstep(1.08, .95, length(d));
       paint = mix(paint, pane.rgb, hole); trimHole = hole;
@@ -370,9 +361,13 @@ export const SEOUL_FACADE: Pick<Patch, 'key' | 'fragmentHead' | 'surface' | 'lig
       // 한 칸 폭으로 켜져 있는 계단실
       bool stairs = !named && lobby <= 0. && !mezzanine && fract(seed * 61.) < .4 && abs(column - floor(bays * mix(.15, .85, fract(seed * 5.)))) < .5;
       if (stairs) on = true;
-      vec3 light = mix(vec3(.86, .94, 1.), vec3(1., .74, .46), clamp(lamp.x + (lobby > 0. ? .35 : 0.) + (cell.y - .5) * .3 + (row.z - .5) * .5, 0., 1.));
+      // 세입자마다 등의 색과 밝기가 다르다. 불 켜진 곳의 셋 가운데 하나는 비상등이나 안쪽 방의 빛만 남았다
+      vec3 tenant = hash32(vec2(suite * 3.1 + seed * 131., level * 5.3 + 2.));
+      float power = lobby > 0. || mezzanine ? 1. : tenant.x < .34 ? mix(.07, .24, tenant.x / .34) : mix(.38, 1.25, pow((tenant.x - .34) / .66, 1.6));
+      float tint = clamp(lamp.x * .6 + (lobby > 0. ? .45 : 0.) + (tenant.y - .32) * 1.15 + (cell.y - .5) * .12, 0., 1.);
+      vec3 light = tint < .5 ? mix(vec3(.74, .88, 1.10), vec3(1., .95, .86), tint * 2.) : mix(vec3(1., .95, .86), vec3(1.05, .68, .36), tint * 2. - 1.);
       vec2 room = vec2(bay, grid.y);
-      vec3 inside = officeRoom(vec2(x + mod(column, 4.) * bay, y), room, ray, fract(row.y + suite * .37), light);
+      vec3 inside = officeRoom(vec2(x + mod(column, 4.) * bay, y), room, ray, fract(tenant.z + suite * .37), light);
       if (lobby > 0.) {
         // 로비: 돌벽, 나무벽, 라운지. 건물마다 하나다
         float kind = fract(seed * 13.) < .45 ? 20. : fract(seed * 13.) < .8 ? 25. : 26.;
@@ -388,20 +383,29 @@ export const SEOUL_FACADE: Pick<Patch, 'key' | 'fragmentHead' | 'surface' | 'lig
       }
       if (mode > 9.5 && lobby <= 0. && !mezzanine) inside = light * .75 * band(y, head - .62, head - .12, fw.y) + inside * .06;   // 핀 사이로는 층마다 천장의 가는 띠만 샌다
       float frame = lobby > 0. || mezzanine || mode > 9.5 ? 0. : max(1. - band(x, side + .05, bay - side - .05, fw.x), grid.x > 2. && lamp.z <= 0. ? band(x, bay * .5 - .03, bay * .5 + .03, fw.x) : 0.);
-      nightGlow = mix(nightGlow, inside * (on ? lobby > 0. ? .95 : mix(.6, 1.15, cell.y) * mix(.55, 1.3, row.y) : .012) * (1. - .9 * frame), glass);
-      diffuseColor.rgb = mix(paint, mix(pane.rgb, body.rgb * .5, frame), glass);
+      nightGlow = mix(nightGlow, inside * (on ? lobby > 0. ? .95 : mix(.85, 1.1, cell.y) * power : .012) * (1. - .9 * frame), glass);
+      // 꺼진 창에도 블라인드가 걸려 있다. 창마다 네모나고 내린 길이만 다르다
+      float shade = lobby > 0. || on ? 0. : step(head - (head - sill) * (cell.x < .30 ? 1. : cell.x < .62 ? fract(cell.x * 13.) * .7 : 0.), y);
+      diffuseColor.rgb = mix(paint, mix(pane.rgb + vec3(.055, .053, .048) * shade, body.rgb * .5, frame), glass);
       nightRoughness = mix(nightRoughness, .08, glass * (1. - frame));
-      // 유리에 비친 저녁: 맞은편 건물의 윤곽(드문드문 켜진 창) 위로 하늘이 보인다. 판마다 조금씩 기울고 가운데가 배불러 상이 어긋나고 굽는다.
-      vec2 belly = lobby > 0. ? vec2(0.) : vec2(x / bay - .5, y / grid.y - .5) * .020 + (vec2(noise(vec2(u, v) * .9), noise(vec2(v, u) * .9 + 9.)) - .5) * .012;
-      vec3 away = reflect(view, normalize(N + (cell - .5) * vec3(.030, .046, .030) + T * belly.x + vec3(0., belly.y, 0.)));
-      vec2 flat_ = normalize(away.xz + 1e-5);
+      // 벽 두께: 유리는 벽면에서 안으로 물러나 있어, 비스듬히 보면 창틀의 옆면이 유리를 가린다
+      if ((mode < .5 || mode > 2.5 && mode < 3.5 || mode > 8.5 && mode < 9.5) && lobby <= 0. && !mezzanine) {
+        vec2 deep = vec2(x, y) + ray.xy / max(ray.z, .12) * .34;
+        float reveal = glass * (1. - band(deep.x, side, bay - side, fw.x) * band(deep.y, sill, head, fw.y)) * clamp(1.5 - max(fw.x, fw.y) * 2.5, 0., 1.);
+        diffuseColor.rgb = mix(diffuseColor.rgb, body.rgb * (deep.y > head ? .30 : deep.y < sill ? 1.15 : .62), reveal);
+        nightGlow = mix(nightGlow, on ? light * body.rgb * .30 * power : vec3(0.), reveal);
+        nightRoughness = mix(nightRoughness, .8, reveal);
+        glass *= 1. - reveal;
+      }
+      // 유리에 비친 저녁: 하늘의 그러데이션과 맞은편 건물의 곧고 흐린 윤곽. 판마다 아주 조금 기울어 상이 살짝 어긋난다
+      vec3 away = reflect(view, normalize(N + (cell - .5) * vec3(.012, .020, .012)));
       vec3 across = vNightPosition + away * (38. / max(length(away.xz), .05));
-      float block = dot(across.xz, vec2(-N.z, N.x)), id = floor(block / 23.), roof = 9. + 44. * hash12(vec2(id, floor(seed * 7.)));
-      float soft_ = max(fwidth(across.y), .05), hidden = smoothstep(roof + soft_, roof - soft_, across.y);
-      vec2 pick_ = across.xy / vec2(3., 3.6); pick_.x = block / 3.;
-      vec3 other = vec3(.012, .017, .028) + vec3(.5, .44, .34) * step(.74, hash12(floor(pick_) + 3.)) * step(.3, fract(pick_.y)) * clamp(1.3 - soft_, 0., 1.);
+      float block = dot(across.xz, vec2(-N.z, N.x)) / 23., id = floor(block), here = fract(block), soft_ = max(fwidth(across.y), .6), side_ = max(fwidth(block), .02);
+      float roof = mix(9. + 44. * hash12(vec2(id, floor(seed * 7.))), 9. + 44. * hash12(vec2(id + 1., floor(seed * 7.))), smoothstep(1. - side_, 1., here));
+      float hidden = smoothstep(roof + soft_, roof - soft_, across.y);
+      vec3 other = mix(vec3(.030, .036, .050), vec3(.012, .017, .028), clamp(across.y / 30., 0., 1.));
       float fresnel = (mode > 1.5 && mode < 2.5 || mode > 9.5 ? .26 : .12) + .74 * pow(1. - max(-dot(view, N), 0.), 5.);
-      if (lobby <= 0.) nightGlow += mix(duskSky(away), other, hidden) * fresnel * glass * (1. - frame);
+      if (lobby <= 0.) nightGlow += mix(skyLight(away), other, hidden) * fresnel * glass * (1. - frame) * (1. - .6 * shade);
     }`,
   light: 'reflectedLight.indirectDiffuse *= .5; reflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseColor) * cityGlow(vNightPosition, nightNormal);', // 환경맵은 길 한가운데에서 구워, 좁은 거리의 벽이 보는 하늘보다 밝다
 };

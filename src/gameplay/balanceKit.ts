@@ -18,15 +18,20 @@ const EXPERT: DriverSkill = { corner: 0.86, brake: 0.76, throttle: 1, reaction: 
 /** 보통 실력(자동 운전)이나 숙련된 플레이어가 완주한 순위를 시드별로 모은다. */
 function playerRanks(id: CourseId, model: VehicleModelId, expert: boolean): number[] {
   const course = JSON.parse(files[fileOf(id)]) as CourseData;
+  let wrecks = 0;
   // 광화문은 8판으로는 순위의 우연한 치우침이 기준을 넘나들어 두 배로 돌린다.
-  return Array.from({ length: id === 'gwanghwamun' ? 16 : 8 }, (_, i) => {
+  const ranks = Array.from({ length: id === 'gwanghwamun' ? 16 : 8 }, (_, i) => {
     const track = new Track(course);
     const playerInput = expert ? createDriver(track, new RacingLine(track), VEHICLE_SPECS[model], EXPERT) : null;
-    const { race, commands } = createHarness(course, { seed: i + 1, model, playerInput });
+    const { race, commands, events } = createHarness(course, { seed: i + 1, model, playerInput });
+    events.on('wreck', () => wrecks++);
     commands.emit('start');
     while (race.state.phase !== 'finished' && race.state.time < 400) race.step();
     return race.state.vehicles[race.state.playerIndex].rank;
   });
+  // 정상 운전과 상대는 거의 리타이어하지 않는다. 여섯 대를 모두 센다. 뒤차에 밀려 벽에 눌리는 일이 드물게 있다(240판에 3번).
+  expect(wrecks).toBeLessThanOrEqual(1);
+  return ranks;
 }
 
 export function testAverage(id: CourseId, model: VehicleModelId): void {

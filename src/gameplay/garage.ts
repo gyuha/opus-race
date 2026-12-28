@@ -12,9 +12,14 @@ export interface GarageOptions<T extends Body> {
   load(model: VehicleModelId): Promise<T>;
   show(body: T): void;
   hide(body: T): void;
-  /** 지금 필요한 차를 읽지 못했다. */
+  /** 지금 필요한 차를 여러 번 다시 읽어도 읽지 못했다. */
   fail(error: unknown): void;
 }
+
+/** 요청 하나가 잠깐 끊겼다고 게임 전체가 실패하지 않도록, 이만큼 읽어 보고 포기한다. */
+const ATTEMPTS = 3;
+/** 다시 읽기 전에 쉬는 시간(ms). */
+const RETRY_DELAY = 1000;
 
 /**
  * 필요한 차만 한 대씩 읽어 차 번호에 배정한다. 필요한 차가 준비될 때까지는 그 번호의 앞 차를 그대로 둔다.
@@ -26,6 +31,8 @@ export class Garage<T extends Body> {
   private readonly options: GarageOptions<T>;
   private readonly idle: { model: VehicleModelId; body: T }[] = [];
   private loading = false;
+  /** 필요한 차를 연달아 읽지 못한 횟수. */
+  private failures = 0;
   private waiting: { count: number; resolve(): void }[] = [];
 
   constructor(options: GarageOptions<T>) {
@@ -83,10 +90,15 @@ export class Garage<T extends Body> {
     this.loading = true;
     try {
       this.idle.push({ model, body: await this.options.load(model) });
+      this.failures = 0;
     } catch (error) {
       if (this.options.cars.some((car, i) => car.model === model && this.shown[i]?.model !== model)) {
-        this.options.fail(error);
-        return;
+        if (++this.failures === ATTEMPTS) {
+          this.failures = 0;
+          this.options.fail(error);
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY));
       }
     } finally {
       this.loading = false;

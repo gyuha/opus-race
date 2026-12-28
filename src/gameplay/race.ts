@@ -6,7 +6,8 @@ import { FIXED_DT } from '../core/loop';
 import type { MutableRaceState, MutableVehicleState, RacePhase, VehicleSelection } from '../core/race';
 import { createRng, type Rng } from '../core/rng';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
-import { poseOf, separateCars } from '../physics/carCollision';
+import { boxOverlap, poseOf, separateCars } from '../physics/carCollision';
+import type { Impact } from '../physics/collision';
 import type { Track } from '../physics/track';
 import { placeOnGround, stepVehicle } from '../physics/vehiclePhysics';
 import { createDriver } from './driver';
@@ -29,6 +30,21 @@ const WRONG_WAY_LIMIT = 6;
 /** 복귀하면 지금 위치보다 이만큼 뒤에서(m), 이만큼 멈춰 있다가(초) 출발한다. */
 export const RESPAWN_SETBACK = 6;
 export const RESPAWN_HOLD = 2;
+/** 최근에 벽을 누른 양(Entry.wallLoad, m/s)이 이보다 크면 일시 리타이어한다. 한 번에 세게 박아도, 벽에 기대어 돌아도 넘는다. */
+export const WRECK_LOAD = 8;
+/** 벽을 누른 양을 잊는 데 걸리는 시간(초). */
+const WALL_MEMORY = 1.5;
+/** 벽에 닿으면 법선 속력과 누른 양의 곱에 비례해 속도를 깎는다(s/m). 살짝 스치면 거의 잃지 않고, 기댈수록 손해가 빠르게 커진다. */
+const WALL_SCRUB = 1;
+/** 벽에 막혀 밀고 있는 차가 리타이어하지 않게, 이보다 느리면(m/s) 벽에 닿아도 벌하지 않고 이 속력 아래로는 깎지 않는다. */
+const WALL_FREE_SPEED = 8;
+/** 리타이어하면 이만큼(초) 조작할 수 없다. 앞의 WRECK_SLIDE초는 부딪힌 자리에서 미끄러지다 서고, 그 뒤 코스로 되돌려져 기다린다. */
+export const WRECK_TIME = 5;
+export const WRECK_SLIDE = 1.5;
+/** 리타이어하는 순간 남는 속도의 비율. 코스로 되돌리기 전에 멈춰 서게 한다. */
+const WRECK_SPEED_KEPT = 0.3;
+/** 다시 달리는 차를 뒤차가 이 시간(초) 안에 들이받을 것 같으면 계속 부딪히지 않게 둔다. */
+const GHOST_MARGIN = 1.5;
 
 /** 플레이어 색과 가장 비슷한 것부터 빼고 쓴다. */
 const OPPONENT_COLORS = ['#c0392b', '#1f5fbf', '#e0a80d', '#1f8a5b', '#e9ecef', '#23262b', '#7a4fb5'];
@@ -55,6 +71,10 @@ interface Entry {
   wrongWayTime: number;
   stuckTime: number;
   holdTime: number;
+  /** 최근에 벽을 누른 양(m/s). 벽에 닿을 때마다 법선 속력을 더하고 WALL_MEMORY에 걸쳐 줄어든다. */
+  wallLoad: number;
+  /** 차끼리 부딪히지 않는다. 리타이어하면 켜지고, 다시 달리게 된 뒤 다른 차와 부딪힐 염려가 없으면 꺼진다. */
+  ghost: boolean;
 }
 
 /** 메뉴부터 결과까지의 레이스 한 판. commands를 받아 단계를 바꾸고, step마다 한 틱 진행한다. */
@@ -75,6 +95,7 @@ export class Race {
       loadError: null,
       phase: 'menu',
       startPending: false,
+      startReady: false,
       paused: false,
       time: 0,
       raceTime: 0,
@@ -111,7 +132,8 @@ export class Race {
     });
     commands.on('respawn', () => {
       const car = this.state.vehicles[this.state.playerIndex];
-      if (this.state.phase === 'racing' && !this.state.paused && this.entries[car.index].holdTime <= 0) this.respawn(car);
+      const waiting = this.entries[car.index].holdTime > 0 || car.wreckTime > 0;
+      if (this.state.phase === 'racing' && !this.state.paused && !waiting) this.respawn(car);
     });
   }
 
@@ -160,6 +182,8 @@ export class Race {
       wrongWayTime: 0,
       stuckTime: 0,
       holdTime: 0,
+      wallLoad: 0,
+      ghost: false,
     }));
     lineup.forEach(({ selection, slot }, index) => {
       const car = createVehicle(course, track, selection, index, course.startGrid[slot]);
@@ -211,11 +235,13 @@ export class Race {
     // 모든 차가 같은 순간의 상태를 보고 조작을 정한다.
     const inputs = state.vehicles.map((car) => this.inputFor(car));
 
-    state.vehicles.forEach((car, i) => {
+    const impacts = state.vehicles.map((car, i) => {
       const impact = stepVehicle(car, VEHICLE_SPECS[car.model], inputs[i], track);
       if (impact) this.reportCollision(car.index, null, impact);
+      return impact;
     });
-    for (const impact of separateCars(state.vehicles, before, track)) {
+    const solid = state.vehicles.filter((car) => !entries[car.index].ghost);
+    for (const impact of separateCars(solid, solid.map((car) => before[car.index]), track)) {
       this.reportCollision(impact.a, impact.b, impact);
     }
 
@@ -226,12 +252,17 @@ export class Race {
       events.emit('finish', { vehicle: car.index, rank: car.rank, time: car.finishTime! });
     }
 
-    state.vehicles.forEach((car, i) => this.updateTrouble(car, entries[i], inputs[i]));
+    state.vehicles.forEach((car, i) => {
+      this.updateWreck(car, entries[i], impacts[i]);
+      this.updateTrouble(car, entries[i], inputs[i]);
+    });
     this.updateResults();
   }
 
   private inputFor(car: MutableVehicleState): ControlInput {
     const entry = this.entries[car.index];
+    // 멈춘 뒤에도 brake를 밟고 있으면 후진한다.
+    if (car.wreckTime > 0) return { ...NEUTRAL_INPUT, brake: Math.abs(car.speed) > 1 ? 1 : 0, handbrake: true };
     if (entry.holdTime > 0) {
       entry.holdTime -= FIXED_DT;
       return { ...NEUTRAL_INPUT, handbrake: true };
@@ -280,6 +311,46 @@ export class Race {
         (a.finishTime ?? Infinity) - (b.finishTime ?? Infinity) || distance(b) - distance(a) || a.index - b.index,
     );
     order.forEach((car, i) => (car.rank = i + 1));
+  }
+
+  /** 벽에 세게 부딪힌 차를 세웠다가 코스로 되돌린다. 완주한 차에는 적용하지 않는다. */
+  private updateWreck(car: MutableVehicleState, entry: Entry, impact: Impact | null): void {
+    if (car.finishTime !== null) car.wreckTime = 0;
+    else if (car.wreckTime > 0) {
+      const held = WRECK_TIME - WRECK_SLIDE;
+      const sliding = car.wreckTime > held;
+      car.wreckTime = Math.max(car.wreckTime - FIXED_DT, 0);
+      if (sliding && car.wreckTime <= held) this.respawn(car);
+    } else {
+      entry.wallLoad *= 1 - FIXED_DT / WALL_MEMORY;
+      if (impact) this.punishWall(car, entry, impact);
+    }
+    if (entry.ghost && car.wreckTime === 0) entry.ghost = this.state.vehicles.some((other) => other !== car && this.mayHit(other, car));
+  }
+
+  private punishWall(car: MutableVehicleState, entry: Entry, impact: Impact): void {
+    const speed = Math.hypot(car.velocity.x, car.velocity.z);
+    if (speed + impact.speed < WALL_FREE_SPEED) return;
+    entry.wallLoad += impact.speed;
+    const wrecked = entry.wallLoad > WRECK_LOAD;
+    const slowed = Math.max(speed - WALL_SCRUB * impact.speed * entry.wallLoad, WALL_FREE_SPEED);
+    const kept = wrecked ? WRECK_SPEED_KEPT : Math.min(slowed / speed, 1);
+    car.velocity.x *= kept;
+    car.velocity.z *= kept;
+    car.speed *= kept;
+    if (!wrecked) return;
+    car.wreckTime = WRECK_TIME;
+    entry.ghost = true;
+    const position = { x: impact.x, y: car.position.y + 0.5, z: impact.z };
+    this.options.events.emit('wreck', { vehicle: car.index, duration: WRECK_TIME, impactSpeed: entry.wallLoad, position });
+  }
+
+  /** other가 car와 겹쳐 있거나, 뒤에서 곧 들이받을 것 같다. */
+  private mayHit(other: MutableVehicleState, car: MutableVehicleState): boolean {
+    if (boxOverlap(poseOf(other), VEHICLE_SPECS[other.model], poseOf(car), VEHICLE_SPECS[car.model])) return true;
+    const { track } = this.options;
+    const behind = track.delta(track.wrap(other.progress), track.wrap(car.progress));
+    return behind > 0 && behind - VEHICLE_SPECS[car.model].length < (other.speed - car.speed) * GHOST_MARGIN;
   }
 
   /** 역주행과 끼임을 판정한다. 자동 복귀는 플레이어에게만 있고, AI는 스스로 후진해서 빠져나온다. */
@@ -331,8 +402,10 @@ export class Race {
     placeOnGround(car, VEHICLE_SPECS[car.model], track, spot);
     car.velocity.y = 0;
     const entry = this.entries[car.index];
-    entry.holdTime = RESPAWN_HOLD;
+    // 리타이어한 차는 wreckTime이 0이 될 때까지 멈춰 있다.
+    entry.holdTime = car.wreckTime > 0 ? 0 : RESPAWN_HOLD;
     entry.stuckTime = 0;
+    entry.wallLoad = 0;
     entry.wrongWayTime = 0;
     events.emit('respawn', { vehicle: car.index });
   }
@@ -381,6 +454,7 @@ export function createVehicle(
     progress: nearestProgress(course, position),
     rank: 1,
     wrongWay: false,
+    wreckTime: 0,
     lapTimes: [],
     bestLap: null,
     lapStart: 0,

@@ -17,6 +17,12 @@ export interface GameEvents {
    * impactSpeed는 충돌면 법선 방향 속력(m/s).
    */
   collision: { vehicle: number; other: number | null; impactSpeed: number; position: Vec3 };
+  /**
+   * 벽에 세게 부딪혀 일시 리타이어가 시작될 때 한 번. duration은 다시 조작할 때까지의 시간(초)으로 그때의 wreckTime과 같다.
+   * impactSpeed는 최근에 벽을 누른 법선 속력의 합(m/s)이라, 벽에 길게 기댔으면 같은 틱의 collision보다 크다.
+   * 같은 틱의 collision보다 뒤에 온다. 도중에 차를 코스로 되돌리면 respawn이 온다.
+   */
+  wreck: { vehicle: number; duration: number; impactSpeed: number; position: Vec3 };
   /** 차량을 코스 위로 되돌렸을 때. */
   respawn: { vehicle: number };
   pause: { paused: boolean };

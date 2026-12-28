@@ -17,6 +17,7 @@ GRATITUDE = (-47.5, -380.5, 1.02, 23)                        # 감사의 정원(
 RELICS = (-46.0, -443, 15.0, 27.0)                           # 사헌부 문 터
 TUNNEL = (-59.5, -330.0, 40.0)                               # 터널분수: 가운데 x, 북쪽 끝 z, 길이
 WATERWAY = (-31.0, -556.0, -344.0)                           # 역사물길: x, z의 범위(212m)
+YEARS = (-33.7, -32.2)                                       # 물길 옆 연표 띠의 x
 POTS = ((-10.5, -108), (-13.5, -113), (2.2, -112), (-12.5, -136), (3.2, -140), (-14, -150), (-20, -160), (-24, -165))   # 이순신상 둘레의 둥근 흰 화분
 COURT = -5.2                                                 # 해치마당의 바닥
 WARM, COOL = '#ffd9a0', '#cfe6ff'
@@ -64,6 +65,8 @@ def layout(st, course, lawn, taken, planted):
     out['relics'] = ground(*RELICS[:2])
     out['tunnel'] = [[TUNNEL[0], ground(TUNNEL[0], v), float(v)] for v in np.linspace(TUNNEL[1], TUNNEL[1] + TUNNEL[2], 39)]
     out['way'] = [[WATERWAY[0], ground(WATERWAY[0], v), float(v)] for v in np.arange(*WATERWAY[1:], 5) + 2.5 if not any(abs(v - a) < b for a, b in ((-443, 2),))]
+    # 물길 옆 바닥에 이어진 연표 띠. 짙은 판석과 금빛 줄눈이고 연도는 street.py가 쓴다. 잔디에 걸리는 자리는 뺀다
+    out['years'] = [[float(z), *(ground(x, z + e) for x in YEARS for e in (0, 1))] for z in np.arange(*WATERWAY[1:], 1.) if not lawn.intersects(shapely.box(YEARS[0], z, YEARS[1], z + 1).buffer(.3))]
     out['pots'] = [[a, ground(a, b), b] for a, b in POTS]
     out['tools'] = {k: [a, ground(a, b), b] for k, (a, b) in {'sphere': (-7.6, -309.9), 'gauge': (-7.7, -313.8), 'dial': (-7.8, -318.0)}.items()}
     # 곧은 기둥형 가로등: 광장의 산책로와 동쪽 가장자리
@@ -266,6 +269,13 @@ def build(model, out):
             add(box(s * .475, 0, 0, .02, .26, 5), '#5a6064', GRANITE, light=.3)
         for k in (-1.25, 1.25):
             add(box(.46, .15, k, .02, .07, .07), WARM, GLOW, light=0)
+    for z, a0, a1, b0, b1 in out['years']:
+        add = at(YEARS[0], 0, z, .3)
+        flat = lambda x0, x1, z0, z1, up: (lambda y: np.array([[(x0, y(x0, z0), z0), (x1, y(x1, z1), z1), (x1, y(x1, z0), z0)], [(x0, y(x0, z0), z0), (x0, y(x0, z1), z1), (x1, y(x1, z1), z1)]]))(
+            lambda x, t: up + (a0 * (1 - t) + a1 * t) * (1 - x / 1.5) + (b0 * (1 - t) + b1 * t) * x / 1.5)
+        add(flat(0, 1.5, 0, 1, .02), ('#4b4e50', '#424547', '#54575a')[int(z) % 3], SLAB)
+        for g in ((0, 1.5, 0, .025), (0, .025, 0, 1), (1.475, 1.5, 0, 1)):
+            add(flat(*g, .024), '#b08d50', PLAIN)
     for x, y, z in out['poles']:                              # 곧은 기둥형 가로등: 짙은 네모 기둥의 윗부분이 통째로 빛난다
         add = at(x, y, z)
         add(box(0, 0, 0, .34, .12, .34), '#54585b')

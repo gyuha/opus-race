@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { coursePath, type CourseData, type CourseId } from '../core/course';
 import type { City } from './city';
 import { download } from './download';
-import { finishUniforms } from './finish';
+import { FINISH, FINISH_GLSL, finishUniforms } from './finish';
+import { OFFICE_GLSL } from './interior';
 import { BAND, lightByNight, loadTexture } from './night';
 import { CITY_GLOW, SEOUL_FACADE, seoulLook } from './seoulFacade';
 
@@ -64,14 +65,14 @@ vec3 roomColor(float room, vec2 at, vec2 dx, vec2 dy, vec3 ray, vec2 size, float
 `;
 
 const HEAD = /* glsl */ `
-uniform sampler2DArray uWallColor;
-uniform sampler2DArray uWallDetail;
 varying vec2 vWallUv;
 flat varying vec4 vWall;
 flat varying vec4 vStyle;
 ${ROOM_GLSL}
 
 ${BAND}
+${FINISH_GLSL}
+${OFFICE_GLSL}
 /** 가는 빛줄기. 화면에서 두 화소보다 가늘어지면 폭을 유지하고 밝기를 줄여, 토막 나거나 깜박이지 않게 한다. */
 float filament(float d, float width, float w) { float wide = max(width, w * 2.); return clamp((wide * .5 - abs(d)) / w + .5, 0., 1.) * width / wide; }
 `;
@@ -85,6 +86,7 @@ flat varying vec4 vStyle;
 `;
 
 const SURFACE = /* glsl */ `
+  const float FTILE = ${FINISH.tile}., FBRICK = ${FINISH.brick}., FCONCRETE = ${FINISH.concrete}., FMETAL = ${FINISH.metal}., FHONED = ${FINISH.honed}.;
   vec3 N = normalize(vNightNormal);
   vec3 T = normalize(vec3(N.z, 0., -N.x));
   bool silver = vStyle.x > 4.5;
@@ -125,20 +127,55 @@ const SURFACE = /* glsl */ `
   float glass = windows ? band(x, margin, bay - margin, fw.x) * band(y, sill, head, fw.y) : 0.;
 
   // ── 벽 ──
-  float layer = pick.y < .2 ? 0. : pick.y < .5 ? 1. : pick.y < .62 ? 2. : pick.y < .8 ? 3. : 4.;
-  if (kind > 3.5) layer = pick.y < .5 ? 2. : 4.;
-  float tile = layer < .5 ? .9 : layer < 1.5 ? 1.7 : layer < 2.5 ? 1.5 : 2.6;
-  vec3 wallUv = vec3(u / tile, v / tile, layer);
-  vec3 paint = pick.z < .3 ? vec3(.78, .74, .66) : pick.z < .5 ? vec3(.62, .62, .63) : pick.z < .64 ? vec3(.46, .3, .22) : pick.z < .8 ? vec3(.9, .9, .88) : pick.z < .9 ? vec3(.3, .31, .34) : vec3(.55, .5, .42);
-  if (omotesando && !silver) { layer = pick.y < .55 ? 3. : 4.; tile = 2.6; paint = pick.z < .7 ? vec3(.92, .87, .78) : vec3(.3, .29, .28); }
-  if (layer > 1.5 && layer < 2.5) paint = vec3(1.4);
-  vec3 body = texture(uWallColor, wallUv).rgb * paint;
-  vec3 detail = texture(uWallDetail, wallUv).rgb;
-  float grime = noise(vec2(u * .9, v * .13) + seed * 90.) * .6 + noise(vec2(u * 4., v * .35) + seed * 40.) * .4;
-  body *= mix(.55, 1.08, smoothstep(.2, .75, grime));
-  // 창 아래로 흘러내린 빗물 자국과 층 사이의 띠
-  body *= 1. - .3 * smoothstep(sill, sill - 1.2, y) * step(y, sill) * noise(vec2(u * 7., level));
-  if (kind > .5 && kind < 1.5) body *= 1. - .5 * (1. - band(x, .02, bay - .02, fw.x)) ;
+  // 마감재: 작은 자기 타일이 가장 많고 벽돌 타일, 콘크리트, 금속판, 연마한 돌이 섞인다
+  float stuff = pick.y < .36 ? FTILE : pick.y < .48 ? FBRICK : pick.y < .66 ? FCONCRETE : pick.y < .84 ? FMETAL : FHONED;
+  if (kind > 3.5) stuff = pick.y < .6 ? FMETAL : FHONED;
+  vec3 paint = pick.z < .24 ? vec3(.50, .47, .41) : pick.z < .42 ? vec3(.36, .36, .37) : pick.z < .56 ? vec3(.24, .135, .09) : pick.z < .72 ? vec3(.58, .58, .56) : pick.z < .86 ? vec3(.17, .18, .205) : vec3(.33, .28, .22);
+  if (omotesando && !silver) { stuff = pick.y < .4 ? FHONED : pick.y < .75 ? FCONCRETE : FMETAL; paint = pick.z < .6 ? vec3(.52, .47, .39) : vec3(.13, .125, .12); }
+  bool shopWall = kind > .5 && kind < 1.5;
+  vec2 plate = stuff == FMETAL ? vec2(bay * .5, storey * .5) : stuff == FCONCRETE ? vec2(1.8, .9) : stuff == FHONED ? vec2(1.2, .6) : vec2(bay, storey);
+  if (shopWall) plate = silver ? vec2(1.25, 1.025) : pick.x < .5 ? vec2(1.5, 2.2) : vec2(.9, storey);
+  if (shopWall && !silver) { stuff = pick.x < .7 ? FMETAL : FTILE; paint = pick.x < .3 ? vec3(.40, .39, .37) : pick.x < .55 ? vec3(.18, .19, .215) : pick.x < .7 ? vec3(.24, .25, .27) : vec3(.44, .42, .37); }
+  if (silver) { stuff = FMETAL; paint = vec3(.5, .52, .56); }
+  vec2 slot_ = vec2(u, v - first) / plate, off = (.5 - abs(fract(slot_) - .5)) * plate, tilt = vec2(0.);
+  float seen = clamp(1.4 - max(fw.x / plate.x, fw.y / plate.y) * 2.5, 0., 1.);
+  // 노면에 비칠 때(reflection.ts가 uShoulder를 0으로 둔다)와 유리로 덮인 자리에서는 결을 그리지 않는다
+  bool plain = uShoulder <= 0. || glass > .995;
+  vec4 skin = vec4(1., 1., 1., stuff == FTILE || stuff == FHONED ? .3 : stuff == FMETAL ? .38 : .8);
+  float grime = .5;
+  if (!plain) {
+    if (max(fw.x, fw.y) < .2) skin = wallFinish(stuff, vec2(u, v), floor(slot_) + floor(seed * 97.), plate, fw, tilt);
+    grime = noise(vec2(u * .9, v * .13) + seed * 90.) * .6 + noise(vec2(u * 4., v * .35) + seed * 40.) * .4;
+  }
+  float seam = seen * (1. - smoothstep(.005, .010 + max(fw.x, fw.y), min(off.x, off.y)));
+  tilt += sign(fract(slot_) - .5) * vec2(step(off.x, off.y), step(off.y, off.x)) * smoothstep(.022, .006, min(off.x, off.y)) * .5 * seen * clamp(1.4 - max(fw.x, fw.y) * 40., 0., 1.);
+  vec3 body = paint * skin.rgb * (1. - .38 * seam) * mix(.62, 1.08, smoothstep(.2, .75, grime)) * clamp(1. + tilt.x * .7 + tilt.y * 1.3, .3, 1.8);
+  // 난간과 창턱에서 흘러내려 아직 젖어 있는 자국
+  float run = plain || max(fw.x, fw.y) > .15 ? 0. : wetRun(vec2(u, v), windows && y < sill ? sill - y : v < top ? min(top - v, 9.) : 9., seed);
+  body *= 1. - .28 * run;
+  float rough = mix(skin.w, .16, run * .85);
+  // 창 둘레의 깊이: 윗벽의 그늘과 밝은 창턱
+  if (windows) body *= 1. - (.40 * band(y, head, head + .16, fw.y) - .35 * band(y, sill - .10, sill, fw.y)) * band(x, margin, bay - margin, fw.x);
+  if (shopWall) body *= 1. - .5 * (1. - band(x, .02, bay - .02, fw.x));
+  // 격자를 끊는 것: 층 사이에 내민 돌림띠와 그 밑의 그늘, 두세 칸마다 선 굵은 기둥. 건물마다 있는 것이 다르다
+  if (!silver && !shopWall && kind < 4.5 && v > first && v < top) {
+    float course_ = step(fract(seed * 29.), .6), pier = step(.35, fract(seed * 47.)) * (1. - band(mod(u, bay * mix(2., 3., step(.5, pick.y))), .30, 99., fw.x));
+    body *= 1. + course_ * (.42 * band(y, storey - .30, storey - .06, fw.y) - .45 * band(y, storey - .52, storey - .30, fw.y)) + .38 * pier;
+    glass *= 1. - pier;
+  }
+  // 창이 없는 큰 벽: 층마다 작은 환기창과 갤러리, 옥상에서 내려오는 배관
+  if (!plain && !silver && width > 2.4 && (blind || panelFloor) && v > 2.6 && v < top - 1.) {
+    float cell_ = mod(u + seed * 9., 6.4) - 3.2, high = mod(v - first, storey), wide_ = pick.x < .5 ? .45 : .8;
+    float hole = band(cell_, -wide_, wide_, fw.x) * band(high, storey - 1.5, storey - .75, fw.y) * step(.35, hash12(vec2(floor((u + seed * 9.) / 6.4), level) + seed * 50.));
+    float slat = mix(.6, .35 + .65 * smoothstep(.2, .7, fract(high / .09)), clamp(1.4 - fw.y / .09 * 2., 0., 1.));
+    body = mix(body, vec3(.10, .105, .11) * slat, hole);
+    rough = mix(rough, .5, hole);
+    float pipe = u - width * (.12 + .1 * pick.y), round_ = pipe / .055, on_ = band(pipe, -.055, .055, fw.x);
+    float clip = band(mod(v, 1.9), 0., .06, fw.y) * band(pipe, -.085, .085, fw.x);
+    body *= 1. - .45 * band(pipe, .055, .15, fw.x);
+    body = mix(body, vec3(.23, .235, .24) * (.35 + .75 * sqrt(max(1. - round_ * round_, 0.))), max(on_, clip));
+    tilt = mix(tilt, vec2(round_ * .8, 0.), on_);
+  }
   body *= 1. - .35 * band(y, -.05, .05, fw.y);
   if (kind > 2.5 && kind < 3.5 && windows) {
     // 발코니: 허리 벽은 밝고 그 위는 안으로 들어가 어둡다.
@@ -149,15 +186,8 @@ const SURFACE = /* glsl */ `
   }
   vec3 wash = vec3(0.);
   if (kind > .5 && kind < 1.5) {
-    // 매장 건물의 막힌 벽: 금속 패널과 이음매, 아래에서 올려 비추는 조명, 세로 조명 줄
-    vec2 panel = vec2(silver ? 1.25 : 1.5, silver ? 1.025 : 2.2);
-    vec2 seam = abs(fract(vec2(u, v) / panel) - .5) * panel;
-    float joint = min(smoothstep(.0, .025, panel.x * .5 - seam.x), smoothstep(.0, .025, panel.y * .5 - seam.y));
-    joint = mix(joint, .93, clamp(max(fw.x, fw.y) * 22. - .4, 0., 1.));
-    float tilt = hash12(floor(vec2(u, v) / panel) + seed * 71.);
-    vec3 metal = silver ? vec3(.5, .52, .56) : mix(vec3(.5, .49, .47), vec3(.2, .21, .24), step(.55, pick.x));
-    body = metal * mix(.9, 1.06, tilt) * mix(.4, 1., joint) * mix(.8, 1.05, grime);
-    detail = vec3(.5, .5, .35);
+    // 매장 건물의 막힌 벽: 아래에서 올려 비추는 조명, 세로 조명 줄, 빛이 새는 타공판
+    float joint = 1. - .6 * seam;
     vec3 lamp = silver ? vec3(1., .97, .92) : pick.z < .3 ? vec3(1., .72, .42) : pick.z < .6 ? vec3(.75, .85, 1.) : pick.z < .8 ? vec3(1., .45, .62) : vec3(.5, .6, 1.);
     if (zone > .5) lamp = vec3(1., .76, .5);
     float spot = silver ? 1. : .55 + .45 * cos((fract(u / 4.8) - .5) * 6.28);
@@ -173,7 +203,14 @@ const SURFACE = /* glsl */ `
       // 입구 위의 빛나는 차양
       if (v > 5.3 && v < 6.6) wash = mix(vec3(1.7, 1.66, 1.6), vec3(1.5, .14, .5), band(v, 5.42, 5.72, fw.y)) * mix(.75, 1., joint);
       else if (lobby) wash = vec3(0.);
-    } else if (v > 3.5) wash = body * lamp * .42 * (exp(-(v - 3.5) / 8.) * spot + .03);
+    } else if (v > 3.5) wash = body * lamp * .34 * (exp(-(v - 3.5) / 5.) * spot + .02);
+    if (!silver && zone < .5 && panelFloor && fract(seed * 43.) < .34) {
+      // 타공판 뒤의 등: 점마다 천천히 물결치고, 멀면 고른 빛만 남는다
+      vec2 g = vec2(u, v) / .30, d = fract(g) - .5;
+      float far_ = clamp(max(fw.x, fw.y) / .30 * 2.2 - .5, 0., 1.), wave = .55 + .45 * sin(floor(g.x) * .31 + floor(g.y) * .22 + seed * 40. + uTime * .5);
+      vec3 tint = fract(seed * 71.) < .4 ? vec3(.62, .22, 1.) : fract(seed * 71.) < .75 ? vec3(1., .20, .55) : vec3(.12, .62, 1.);
+      wash += tint * wave * mix(smoothstep(.30, .16, length(d)), .19, far_) * .95 * band(x, .1, bay - .1, fw.x) * band(y, .12, storey - .12, fw.y);
+    }
     if (!silver && pick.y > .45) {
       float strip = filament(mod(u - .035 + bay, bay * 2.) - bay, .07, fw.x) * step(3.8, v) * step(v, top - .8);
       wash += lamp * strip * 1.6;
@@ -183,8 +220,8 @@ const SURFACE = /* glsl */ `
   if (omotesando && street && v > 5.) wash += body * vec3(1., .74, .46) * .34 * exp(-(v - 5.) / 5.) * (.5 + .5 * cos((fract(u / 3.6) - .5) * 6.28));
   diffuseColor.rgb = body;
   nightGlow = wash;
-  nightRoughness = mix(.5, .9, detail.b);
-  nightNormal = normalize(N + (T * (detail.r * 2. - 1.) + vec3(0., 1., 0.) * (detail.g * 2. - 1.)) * .5 * (1. - glass));
+  nightRoughness = rough;
+  nightNormal = normalize(N + (T * tilt.x + vec3(0., tilt.y, 0.)) * (1. - glass));
 
   // ── 창 ──
   if (glass > .003) {
@@ -192,7 +229,7 @@ const SURFACE = /* glsl */ `
     if (kind > 3.5) frame = max(frame * .6, band(y, 2.95, 3.0, fw.y));
     // 켜진 창: 밤 10시. 업소는 층 단위로, 집은 칸 단위로 켜진다.
     float tenant = kind < .5 || kind > 1.5 && kind < 2.5 || kind > 3.5 ? floorRandom.y : cellRandom.x;
-    float chance = kind < .5 ? .5 : kind < 1.5 ? .7 : kind < 2.5 ? .3 : kind < 3.5 ? .42 : .34;
+    float chance = kind < .5 ? .5 : kind < 1.5 ? .7 : kind < 2.5 ? .42 : kind < 3.5 ? .45 : .46;
     if (aoyama && kind > 1.5) chance = kind < 2.5 || kind > 3.5 ? .55 : .42;
     bool on = lobby || tenant < chance && cellRandom.y < (kind < .5 ? .9 : .82);
     vec3 view = normalize(vNightPosition - cameraPosition);
@@ -210,14 +247,48 @@ const SURFACE = /* glsl */ `
     vec2 rooms = vec2(bay, storey);
     if (kind < 2.5 || kind > 3.5) { rooms.x = bay * 3.; x += mod(column, 3.) * bay; if (hash12(vec2(suite, level) + 9.) > .5) { x = rooms.x - x; ray.x = -ray.x; } }
     vec2 at = vec2(x, y) / rooms * 2. - 1.;
-    vec3 inside = roomColor(room, at, dFdx(vWallUv) / rooms * 2., dFdy(vWallUv) / rooms * 2., ray, rooms, 4.6);
-    if (lobby) room = suite < 1. || mod(suite, 3.) < 1. ? 8. : mod(suite, 3.) < 2. ? 4. : 7.;
-    float power = lobby ? 1.7 : on ? mix(.55, 1.35, cellRandom.z) * (kind < .5 || kind > .5 && kind < 1.5 ? 1.25 : .75) : .012;
-    // 블라인드를 반쯤 내린 칸
-    if (kind > 1.5 && cellRandom.z > .72) power *= mix(1., .35, step(head - (head - sill) * fract(cellRandom.x * 9.), y));
+    // 세입자마다 등의 색과 밝기가 다르다. 넷 가운데 하나는 안쪽 방의 빛만 남았다
+    vec3 tenant_ = hash32(vec2(suite * 3.1 + seed * 131., level * 5.3 + 2.));
+    bool office = (kind > 1.5 && kind < 2.5 || kind > 3.5) && !silver;
+    vec3 light = tenant_.y < .5 ? mix(vec3(.80, .92, 1.02), vec3(1., .95, .84), tenant_.y * 2.) : mix(vec3(1., .94, .84), vec3(1.05, .64, .32), tenant_.y * 2. - 1.);
+    float blur_ = uShoulder <= 0. ? 1. : clamp(max(fw.x, fw.y) * 1.8 - .4, 0., 1.);
+    vec3 inside = light * .3, dim_ = mix(vec3(1.), light, .55);
+    if (on && blur_ < 1.) {
+      if (office) inside = officeRoom(vec2(x, y), rooms, ray, fract(tenant_.z + suite * .37), light);
+      else inside = roomColor(room, at, vec2(fw.x, 0.) / rooms * 2., vec2(0., fw.y) / rooms * 2., ray, rooms, 4.6) * (lobby ? vec3(1.) : dim_);
+    }
+    // 창이 몇 화소로 줄면 천장의 밝은 띠와 아래의 어두운 사무실만 남는다
+    inside = mix(inside, light * (office ? .42 : .30) * mix(.35, 1.65, smoothstep(.2, .95, y / rooms.y)) * mix(.7, 1.25, cellRandom.y), blur_);
+    float power = lobby ? 1.7 : !on ? .012 : tenant_.x < .26 ? mix(.08, .26, tenant_.x / .26) : mix(.45, 1.3, tenant_.x) * (kind < 1.5 ? 1.15 : .72);
+    // 걷어 둔 커튼이 세입자마다 창의 양옆에 주름져 있다
+    float gather = smoothstep(.36, .28, min(x - margin, bay - margin - x)) * step(.4, tenant_.z) * (lobby ? 0. : 1.);
+    if (gather > 0.) inside = mix(inside, light * .10 * (.45 + 1.1 * noise(vec2(x * 24., seed * 40.))), gather);
+    // 블라인드와 커튼: 층마다 내린 정도가 비슷하고 몇 칸만 다르다
+    float drop = lobby ? 0. : cellRandom.z > .78 ? fract(cellRandom.x * 9.) : floorRandom.x > .5 ? fract(floorRandom.x * 7.) * .7 : 0., cover_ = step(head - (head - sill) * drop, y) * step(.03, drop);
+    if (cover_ > 0.) inside = mix(inside, light * .17 * mix(.6, 1.35, smoothstep(sill, head, y)) * (.8 + .2 * noise(vec2(x * 9., seed * 40.))) * (.85 + .15 * sin(y * 60.) * clamp(1.5 - fw.y * 40., 0., 1.)), cover_);
     nightGlow = inside * power * 1.5 * glass * (1. - frame * .94);
-    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.012, .014, .018), vec3(.09), frame), glass);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.012, .014, .018) + vec3(.05, .048, .045) * cover_ * (on ? 0. : 1.), vec3(.09), frame), glass);
     nightRoughness = mix(nightRoughness, mix(.06, .45, frame), glass);
+    // 벽 두께: 유리는 벽면에서 안으로 물러나 있어, 비스듬히 보면 창틀의 옆면이 유리를 가린다
+    if (uShoulder > 0. && kind < 3.5 && !silver) {
+      float x_ = u - column * bay;
+      vec3 slope_ = vec3(dot(view, T), view.y, max(-dot(view, N), .12));
+      vec2 deep = vec2(x_, y) + slope_.xy / slope_.z * .28;
+      float reveal = glass * (1. - band(deep.x, margin, bay - margin, fw.x) * band(deep.y, sill, head, fw.y)) * clamp(1.5 - max(fw.x, fw.y) * 2.5, 0., 1.);
+      diffuseColor.rgb = mix(diffuseColor.rgb, paint * (deep.y > head ? .3 : deep.y < sill ? 1.15 : .6), reveal);
+      nightGlow = mix(nightGlow, on ? light * paint * .35 * power : vec3(0.), reveal);
+      nightRoughness = mix(nightRoughness, .8, reveal);
+      glass *= 1. - reveal;
+    }
+    if (uShoulder > 0.) {
+    // 유리에 비친 거리: 맞은편의 네온이 제 자리 높이에서 비치고 그 위는 구름이다. 판마다 조금씩 기울어 상이 어긋난다
+    vec3 away = reflect(view, normalize(N + (vec3(cellRandom.x, cellRandom.y, hash12(vec2(column, level) + seed)) - .5) * vec3(.05, .035, .05)));
+    vec3 across = vNightPosition + away * (24. / max(length(away.xz), .1));
+    vec4 street_ = textureLod(uLightMap, (across.xz - uLightRect.xy) * uLightRect.zw, 0.);
+    float high = across.y - street_.a, stripes = .35 + 1.1 * smoothstep(.45, .8, noise(vec2(dot(across.xz, vec2(-N.z, N.x)) * .42, high * .16)));
+    vec3 opposite = street_.rgb / (1. + dot(street_.rgb, vec3(.3, .5, .2)) * .35) * stripes * exp(-max(high - 5., 0.) / 11.) * smoothstep(-1., 1., high);
+    nightGlow += (skyLight(away) + opposite * .22) * (.07 + .93 * pow(1. - max(-dot(view, N), 0.), 5.)) * glass * (1. - frame) * (lobby ? .3 : 1.);
+    }
   }
 `;
 
@@ -287,12 +358,8 @@ const FAR_SURFACE = /* glsl */ `
   float window = smoothstep(.12, .2, f.x) * smoothstep(.12, .2, 1. - f.x) * smoothstep(.25, .33, f.y) * smoothstep(.14, .2, 1. - f.y);
   float on = step(row.x, .55) * step(r.x, .5);
   float glow = mix(window * on, .13, far);
-  nightGlow = mix(vec3(1., .78, .5), vec3(.82, .92, 1.), step(.5, row.y)) * glow * mix(.18, .6, r.y) * smoothstep(1., 6., vWallUv.y);
+  nightGlow = mix(vec3(1., .78, .5), vec3(.82, .92, 1.), step(.5, row.y)) * glow * mix(.22, .85, r.y) * smoothstep(1., 6., vWallUv.y);
   diffuseColor.rgb = mix(vec3(.12, .12, .14), vec3(.3, .28, .27), vSeed) * (1. - window * .7);
-  // 거리의 안개를 그대로 받으면 1km 밖에서 불빛까지 사라진다. 밤하늘 아랫단의 빛에 조금씩만 묻는다.
-  float haze = 1. - exp(-length(vNightPosition - cameraPosition) / 2600.);
-  diffuseColor.rgb *= 1. - haze;
-  nightGlow = mix(nightGlow, vec3(.05, .042, .048), haze);
 `;
 
 /** 서울의 원경: 건물마다 회백색 돌, 베이지 타일, 분홍 화강석, 유리 가운데 하나이고, 창도 네모 창과 띠창과 커튼월로 갈린다. 도심의 빛을 받아 벽 색이 읽힌다. */
@@ -330,7 +397,6 @@ export async function dressCity(id: CourseId, city: City, course: CourseData): P
     ...(seoul ? { ...SEOUL_FACADE, uniforms: { uLook: { value: SEOUL_FACADE.looks }, ...walls } } : { key: 'facade', uniforms, fragmentHead: HEAD, surface: SURFACE }), vertexHead: VERTEX_HEAD,
     vertexMain: 'vWallUv = uv; vWall = vec4(_wall.xyz / 64. - vec3(0., 16., 0.), _wall.w); vStyle = aStyle;',
   });
-  city.materials.get('far_wall')!.fog = seoul;
   lightByNight(city.materials.get('far_wall')!, {
     ...(seoul ? {
       key: 'far-seoul', fragmentHead: FAR_HEAD + BAND + CITY_GLOW, surface: FAR_SEOUL,

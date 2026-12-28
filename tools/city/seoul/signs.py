@@ -180,6 +180,7 @@ def sprites():
         'g_anguk': guide(None, ('창덕궁', 'Changdeokgung'), ('종각', 'Jonggak'), '우정국로'),
         'g_jonggak': guide(('종로3가', 'Jongno 3-ga'), ('명동', 'Myeong-dong'), ('광화문', 'Gwanghwamun'), '종각사거리'),
         'g_euljiro': guide(('을지로3가', 'Euljiro 3-ga'), ('숭례문', 'Sungnyemun'), ('시청', 'City Hall'), '을지로입구'),
+        'g_eulji1': guide(('소공로', 'Sogong-ro'), ('시청', 'City Hall'), ('광화문', 'Gwanghwamun'), '을지로 Eulji-ro'),
         'g_cityhall': guide(('서울역', 'Seoul Stn.'), None, ('광화문', 'Gwanghwamun'), '세종대로'),
     }
     for key, k, e in (('x_sejong', '세종대로사거리', 'Sejong-daero Sageori'), ('x_gate', '광화문', 'Gwanghwamun'), ('x_jonggak', '종각', 'Jonggak'), ('x_anguk', '안국동사거리', 'Anguk-dong Sageori'), ('x_euljiro', '을지로입구', 'Euljiro 1(il)-ga')):
@@ -223,14 +224,21 @@ def sprites():
         write(d, (335, 66), k, 'sans', 64, '#15171a', 800, fit=400)
         write(d, (335, 120), e, 'sans', 30, '#15171a', 600)
         out[key] = im
-        im, d = board(224, 600, '#f3f3ef', None)            # 출입구 앞 기둥: 노선 번호와 세로로 쓴 역 이름
-        d.rectangle((0, 0, 223, 190), fill=color)
-        d.ellipse((38, 22, 186, 170), fill='#f3f3ef')
-        write(d, (112, 94), line, 'sans', 112, color, 900)
-        for i, c in enumerate(k):
-            step = min(390 / len(k), 104)
-            write(d, (112, 395 + (i - (len(k) - 1) / 2) * step), c, 'sans', int(step * .92), '#15171a', 800)
-        out[f'pole_{key}'] = im.resize((149, 400), Image.LANCZOS)
+        im, d = board(224, 750, '#2b2e31', None)            # 출입구 앞 기둥: 노란 칸의 열차, 세로로 쓴 역 이름, 노선의 색과 번호
+        d.rectangle((0, 0, 223, 180), fill='#f2b21c')
+        d.rounded_rectangle((62, 24, 162, 132), 26, fill='#2b2e31')
+        d.rounded_rectangle((78, 44, 146, 82), 8, fill='#f2b21c')
+        for x in (84, 126):
+            d.ellipse((x, 98, x + 14, 112), fill='#f2b21c')
+        d.line([(78, 138), (58, 162)], fill='#2b2e31', width=10)
+        d.line([(146, 138), (166, 162)], fill='#2b2e31', width=10)
+        name_ = k.removesuffix('역')
+        for i, c in enumerate(name_):
+            step = min(390 / len(name_), 112)
+            write(d, (112, 390 + (i - (len(name_) - 1) / 2) * step), c, 'sans', int(step * 1.02), '#f6f6f2', 800)
+        d.ellipse((52, 612, 172, 732), fill=color)
+        write(d, (112, 670), line, 'sans', 92, 'white', 900)
+        out[f'pole_{key}'] = im.resize((149, 500), Image.LANCZOS)
     for i in range(1, 13):                                   # 출구 번호
         im, d = board(150, 150, '#f6c614', None)
         write(d, (75, 72), str(i), 'sans', 118, '#15171a', 900)
@@ -301,6 +309,17 @@ def sprites():
     im, d = clear(420, 150)
     write(d, (210, 72), '천천히', 'sans', 138, 'white', 800)
     out['p_slow'] = im
+    for i, text in enumerate(('시청', '을지로')):
+        im, d = clear(300, 200)
+        write(d, (150, 96), text, 'sans', 150 if i == 0 else 104, 'white', 800)
+        out[f'p_to{i}'] = im
+    for digit in '0123456789':                               # 광장 연표 띠의 연도에 쓰는 숫자
+        im, d = clear(44, 70)
+        write(d, (22, 33), digit, 'sans', 62, '#d9d6cc', 700)
+        out[f'y_{digit}'] = im
+    im, d = board(300, 72, '#eef2f5', None)                  # 광교 은행 옥상의 흰 간판 상자. 글자와 상표는 없다
+    d.rectangle((0, 50, 299, 60), fill='#2f6fb5')
+    out['roofbox'] = im
     return out
 
 

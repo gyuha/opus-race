@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { coursePath, type CourseId } from '../core/course';
 import { download } from './download';
-import { DUSK_SKY } from './dusk';
+import { AIR, duskDefine, mood } from './dusk';
+import { night } from './night';
 
 /** 카메라의 먼 절단면(3km) 너머도 앞뒤 순서를 지키며 그 안에 넣는다. */
 export const BEYOND_FAR = /* glsl */ `
@@ -29,6 +30,8 @@ export async function createSkyline(id: CourseId): Promise<THREE.Mesh> {
   geometry.setAttribute('aWall', new THREE.Float32BufferAttribute(wall, 4));
   const material = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
+    uniforms: { uAir: night.uAir },
+    defines: duskDefine(),
     vertexShader: /* glsl */ `
       attribute vec4 aWall;
       varying vec2 vAt;
@@ -43,7 +46,7 @@ ${BEYOND_FAR}
       varying vec2 vAt;
       varying vec3 vRay;
       flat varying vec2 vTower;
-      ${DUSK_SKY}
+      ${AIR}
       float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       void main() {
         // 멀어서 창 하나는 화소보다 작다. 몇 층, 몇 칸씩 묶은 불빛으로 그린다.
@@ -53,7 +56,8 @@ ${BEYOND_FAR}
         float shape = smoothstep(.0, .25, f.x) * smoothstep(1., .75, f.x) * smoothstep(.15, .35, f.y) * smoothstep(1., .8, f.y);
         float glow = mix(lit * shape, .16, clamp(max(fw.x, fw.y) * 1.3 - .35, 0., 1.));
         vec3 lamp = mix(vec3(1., .74, .45), vec3(.7, .84, 1.), step(.5, hash(vec2(vTower.y, 3.))));
-        vec3 color = ${id === 'gwanghwamun' ? 'mix(vec3(.02, .027, .04), duskHaze(vRay), duskFade(length(vRay)))' : 'mix(vec3(.034, .033, .042), vec3(.085, .064, .068), .3)'} + lamp * glow * ${id === 'gwanghwamun' ? '.34 * (1. - .7 * duskFade(length(vRay)))' : '.34'};
+        float haze = airFade(length(vRay));
+        vec3 color = mix(${mood.dusk ? 'vec3(.02, .027, .04)' : 'vec3(.012, .012, .018)'}, airFar(vRay), haze) + lamp * glow * ${mood.dusk ? '.34' : '.55'} * (1. - .7 * haze);
         // 꼭대기 모서리의 붉은 항공 장애등
         float top = vTower.x - vAt.y;
         color += vec3(1.6, .08, .03) * step(top, 7.) * step(mod(vAt.x, 45.), 7.);

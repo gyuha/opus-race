@@ -188,6 +188,8 @@ export interface RoadSound {
 export function roadSound(speed: number, slip: number): RoadSound {
   const v = Math.abs(speed);
   const n = clamp01(v / 50);
+  // 풍절음은 더 높은 속력까지 계속 커져 200km/h가 120km/h와 뚜렷이 다르다.
+  const air = clamp01(v / 60);
   const skid = smooth(0.12, 0.8, slip) * smooth(2, 12, v);
   return {
     hissGain: 0.2 * n ** 0.9,
@@ -195,8 +197,8 @@ export function roadSound(speed: number, slip: number): RoadSound {
     rumbleGain: 0.22 * Math.sqrt(n),
     splashGain: 0.22 * smooth(3, 35, v),
     splashRate: 0.6 + 0.9 * n,
-    windGain: 0.3 * n * n,
-    windHz: 250 + 1400 * n,
+    windGain: 0.45 * air * air,
+    windHz: 250 + 1700 * air,
     skidGain: 0.3 * skid,
     skidHz: 650 + 500 * skid,
   };

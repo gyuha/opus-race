@@ -106,6 +106,7 @@ const stage = await createStage({
   courseId,
   course,
   state,
+  events,
   // 1은 차량까지 모두 준비된 뒤에 알린다.
   onProgress: (ratio) => (state.loadProgress = ratio * 0.99),
 }).catch((error: unknown) => {
@@ -273,6 +274,9 @@ renderer.render(stage.scene, camera);
 renderer.setRenderTarget(null);
 await rest(renderer);
 
+const updateStartReady = () => {
+  state.startReady = state.loadProgress === 1 && garage.ready;
+};
 const timer = new THREE.Timer();
 // 정지 그림이나 로딩 화면 뒤에서 먼저 그리기 시작한다. 첫 차도 다른 차처럼 화면을 멈추지 않고 준비된다.
 renderer.setAnimationLoop((now) => {
@@ -280,11 +284,15 @@ renderer.setAnimationLoop((now) => {
   // 로딩 끝의 긴 작업에 밀린 첫 프레임은 옛 시각을 들고 와 간격이 음수가 된다. 그대로 쌓으면 그만큼 게임이 멈춰 있다.
   const dt = params.time === null && state.loadProgress === 1 ? Math.max(0, timer.getDelta()) : 0;
   placeModels(params.time === null ? loop.advance(dt) : 1);
+  updateStartReady();
   updateUi();
   stage.render(dt);
 });
 
-commands.on('selectVehicle', () => garage.refresh());
+commands.on('selectVehicle', () => {
+  garage.refresh();
+  updateStartReady();
+});
 events.on('phase', () => garage.refresh());
 garage.refresh();
 // 고른 차종만 먼저 읽는다. 상대와 나머지 차종은 메뉴가 나온 뒤에 읽는다.

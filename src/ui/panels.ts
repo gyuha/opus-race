@@ -29,7 +29,12 @@ export function createPanels({ state, commands }: GameView, root: HTMLElement, a
     root,
     'result',
     '결과',
-    `<table>
+    `<dl class="hero">
+      <div><dt>순위</dt><dd data-result="rank"></dd></div>
+      <div><dt>총 시간</dt><dd data-result="time"></dd></div>
+      <div><dt>최고 랩</dt><dd data-result="best"></dd></div>
+    </dl>
+    <table>
       <thead><tr><th scope="col">순위</th><th scope="col">차</th><th scope="col">기록</th><th scope="col">차이</th></tr></thead>
       <tbody></tbody>
     </table>
@@ -39,6 +44,15 @@ export function createPanels({ state, commands }: GameView, root: HTMLElement, a
       <button type="button" data-do="exit">메뉴로</button>
     </div>`,
   );
+
+  // 결승을 지나면 큰 순위를 잠깐 보여 준 뒤 결과표가 나온다(시간은 CSS가 정한다).
+  result.insertAdjacentHTML('beforeend', '<p class="finish" aria-hidden="true"><span>완주</span><b></b></p>');
+  // 순위 글자가 떠 있는 동안(data-wait)에는 버튼에 초점을 주지 않고 Space·Enter도 받지 않는다(index.ts).
+  result.querySelector('.finish')!.addEventListener('animationend', () => {
+    delete result.dataset.wait;
+    result.querySelector<HTMLElement>('.primary')!.focus({ preventScroll: true });
+  });
+  const figure = (name: string) => result.querySelector(`[data-result="${name}"]`)!;
 
   for (const element of [pause, result]) {
     element.addEventListener('click', (event) => {
@@ -64,6 +78,10 @@ export function createPanels({ state, commands }: GameView, root: HTMLElement, a
     if (key === shown) return;
     shown = key;
     const winner = order[0].finishTime;
+    setText(result.querySelector('.finish b')!, `${me.rank}위`);
+    figure('rank').innerHTML = `${me.rank}위<small>/${order.length}</small>`;
+    setText(figure('time'), me.finishTime === null ? '-:--.--' : formatTime(me.finishTime));
+    setText(figure('best'), me.bestLap === null ? '-:--.--' : formatTime(me.bestLap));
     body.innerHTML = order
       .map((car) => {
         const time = car.finishTime === null ? (state.resultsFinal ? '미완주' : '주행 중') : formatTime(car.finishTime);
@@ -89,8 +107,10 @@ export function createPanels({ state, commands }: GameView, root: HTMLElement, a
       shown = '';
       if (open) {
         open.hidden = false;
-        if (open === result) fillResult();
-        open.querySelector<HTMLElement>('.primary')!.focus({ preventScroll: true });
+        if (open === result) {
+          result.dataset.wait = '';
+          fillResult();
+        } else open.querySelector<HTMLElement>('.primary')!.focus({ preventScroll: true });
       }
     }
     if (open === result) fillResult();

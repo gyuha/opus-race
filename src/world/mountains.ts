@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { coursePath, type CourseId } from '../core/course';
 import { download } from './download';
-import { DUSK_SKY } from './dusk';
+import { AIR, duskDefine } from './dusk';
 import { BEYOND_FAR } from './skyline';
 
 /** 높이 격자. 0은 산이 아닌 곳이다. tools/city/seoul/mass.py가 만든다. */
@@ -25,6 +25,7 @@ export async function createMountains(id: CourseId): Promise<THREE.Mesh> {
   geometry.setIndex(index);
   geometry.computeVertexNormals();
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    defines: duskDefine(),
     vertexShader: /* glsl */ `
       varying vec3 vNormalAt, vAt;
       varying float vFar;
@@ -36,7 +37,7 @@ export async function createMountains(id: CourseId): Promise<THREE.Mesh> {
     fragmentShader: /* glsl */ `
       varying vec3 vNormalAt, vAt;
       varying float vFar;
-      ${DUSK_SKY}
+      ${AIR}
       float cell(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float rough(vec2 p) {
         vec2 i = floor(p), f = smoothstep(0., 1., fract(p));
@@ -54,7 +55,7 @@ export async function createMountains(id: CourseId): Promise<THREE.Mesh> {
         float crack = smoothstep(.30, .46, rough(vec2(vAt.x * .9 - vAt.z, vAt.y * .35) / 11.));
         forest = mix(forest * mix(.7, 1.3, grain), vec3(.030, .040, .052) * (.45 + toCity) * mix(.55, 1.1, crack), bare);
         // 하늘 아랫단의 빛에 거리만큼 묻힌다. 하늘보다는 늘 어둡다.
-        gl_FragColor = vec4(mix(forest, duskHaze(vAt - cameraPosition) * vec3(.45, .62, .8), 1. - exp(-vFar / 11000.)), 1.);
+        gl_FragColor = vec4(mix(forest, airLight(vAt - cameraPosition) * vec3(.45, .62, .8), 1. - exp(-vFar / 11000.)), 1.);
       }`,
   }));
   mesh.name = 'mountains';

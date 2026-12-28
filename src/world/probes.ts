@@ -17,7 +17,7 @@ export class Probes {
   private readonly length: number;
 
   /** 화면이 멈추지 않도록 조금씩 나눠 굽는다. onProgress는 0~1. */
-  static async bake(renderer: THREE.WebGLRenderer, scene: THREE.Scene, course: CourseData, prepare: (at: THREE.Vector3) => void, onProgress: (ratio: number) => void): Promise<Probes> {
+  static async bake(renderer: THREE.WebGLRenderer, scene: THREE.Scene, course: CourseData, prepare: (at: THREE.Vector3, s: number) => void, onProgress: (ratio: number) => void): Promise<Probes> {
     const maps: THREE.WebGLRenderTarget[] = [];
     const count = Math.round(course.length / SPACING);
     const cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType });
@@ -36,7 +36,7 @@ export class Probes {
     for (let i = 0; i < count; i++) {
       const p = course.centerline[Math.round((i / count) * course.centerline.length)];
       eye.position.set(p.x, p.y + 2, p.z);
-      prepare(eye.position);
+      prepare(eye.position, p.s);
       eye.update(renderer, scene);
       // 처음 그릴 때는 GPU도 준비하느라 오래 걸린다. prepare 전에 미리 그리면 배치되지 않은 물체의 상태가 굳어 화면이 달라진다.
       if (i === 0) await rest(renderer);

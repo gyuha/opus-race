@@ -9,7 +9,7 @@ import numpy as np
 
 import place  # noqa: F401
 from common import PUBLIC
-from kit import beam, box, flat_normal, lathe, linear, rod
+from kit import beam, box, flat_normal, lathe, linear, rod, sheet
 
 STEEL = dict(rough=.45, metal=.4)
 
@@ -32,13 +32,13 @@ def signal(lit):
     p.add(rod((0, 6.95, 0), (-2.6, 6.55, 0), .03), pole, **STEEL)
     # 가로형 4등: 왼쪽부터 빨강, 노랑, 좌회전 화살표, 초록
     for c in (-8.0, -4.2):
-        p.add(box(c, 5.95, .1, 1.72, .46, .2), '#17191b', rough=.6)
+        p.add(box(c, 5.95, .1, 1.72, .46, .2), '#23272b', rough=.6)
         p.add(rod((c, 6.4, .05), (c, 6.62, .02), .03), pole, **STEEL)
         for y, tall in ((5.93, .03), (6.40, .03)):                                                   # 함을 두른 테와 뒤뚜껑의 이음, 걸쇠
-            p.add(box(c, y, .1, 1.78, tall, .24), '#4b5054', rough=.4)
+            p.add(box(c, y, .1, 1.78, tall, .24), '#868d92', rough=.4)
         for i in range(4):
-            p.add(box(c - .63 + i * .42, 6.0, -.012, .37, .36, .02), '#30343a', rough=.35)
-            p.add(box(c - .47 + i * .42, 6.15, -.03, .03, .07, .02), '#6f7476', **STEEL)
+            p.add(box(c - .63 + i * .42, 6.0, -.012, .37, .36, .02), '#4d545b', rough=.4)
+            p.add(box(c - .47 + i * .42, 6.15, -.03, .05, .10, .02), '#b4babd', **STEEL)
         for i, (name, on, off) in enumerate((('r', '#ff1c10', '#2a0705'), ('y', '#ffb01a', '#2a1c04'), ('a', '#12f0a0', '#06281f'), ('g', '#12f0a0', '#06281f'))):
             x, y = c - .63 + i * .42, 6.18
             here = name == lit
@@ -47,14 +47,6 @@ def signal(lit):
             for t, u in zip(a, a[1:]):  # 차양
                 q = [np.array([x + .175 * math.cos(v), y + .175 * math.sin(v), z]) for v, z in ((t, .2), (u, .2), (u, .23 + .24 * math.sin(u)), (t, .23 + .24 * math.sin(t)))]
                 p.add(np.array([[q[0], q[1], q[2]], [q[0], q[2], q[3]]]), '#17191b', rough=.7)
-    # 팔에 단 둥근 지시 표지와 네모 표지
-    p.add(rod((-6.1, 6.28, .04), (-6.1, 6.28, .10), .34, sides=18), '#73797e', **STEEL)           # 표지의 뒷면은 칠하지 않은 금속판이다. 겹친 판은 3cm씩 띄워 멀리서도 얼룩지지 않는다
-    p.add(rod((-6.1, 6.28, .10), (-6.1, 6.28, .13), .335, sides=18), '#f2f4f6', glow=.05, rough=.4)
-    p.add(rod((-6.1, 6.28, .12), (-6.1, 6.28, .16), .30, sides=18), '#1450a8', glow=.16, rough=.4)
-    for y in (6.14, 6.42):
-        p.add(box(-6.1, y - .02, .03, .5, .04, .03), '#6f7476', **STEEL)
-    p.add(box(-6.1, 6.10, .17, .07, .26, .04), '#f2f4f6', glow=.25)
-    p.add(box(-6.1, 6.33, .17, .24, .07, .04), '#f2f4f6', glow=.25)
     # 보행 신호: 세로 두 칸
     go = lit != 'r'
     p.add(box(-.02, 2.5, .24, .34, .78, .2), '#17191b')
@@ -143,6 +135,81 @@ def stand():
     return p
 
 
+def hull(p, stations, section, color, **finish):
+    """앞(+Z)에서 뒤로 이어지는 몸통. stations는 (z, 반폭, 아래, 위), section은 (폭의 비율, 높이의 비율)의 오른쪽 반쪽을 아래에서 위로."""
+    half = np.array([[(w * a, low + (high - low) * b, z) for a, b in section] for z, w, low, high in stations])
+    grid = np.concatenate([half, half[:, ::-1] * [-1, 1, 1]], 1)
+    tri, n, _ = sheet(grid)
+    if (n * (tri - [0, .8, 0])).sum() < 0:
+        tri, n = tri[:, ::-1], -n[:, ::-1]
+    p.add((tri, n), color, **finish)
+    for ring, toward in ((grid[0], 1), (grid[-1], -1)):      # 앞뒤 막음
+        cap = np.array([[ring[0], ring[i], ring[i + 1]] for i in range(1, len(ring) - 1)])
+        flip = np.cross(cap[:, 1] - cap[:, 0], cap[:, 2] - cap[:, 0])[:, 2] * toward < 0
+        cap[flip] = cap[flip][:, ::-1]
+        p.add(cap, color, **finish)
+
+
+def wheels(p, at, wide, r):
+    for z in at:
+        for s in (-1, 1):
+            p.add(rod((s * (wide - .24), r, z), (s * wide, r, z), r, sides=14), '#0c0d0e', rough=.9)
+            p.add(rod((s * (wide - .02), r, z), (s * (wide - .015), r, z), r * 1.17, sides=14), '#050606', rough=.95)       # 바퀴집의 그늘
+            p.add(rod((s * wide, r, z), (s * (wide + .004), r, z), r * .68, sides=12), '#24272a', rough=.5)
+            x = s * (wide + .009)
+            for a in np.arange(5) * math.tau / 5 + .3:       # 살 다섯
+                along, aside = np.array([0, math.cos(a), math.sin(a)]), np.array([0, -math.sin(a), math.cos(a)]) * r * .10
+                hub, tip = np.array([x, r, z]) - along * r * .08, np.array([x, r, z]) + along * r * .64
+                spoke = np.array([[hub - aside, tip - aside, tip + aside], [hub - aside, tip + aside, hub + aside]])
+                p.add(spoke if s > 0 else spoke[:, ::-1], '#a4a8ab', rough=.35, metal=.4)
+
+
+def car(color, cab=False):
+    """통제선 앞에 멈춘 승용차 4.7m. 특정한 차종이 아니다. cab이면 지붕에 표시등을 단 택시."""
+    p, paint = Prop(), dict(rough=.22, metal=.1)
+    side = [(.86, 0), (.97, .14), (1, .45), (.985, .75), (.93, .95), (.80, 1), (.35, 1.015)]
+    hull(p, [(2.30, .72, .34, .62), (2.22, .82, .24, .74), (1.9, .90, .19, .84), (1.25, .92, .18, .96), (0, .92, .18, 1.02), (-1.3, .92, .18, 1.06), (-1.95, .90, .22, 1.08), (-2.22, .84, .30, 1.04), (-2.30, .76, .40, .95)], side, color, **paint)
+    top = [(1, 0), (.93, .5), (.83, .93), (.74, 1)]
+    hull(p, [(1.38, .84, .93, .97), (.55, .84, .97, 1.44), (0, .84, .99, 1.52), (-.95, .84, 1.02, 1.50), (-2.02, .82, 1.04, 1.09)], top, '#0a0d11', rough=.08)
+    hull(p, [(.52, .64, 1.40, 1.465), (0, .66, 1.47, 1.545), (-.95, .65, 1.45, 1.525), (-1.22, .63, 1.37, 1.43)], [(1, 0), (.96, .8), (.7, 1)], color, **paint)
+    for s in (-1, 1):
+        for a, b in (((s * .80, .95, 1.28), (s * .64, 1.44, .54)), ((s * .81, 1.0, -.32), (s * .67, 1.50, -.30)), ((s * .78, 1.05, -1.92), (s * .63, 1.42, -1.12))):
+            p.add(rod(a, b, .035, sides=5), color, **paint)
+        p.add(box(s * .97, .94, .72, .18, .13, .10), color, **paint)
+        p.add(box(s * .62, .60, 2.22, .34, .11, .10), '#fff4e2', glow=.75)
+        p.add(box(s * .66, .80, -2.24, .32, .12, .08), '#ff1a10', glow=.30)
+    p.add(box(0, .36, 2.26, 1.1, .17, .08), '#14171a')
+    p.add(box(0, .46, 2.31, .50, .11, .02), '#e8eae6', glow=.05)
+    p.add(box(0, .60, -2.31, .50, .11, .02), '#e8eae6', glow=.05)
+    wheels(p, (1.42, -1.38), .925, .33)
+    if cab:
+        p.add(box(0, 1.53, -.25, .52, .15, .20), '#ffe9b8', glow=.7)
+    return p
+
+
+def bus():
+    """시내버스 11m. 노선 번호와 광고는 넣지 않는다. 안쪽은 불이 켜져 있다."""
+    p, blue = Prop(), '#1c57a6'
+    side = [(.97, 0), (1, .06), (1, .5), (.99, .90), (.93, .98), (.5, 1)]
+    hull(p, [(5.5, 1.18, .34, 3.02), (5.38, 1.24, .30, 3.12), (-5.35, 1.24, .30, 3.12), (-5.5, 1.18, .36, 3.04)], side, blue, rough=.3)
+    for s in (-1, 1):
+        for k in range(7):                                    # 옆 창: 짙은 유리 띠에 불 켜진 안쪽
+            z = 4.0 - k * 1.42
+            p.add(box(s * 1.235, 1.36, z, .03, 1.10, 1.32), '#c9c0a8' if k % 3 else '#a8b4b8', glow=.10, rough=.1)
+            p.add(box(s * 1.25, 1.36, z - .1 + .3 * (k % 2), .02, .42 + .12 * (k % 3), .34), '#4c463c', rough=.3)   # 창에 비친 승객
+        p.add(box(s * 1.245, .55, 0, .015, .10, 10.4), '#e6e8e6', rough=.4)
+        p.add(box(s * .88, .66, 5.45, .40, .20, .10), '#fff4e2', glow=.75)
+        p.add(box(s * 1.0, .85, -5.47, .20, .42, .08), '#ff1a10', glow=.28)
+        p.add(box(s * 1.38, 2.0, 5.42, .22, .42, .12), '#14171a')
+    p.add(box(0, 1.16, 5.46, 2.16, 1.36, .08), '#11161b', rough=.08)
+    p.add(box(0, 2.62, 5.45, 1.7, .28, .10), '#ff9a2a', glow=.20)
+    p.add(box(0, 1.5, -5.48, 1.9, 1.0, .06), '#11161b', rough=.08)
+    p.add(box(0, .46, 5.50, .52, .12, .03), '#f0d54a', glow=.05)
+    p.add(box(0, 3.1, -1.5, 1.7, .22, 3.0), '#d8dcdc', rough=.5)
+    wheels(p, (2.75, -3.0), 1.23, .48)
+    return p
+
+
 def nameplate():
     """도로명판의 기둥."""
     p = Prop()
@@ -173,8 +240,8 @@ def subway():
     p.add(box(0, 0, -REACH, 3.44, .62, .2), stone, glow=.014, rough=.6)
     p.add(box(0, 2.66, -REACH, 3.3, .08, .07), frame, glow=.012, **metal)
     # 짙은 회색의 평평한 지붕. 앞이 두껍고 밑면에 줄조명이 있다
-    p.add(box(0, 2.84, -REACH / 2 + .4, 4.1, .5, REACH + 1.5), '#d6d7d3', glow=.05, rough=.5)
-    p.add(box(0, 2.82, -REACH / 2 + .4, 3.9, .02, REACH + 1.3), '#b9bab6', glow=.05)
+    p.add(box(0, 2.84, -REACH / 2 + .4, 4.1, .5, REACH + 1.5), '#4d5154', glow=.006, rough=.5)
+    p.add(box(0, 2.82, -REACH / 2 + .4, 3.9, .02, REACH + 1.3), '#7d8083', glow=.03)
     p.add(box(0, 2.78, 1.10, 4.3, .62, .12), '#101214', glow=.004, rough=.25, metal=.2)       # 검은 처마 띠
     p.add(box(0, 2.30, .06, 3.2, .5, .1), dark, rough=.4)                                            # 이름판의 상자
     p.add(box(0, 2.27, .06, 3.2, .03, .12), frame, glow=.012, **metal)
@@ -185,7 +252,7 @@ def subway():
         p.add(box(x, .055, .10, 1.1, .02, .5), '#c8b020', glow=.06, rough=.4)
     # 앞에 선 역 이름 기둥
     p.add(box(2.15, 0, .55, .3, .06, .3), dark, **metal)
-    p.add(box(2.15, 0, .55, .56, 3.85, .14), '#33383c', glow=.01, rough=.4)
+    p.add(box(2.25, 0, .55, .80, 4.7, .16), '#2b2e31', glow=.006, rough=.4)
     return p
 
 
@@ -200,6 +267,15 @@ def subway_glass():
             z0, z1 = -.10 - i * step, -.02 - (i + 1) * step
             quad((s * SPAN, .73, z0), (s * SPAN, .73, z1), (s * SPAN, 2.66, z1), (s * SPAN, 2.66, z0))
         quad((s * SPAN, .73, -REACH), (0, .73, -REACH), (0, 2.66, -REACH), (s * SPAN, 2.66, -REACH))
+    return p
+
+
+def shelter_glass():
+    """버스 승차대(landmarks.py의 shelter)의 뒷벽 유리."""
+    p = Prop()
+    for x in (-3.35, 0, 3.35):
+        a, b = x - 1.55, x + 1.55
+        p.add(np.array([[(a, .35, -1.05), (b, .35, -1.05), (b, 2.45, -1.05)], [(a, .35, -1.05), (b, 2.45, -1.05), (a, 2.45, -1.05)]]), '#ffffff')
     return p
 
 
@@ -286,5 +362,5 @@ def write(props):
 
 
 if __name__ == '__main__':
-    write({'lamp': lamp(), 'lamp_arm': lamp_arm(), 'signal_go': signal('g'), 'signal_stop': signal('r'), 'mast': mast(), 'barrier_orange': barrier('#f2660f'), 'barrier_white': barrier('#f0eee6'),
-           'warning': beacon(), 'stand': stand(), 'nameplate': nameplate(), 'subway': subway(), 'subway_glass': subway_glass(), 'jet': jet(), 'grate': grate(), 'stakes': stakes(), 'skybeam': skybeam()})
+    write({'car_light': car('#b9bdc0'), 'car_dark': car('#1b2026'), 'cab': car('#c2591c', True), 'bus': bus(), 'lamp': lamp(), 'lamp_arm': lamp_arm(), 'signal_go': signal('g'), 'signal_stop': signal('r'), 'mast': mast(), 'barrier_orange': barrier('#f2660f'), 'barrier_white': barrier('#f0eee6'),
+           'warning': beacon(), 'stand': stand(), 'nameplate': nameplate(), 'subway': subway(), 'subway_glass': subway_glass(), 'shelter_glass': shelter_glass(), 'jet': jet(), 'grate': grate(), 'stakes': stakes(), 'skybeam': skybeam()})

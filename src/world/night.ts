@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { download } from './download';
-import { DUSK_SKY, mood } from './dusk';
+import { AIR, mood } from './dusk';
 
 /** 카메라·반사 카메라가 그릴 것을 고르는 레이어. 젖은 노면에 비칠 것은 REFLECTED도 켠다. */
 export const REFLECTED = 1;
@@ -12,7 +12,7 @@ export const night = {
   uLightMap: { value: null as THREE.Texture | null },
   /** 조명 지도의 (최소 x, 최소 z, 1/폭, 1/높이). */
   uLightRect: { value: new THREE.Vector4() },
-  /** 저녁의 광화문에서 물체가 닿는 곳과 나무 밑의 그늘(1이 밝다). 자리는 조명 지도와 같다. */
+  /** 물체가 닿는 곳과 나무 밑의 그늘(1이 밝다). 자리는 조명 지도와 같다. */
   uShadeMap: { value: null as THREE.Texture | null },
   /** 차량 바닥 중앙(xyz)과 전조등 켜짐(w). */
   uCarPosition: { value: Array.from({ length: MAX_CARS }, () => new THREE.Vector4(0, -1e4, 0, 0)) },
@@ -21,10 +21,12 @@ export const night = {
   /** 축간거리, 윤거, 길이, 폭의 절반. */
   uCarBody: { value: Array.from({ length: MAX_CARS }, () => new THREE.Vector4()) },
   uTime: { value: 0 },
-  /** 저녁의 광화문에서 흰색을 넘는 빛을 누르는 세기. 0이면 그대로다. */
+  /** 흰색을 넘는 빛을 누르는 세기. 0이면 그대로다. */
   uShoulder: { value: 0.75 },
-  /** 저녁의 광화문에 내리는 비. 0이면 그친 뒤다. */
+  /** 비의 세기. 0이면 그친 뒤다. createStage가 코스마다 정한다. */
   uRain: { value: 1 },
+  /** 시부야의 공기를 물들이는 두 색(dusk.ts). */
+  uAir: { value: [new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 1, 1)] },
 };
 
 export const NIGHT_GLSL = /* glsl */ `
@@ -34,10 +36,8 @@ uniform vec4 uCarPosition[${MAX_CARS}];
 uniform vec4 uCarForward[${MAX_CARS}];
 uniform vec4 uCarBody[${MAX_CARS}];
 uniform float uTime;
-#ifdef DUSK
 uniform float uShoulder;
 uniform float uRain;
-#endif
 
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 hash32(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
@@ -58,9 +58,8 @@ vec3 streetIrradiance(vec3 p, vec3 n) {
   return s.rgb * fade * mix(.62, 1., clamp(n.y * .5 + .5, 0., 1.));
 }
 
-#ifdef DUSK
 uniform sampler2D uShadeMap;
-${DUSK_SKY}
+${AIR}
 /** 지면에서는 구운 그늘을 읽고, 선 면은 밑동이 어둡다. */
 float contactShade(vec3 p, vec3 n) {
   vec2 at = (p.xz - uLightRect.xy) * uLightRect.zw;
@@ -68,7 +67,6 @@ float contactShade(vec3 p, vec3 n) {
   float lying = mix(1., textureLod(uShadeMap, at, 0.).r, smoothstep(.5, .15, abs(h)));
   return mix(mix(.55, 1., smoothstep(-.1, 1.3, h)), lying, smoothstep(.4, .8, n.y));
 }
-#endif
 
 /** 차 여섯 대의 전조등(하향등)과 후미등. shade에는 차 밑의 그늘이 곱해진다. */
 vec3 carIrradiance(vec3 p, vec3 n, inout float shade) {
@@ -176,14 +174,14 @@ export function lightByNight<T extends THREE.MeshStandardMaterial>(material: T, 
         totalEmissiveRadiance += nightGlow;`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         {
-          ${dusk ? 'nightShade *= contactShade(vNightPosition, nightNormal);' : ''}
+          nightShade *= contactShade(vNightPosition, nightNormal);
           vec3 carLight = carIrradiance(vNightPosition, nightNormal, nightShade);
           reflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseColor) * (streetIrradiance(vNightPosition, nightNormal) * ${street.toFixed(2)} + carLight);
           reflectedLight.indirectDiffuse *= nightShade;
         }
         ${light}`);
     // 멀수록 그쪽 지평선의 빛에 묻힌다.
-    if (dusk) shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', `
+    shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', `
         // MSAA는 톤매핑 전의 값을 평균한다. 흰색을 훌쩍 넘는 빛은 화소의 4분의 1만 덮어도 하얘져 가장자리가 계단지므로, 넘는 만큼 눌러 상한에 가깝게 한다. 빛무리처럼 거의 투명한 것은 더해지는 양으로 잰다.
         // 눌린 세기는 불투명한 것의 알파(1 + 넘친 양)에 실어, 후처리가 번짐에만 쓴다.
         float nightOver = 0.;
@@ -193,7 +191,7 @@ export function lightByNight<T extends THREE.MeshStandardMaterial>(material: T, 
         }
         #ifdef USE_FOG
           vec3 nightRay = vNightPosition - cameraPosition;
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, duskHaze(nightRay), duskFade(length(nightRay)));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, airFar(nightRay), airFade(length(nightRay)));
         #endif
         #ifdef OPAQUE
           gl_FragColor.a = 1. + nightOver;

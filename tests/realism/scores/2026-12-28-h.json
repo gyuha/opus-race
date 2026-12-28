@@ -1,0 +1,1077 @@
+{
+ "date": "2026-12-28",
+ "commit": "5eebbfd+uncommitted(snap_m)",
+ "run": "h",
+ "buildings": [
+  {
+   "rank": 1,
+   "id": "osm_way_233593619",
+   "name": "더플라자호텔",
+   "share": 0.04218887913023226,
+   "view": "b01",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 2,
+   "id": "osm_way_358297322",
+   "name": "신한은행",
+   "share": 0.029725173731114666,
+   "view": "b02",
+   "height": 0.5,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 0.5,
+   "reason": "g와 같은 점수. 새 결함: masses.py gwanggyo의 dict에 white 키가 둘이라 저층부 흰 띠(4.7~5.9m, 12.6~14.6m)가 빌드에서 사라지고 기단과 탑 사이에 2m 틈이 생김. 옥상 상자는 짙은 회색이라 흰 간판 상자로 안 읽힘. 높이는 그대로"
+  },
+  {
+   "rank": 3,
+   "id": "osm_way_840120858",
+   "name": "센트로폴리스빌딩 A",
+   "share": 0.029650457988456308,
+   "view": "b03",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 0.5,
+   "reason": "한 단 어깨와 가로 홈이 생김(centropolis/r1,r2). 창은 반 칸 어긋남 — g에도 있었고 g의 0.5는 원거리 줄무늬를 오판한 것. 남은 것: 꼭대기 뚫린 틀 없음"
+  },
+  {
+   "rank": 4,
+   "id": "osm_way_223418692",
+   "name": "서울특별시의회",
+   "share": 0.027884303841811627,
+   "view": "b04",
+   "height": null,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 5,
+   "id": "osm_way_141957176",
+   "name": "KT광화문빌딩 West",
+   "share": 0.027141646001341488,
+   "view": "b05",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 6,
+   "id": "osm_way_141957172",
+   "name": "교보생명빌딩",
+   "share": 0.026223978872558135,
+   "view": "b06",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 7,
+   "id": "osm_way_233592424",
+   "name": "롯데백화점",
+   "share": 0.02508965778642532,
+   "view": "b07",
+   "height": null,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 8,
+   "id": "osm_way_223166193",
+   "name": "동아일보사",
+   "share": 0.024176349914283874,
+   "view": "b08",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 9,
+   "id": "osm_way_141957167",
+   "name": "영풍빌딩",
+   "share": 0.023707522913977323,
+   "view": "b09",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 10,
+   "id": "osm_relation_10757525",
+   "name": "서울도서관",
+   "share": 0.021703262505352233,
+   "view": "b10",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 11,
+   "id": "osm_way_400821755",
+   "name": null,
+   "share": 0.0214557968657454,
+   "view": "b11",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 12,
+   "id": "osm_way_142096704",
+   "name": "DGB금융센터",
+   "share": 0.019172005952373866,
+   "view": "b12",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "근접 화면에서 베이지 석재 격자가 보임(office/다동85)"
+  },
+  {
+   "rank": 13,
+   "id": "osm_way_446597148",
+   "name": "트윈트리타워 A동",
+   "share": 0.01751546866382878,
+   "view": "b13",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 14,
+   "id": "osm_way_355644303",
+   "name": "동덕빌딩",
+   "share": 0.017260668901555903,
+   "view": "b14",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": null,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 15,
+   "id": "osm_way_772209894",
+   "name": "나인트리 프리미어 호텔 인사동",
+   "share": 0.016911101717462823,
+   "view": "b15",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 0.5,
+   "reason": "기둥과 금속 격자가 보임. 격자가 밝은 주황이고 입구 전체 폭(사진은 적갈색, 절반, nine3). g에도 격자는 있었고 g의 0은 시점에 안 잡힌 탓이 큼"
+  },
+  {
+   "rank": 16,
+   "id": "osm_way_223158459",
+   "name": "제일은행빌딩",
+   "share": 0.016707809037682597,
+   "view": "b16",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 17,
+   "id": "osm_way_233593620",
+   "name": "삼성빌딩",
+   "share": 0.016333162235877986,
+   "view": "b17",
+   "height": null,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 18,
+   "id": "osm_way_233593617",
+   "name": "한국 프레스센터",
+   "share": 0.016274419251696714,
+   "view": "b18",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 19,
+   "id": "osm_way_233593621",
+   "name": null,
+   "share": 0.01579926599857101,
+   "view": "b19",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 20,
+   "id": "osm_way_431428106",
+   "name": "서울다동우편취급국",
+   "share": 0.015173649828154211,
+   "view": "b20",
+   "height": null,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 21,
+   "id": "osm_way_518561379",
+   "name": "울지한국빌딩",
+   "share": 0.014859808777300785,
+   "view": "b21",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 22,
+   "id": "osm_way_377289798",
+   "name": "호텔코리아나",
+   "share": 0.014428038435076673,
+   "view": "b22",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 23,
+   "id": "osm_way_233593644",
+   "name": "프레지던트호텔",
+   "share": 0.0136211879826065,
+   "view": "b23",
+   "height": 1,
+   "mass": 1,
+   "wall": 0.5,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "저층 베이지 구멍 스크린과 갈색 벽돌은 맞음. 탑의 흰 골조가 모서리 기둥 둘뿐(qa/23_0). 흰 가로세로 골조를 넣을 것. 확신 중"
+  },
+  {
+   "rank": 24,
+   "id": "osm_way_233593639",
+   "name": null,
+   "share": 0.012305568909623256,
+   "view": "b24",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 25,
+   "id": "osm_way_1206228046",
+   "name": "종로타워",
+   "share": 0.012060629714998312,
+   "view": "b25",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 26,
+   "id": "osm_way_142096705",
+   "name": "광화문빌딩",
+   "share": 0.011802854479373041,
+   "view": "b26",
+   "height": 1,
+   "mass": 1,
+   "wall": 0.5,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "띠 구성은 같으나 밝은 베이지가 올리브 회갈색으로 보임(course/0150_2020_004). 한 단계 밝게. 확신 낮음"
+  },
+  {
+   "rank": 27,
+   "id": "osm_way_141957171",
+   "name": "대한민국역사박물관",
+   "share": 0.01135116161874432,
+   "view": "b27",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 28,
+   "id": "osm_way_446597149",
+   "name": "트윈트리타워 B동",
+   "share": 0.011093141516625434,
+   "view": "b28",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 29,
+   "id": "osm_way_117914845",
+   "name": "롯데호텔서울",
+   "share": 0.010579693853561374,
+   "view": "b29",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 30,
+   "id": "osm_way_512604959",
+   "name": null,
+   "share": 0.010345978346230553,
+   "view": "b30",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 31,
+   "id": "osm_way_381941869",
+   "name": null,
+   "share": 0.010258552601546187,
+   "view": "b31",
+   "height": 1,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 32,
+   "id": "osm_way_355849651",
+   "name": null,
+   "share": 0.00994835003072375,
+   "view": "b32",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 33,
+   "id": "osm_way_196079106",
+   "name": "주한미국대사관",
+   "share": 0.009734710849651773,
+   "view": "b33",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "정면 전체에 이어진 높은 담(course/0600_2024_032)"
+  },
+  {
+   "rank": 34,
+   "id": "osm_way_432721257",
+   "name": "템플스테이 통합정보센터",
+   "share": 0.009620444872797547,
+   "view": "b34",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 35,
+   "id": "osm_way_256815224",
+   "name": "한국관광공사 서울센터",
+   "share": 0.009576971763542962,
+   "view": "b35",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 36,
+   "id": "osm_way_1279049505",
+   "name": null,
+   "share": 0.008879436166974172,
+   "view": "b36",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 37,
+   "id": "osm_way_431428105",
+   "name": "동부다동빌딩",
+   "share": 0.0088257055895301,
+   "view": "b37",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 38,
+   "id": "osm_way_332565592",
+   "name": "서울파이낸스센터",
+   "share": 0.00831727974246147,
+   "view": "b38",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 39,
+   "id": "osm_way_560045906",
+   "name": "안국빌딩",
+   "share": 0.008193150951543092,
+   "view": "b39",
+   "height": null,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 40,
+   "id": "osm_way_196076051",
+   "name": "정부서울청사",
+   "share": 0.008041645505384032,
+   "view": "b40",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 41,
+   "id": "osm_way_431428104",
+   "name": null,
+   "share": 0.00799774857003519,
+   "view": "b41",
+   "height": null,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 42,
+   "id": "osm_way_223165015",
+   "name": "하나은행",
+   "share": 0.007800740117506058,
+   "view": "b42",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "원통 꼭대기 금속 띠에 구멍 한 줄(qa/23_1)"
+  },
+  {
+   "rank": 43,
+   "id": "osm_way_492414693",
+   "name": null,
+   "share": 0.007119656601032701,
+   "view": "b43",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 44,
+   "id": "osm_way_142096702",
+   "name": "현대해상빌딩",
+   "share": 0.00711224544216452,
+   "view": "b44",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 45,
+   "id": "osm_way_141779172",
+   "name": "일민미술관",
+   "share": 0.006700427591043871,
+   "view": "b45",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 46,
+   "id": "osm_way_233593640",
+   "name": null,
+   "share": 0.006463294707272844,
+   "view": "b46",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "곡면 꼭대기에 창 없는 띠가 생김. 옥상 흰 간판 글자는 여전히 없음. 확신 낮음"
+  },
+  {
+   "rank": 47,
+   "id": "osm_way_555212545",
+   "name": null,
+   "share": 0.005971516362085599,
+   "view": "b47",
+   "height": null,
+   "mass": null,
+   "wall": null,
+   "windows": null,
+   "topBase": null,
+   "reason": "실물 사진으로 식별하지 못함"
+  },
+  {
+   "rank": 48,
+   "id": "osm_way_555212631",
+   "name": null,
+   "share": 0.005952126133663742,
+   "view": "b48",
+   "height": 1,
+   "mass": 1,
+   "wall": 0.5,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "새 결함: 6층 흰 상자 쪽 아치를 삼각형 단위로 잘라 큰 아치의 오른쪽 다리가 없고 끝이 톱니 모양으로 허공에 남음(near/48_2025_087은 아치가 온전)"
+  },
+  {
+   "rank": 49,
+   "id": "osm_way_355849661",
+   "name": "교원투어빌딩",
+   "share": 0.0059106097399108356,
+   "view": "b49",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 0.5,
+   "reason": "street.py의 옥상 나무 5그루가 둥근 옥탑 원판에 묻혀 덤불 하나만 보임 → 옥탑 최상단 위(base+58.4m)나 옥탑 바깥 옥상으로"
+  },
+  {
+   "rank": 50,
+   "id": "osm_way_506246962",
+   "name": "대일빌딩",
+   "share": 0.005882472694569415,
+   "view": "b50",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": null,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 51,
+   "id": "osm_way_555212633",
+   "name": null,
+   "share": 0.005663752592191476,
+   "view": "b51",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "흰 상자 앞을 가리던 아치가 없어져 상자가 온전히 보임. 부작용은 #48에 반영"
+  },
+  {
+   "rank": 52,
+   "id": "osm_way_233593622",
+   "name": "한화빌딩",
+   "share": 0.005626013493094684,
+   "view": "b52",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  },
+  {
+   "rank": 53,
+   "id": "osm_way_609732052",
+   "name": null,
+   "share": 0.005529066590580487,
+   "view": "b53",
+   "height": 1,
+   "mass": 1,
+   "wall": 1,
+   "windows": 1,
+   "topBase": 1,
+   "reason": "같음(2026-12-28 h: g 화면과 나란히 대조)"
+  }
+ ],
+ "groups": {
+  "B": [
+   {
+    "id": "r01 차로·폭",
+    "score": 1,
+    "reason": "빗금 중앙분리대가 생김(course/0150_2020_004.jpg)"
+   },
+   {
+    "id": "r01 선 색",
+    "score": 1,
+    "reason": "차로 화살표가 생김"
+   },
+   {
+    "id": "r01 정지선·횡단보도",
+    "score": 1,
+    "reason": "중앙분리 섬이 없고 화살표·유도선 부족(0150_2020_004) → 황색 중앙선 자리에 분리 섬, 차로마다 직진·좌회전 화살표"
+   },
+   {
+    "id": "r02 차로·폭",
+    "score": 1,
+    "reason": "OSM 방향당 3차로와 같음(d의 판처럼 덮임은 재현되지 않음)"
+   },
+   {
+    "id": "r02 선 색",
+    "score": 1,
+    "reason": "교차부를 지나는 흰 점선이 보임"
+   },
+   {
+    "id": "r02 정지선·횡단보도",
+    "score": 1,
+    "reason": "OSM 횡단보도 위치와 같음(d의 꺾임 지적은 오판)"
+   },
+   {
+    "id": "r03 차로·폭",
+    "score": 1,
+    "reason": "OSM 3·4차로와 같음"
+   },
+   {
+    "id": "r03 선 색",
+    "score": 1,
+    "reason": "파란 전용차로 근거가 없어 지적 철회. 흰 차선·노란 중앙선이 같음"
+   },
+   {
+    "id": "r03 정지선·횡단보도",
+    "score": 1,
+    "reason": "z≈-302 횡단보도가 차도 폭을 다 덮음"
+   },
+   {
+    "id": "r04 차로·폭",
+    "score": 1,
+    "reason": "정지선·횡단보도는 지점 안에 근거 없음"
+   },
+   {
+    "id": "r04 선 색",
+    "score": 1,
+    "reason": "정지선·횡단보도는 지점 안에 근거 없음"
+   },
+   {
+    "id": "r04 정지선·횡단보도",
+    "score": null,
+    "reason": "정지선·횡단보도는 지점 안에 근거 없음"
+   },
+   {
+    "id": "r05 차로·폭",
+    "score": 1,
+    "reason": "OSM 방향당 3차로와 같음, 안전지대 노란 빗금 있음"
+   },
+   {
+    "id": "r05 선 색",
+    "score": 1,
+    "reason": "OSM 방향당 3차로와 같음, 안전지대 노란 빗금 있음"
+   },
+   {
+    "id": "r05 정지선·횡단보도",
+    "score": 1,
+    "reason": "OSM 방향당 3차로와 같음, 안전지대 노란 빗금 있음"
+   },
+   {
+    "id": "r06 차로·폭",
+    "score": 1,
+    "reason": "OSM 6차로, 노란 이중선·흰 차선이 사진과 같음"
+   },
+   {
+    "id": "r06 선 색",
+    "score": 1,
+    "reason": "OSM 6차로, 노란 이중선·흰 차선이 사진과 같음"
+   },
+   {
+    "id": "r06 정지선·횡단보도",
+    "score": null,
+    "reason": "OSM 6차로, 노란 이중선·흰 차선이 사진과 같음"
+   },
+   {
+    "id": "r07 차로·폭",
+    "score": 1,
+    "reason": "OSM 6차로와 같음"
+   },
+   {
+    "id": "r07 선 색",
+    "score": 1,
+    "reason": "OSM 6차로와 같음"
+   },
+   {
+    "id": "r07 정지선·횡단보도",
+    "score": null,
+    "reason": "OSM 6차로와 같음"
+   },
+   {
+    "id": "r08 차로·폭",
+    "score": 1,
+    "reason": "파란 버스 전용차로(도로 가장자리)가 2014_11 사진과 같고 횡단보도가 OSM 위치"
+   },
+   {
+    "id": "r08 선 색",
+    "score": 1,
+    "reason": "파란 버스 전용차로(도로 가장자리)가 2014_11 사진과 같고 횡단보도가 OSM 위치"
+   },
+   {
+    "id": "r08 정지선·횡단보도",
+    "score": 1,
+    "reason": "파란 버스 전용차로(도로 가장자리)가 2014_11 사진과 같고 횡단보도가 OSM 위치"
+   },
+   {
+    "id": "r09 차로·폭",
+    "score": 1,
+    "reason": "OSM 3+3차로와 같음, 선 색 사진 근거 없음"
+   },
+   {
+    "id": "r09 선 색",
+    "score": null,
+    "reason": "OSM 3+3차로와 같음, 선 색 사진 근거 없음"
+   },
+   {
+    "id": "r09 정지선·횡단보도",
+    "score": null,
+    "reason": "OSM 3+3차로와 같음, 선 색 사진 근거 없음"
+   },
+   {
+    "id": "r10 차로·폭",
+    "score": 1,
+    "reason": "d와 같음"
+   },
+   {
+    "id": "r10 선 색",
+    "score": 1,
+    "reason": "차로의 행선지 글자(시청·을지로)가 생김(course/2850_2024_111)"
+   },
+   {
+    "id": "r10 정지선·횡단보도",
+    "score": 1,
+    "reason": "d와 같음"
+   },
+   {
+    "id": "r11 차로·폭",
+    "score": null,
+    "reason": "d와 같이 사진 근거 없음"
+   },
+   {
+    "id": "r11 선 색",
+    "score": null,
+    "reason": "d와 같이 사진 근거 없음"
+   },
+   {
+    "id": "r11 정지선·횡단보도",
+    "score": 1,
+    "reason": "소공로 횡단보도와 정지선이 생김(x≈52, z 547)"
+   },
+   {
+    "id": "r12 차로·폭",
+    "score": 1,
+    "reason": "화살표가 생김"
+   },
+   {
+    "id": "r12 선 색",
+    "score": 1,
+    "reason": "화살표·마름모 표시가 생김"
+   },
+   {
+    "id": "r12 정지선·횡단보도",
+    "score": 1,
+    "reason": "비스듬한 횡단보도가 OSM 좌표의 기울기와 같음(d의 휨 지적은 오판)"
+   },
+   {
+    "id": "x1 옆길 차선",
+    "score": 1,
+    "reason": "차선·버스차로·화살표 있음(OSM 4차로)"
+   },
+   {
+    "id": "x2 옆길 차선",
+    "score": 1,
+    "reason": "분홍·파랑 유도선과 횡단보도가 생김(course/1050_2024_065.jpg)"
+   },
+   {
+    "id": "x3 옆길 차선",
+    "score": 1,
+    "reason": "차선 있음"
+   },
+   {
+    "id": "x4 옆길 차선",
+    "score": 1,
+    "reason": "차선 있음"
+   },
+   {
+    "id": "x5 옆길 차선",
+    "score": 1,
+    "reason": "청계천 쪽 붉은 자전거도로가 생김"
+   },
+   {
+    "id": "x6 옆길 차선",
+    "score": 1,
+    "reason": "차선 있음"
+   },
+   {
+    "id": "x7 옆길 차선",
+    "score": 1,
+    "reason": "차선 있음"
+   },
+   {
+    "id": "x8 옆길 차선",
+    "score": null,
+    "reason": "주택가 길, 차선 근거 없음"
+   }
+  ],
+  "C": [
+   {
+    "id": "잔디",
+    "score": 1,
+    "reason": "광화문 앞 직사각 잔디가 생김"
+   },
+   {
+    "id": "나무숲",
+    "score": 1,
+    "reason": "화단에 관목·꽃 하층 식재가 생김"
+   },
+   {
+    "id": "분수",
+    "score": 1,
+    "reason": "터널분수와 바닥분수 배치가 같음"
+   },
+   {
+    "id": "물길",
+    "score": 1,
+    "reason": "반사되는 수면이 이어짐"
+   },
+   {
+    "id": "바닥 무늬",
+    "score": 0.5,
+    "reason": "연도 글자는 생겼으나 같은 해가 잇달아 반복(1919가 네댓 판, 1897 두 판) → 판마다 다른 해를 차례로(cat/plaza2022/p2)"
+   },
+   {
+    "id": "광장 출입구",
+    "score": 1,
+    "reason": "유리 캐노피가 있고 선큰 바닥에 겹친 면 무늬가 안 보임"
+   },
+   {
+    "id": "가로등",
+    "score": 1,
+    "reason": "광장은 곧은 기둥형, 차도는 한 팔 곡선형"
+   },
+   {
+    "id": "신호등",
+    "score": 1,
+    "reason": "긴 가로 팔, 표지, 보행 신호가 있음"
+   },
+   {
+    "id": "버스 정류장",
+    "score": 0.5,
+    "reason": "지붕은 은회색이 됐으나 뒷벽이 띠 두 줄의 불투명 짙은 판 → 뒤가 비치는 유리(cat/gwplaza/2026_00)"
+   },
+   {
+    "id": "지하철 출입구",
+    "score": 1,
+    "reason": "지붕 띠와 내려가는 통로 2열이 생김"
+   }
+  ],
+  "D": [
+   {
+    "id": "광화문",
+    "score": 1,
+    "reason": "석축·홍예 3칸·중층 지붕이 같음"
+   },
+   {
+    "id": "월대",
+    "score": 1,
+    "reason": "높은 어도, 정면 계단, 끝 석수가 생김"
+   },
+   {
+    "id": "해태",
+    "score": 1,
+    "reason": "모습이 같음(가리던 보행자를 피해 d03 시점을 옮김)"
+   },
+   {
+    "id": "이순신장군상",
+    "score": 1,
+    "reason": "청동상과 높은 회색 좌대가 같음"
+   },
+   {
+    "id": "세종대왕상",
+    "score": 1,
+    "reason": "사다리꼴 좌대와 금색 동상"
+   },
+   {
+    "id": "세종문화회관",
+    "score": 1,
+    "reason": "두꺼운 처마와 보 줄"
+   },
+   {
+    "id": "동십자각",
+    "score": 1,
+    "reason": "석축이 짙은 회색(course/1200_2016_066)"
+   },
+   {
+    "id": "기념비전",
+    "score": 1,
+    "reason": "붉은 기둥, 울타리, 현판이 생김"
+   },
+   {
+    "id": "보신각",
+    "score": 1,
+    "reason": "검은 현판과 글자가 생김"
+   },
+   {
+    "id": "종로타워",
+    "score": 1,
+    "reason": "몸통·유리 상자·뚫린 층·고리의 비례가 같음"
+   },
+   {
+    "id": "서울도서관",
+    "score": 1,
+    "reason": "각진 탑과 화강석 정문"
+   },
+   {
+    "id": "신청사",
+    "score": 1,
+    "reason": "파도 처마와 청록 유리"
+   },
+   {
+    "id": "대한문과 돌담",
+    "score": 1,
+    "reason": "석단 없이 바닥 높이"
+   },
+   {
+    "id": "청계광장 조형물",
+    "score": 1,
+    "reason": "분홍·파랑 나선 원뿔과 바늘 끝"
+   },
+   {
+    "id": "서울광장",
+    "score": 1,
+    "reason": "동쪽 나무 띠가 빽빽해짐"
+   }
+  ],
+  "E": [
+   {
+    "id": "가로수 종류",
+    "score": 1,
+    "reason": "남대문로 소나무 수관이 덩어리로 보임"
+   },
+   {
+    "id": "가로수 크기",
+    "score": 1,
+    "reason": "길별로 높이가 다름"
+   },
+   {
+    "id": "가로수 간격",
+    "score": 1,
+    "reason": "세종대로는 빽빽하고 남대문로는 드묾"
+   },
+   {
+    "id": "북악산 윤곽",
+    "score": 1,
+    "reason": "둥근 정상의 원뿔"
+   },
+   {
+    "id": "인왕산 윤곽",
+    "score": 1,
+    "reason": "넓은 화강암 덩어리와 암벽(확신 중)"
+   }
+  ]
+ },
+ "note": "사본 /tmp/st/snap_m. g와 같은 규칙·카메라·근거, 근접 카메라 추가. 벽 #12·#23·#26은 이번에 판정. 을지로 s=2530~2700의 명판·인쇄·공구·조명 간판은 점수에 넣지 않음: 붙은 건물은 OSM 주소상 을지로1가·무교로의 사옥가이고, 근거 사진(cat/euljiro/2022_10 태광명판)은 같은 묶음(훈련원공원·국도호텔·인현동)으로 보아 을지로3~5가 쪽이며 촬영 좌표는 확인 못함. 을지로입구 2025 사진(cbd/2025_01, euljiro/2025_02)에는 그런 간판이 없음 → 그 자리에 있을 법하지 않음(확신 중상). 역 출입구는 course/2550_2017_106과 형식이 같음. 도로명판·가게 간판은 사진 근거 없음."
+}

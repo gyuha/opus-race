@@ -131,14 +131,14 @@
    "windows": "창이 적은 막힌 벽이 대부분",
    "topAndBase": "저층부에 진열창과 조명",
    "evidence": [
-    "a1_namdaemunro/7.jpg",
-    "cat/lotte_dept/2016_05.jpg"
+    "a1_namdaemunro/7.jpg"
    ],
    "identifiedBy": "을지로입구 교차로 야경에서 LOTTE HOTEL 탑 앞의 낮은 건물",
    "confidence": "medium",
    "unknown": [
     "height(정확한 층수)"
-   ]
+   ],
+   "correction": "2026-12-28 qa8: cat/lotte_dept/2016_05.jpg는 AVENUEL(OSM way 233592423, 별개 건물) 사진이라 근거에서 뺌. 세로 띠창 12줄·3단 분절 지적 철회"
   },
   {
    "rank": 8,
@@ -557,7 +557,8 @@
    ],
    "identifiedBy": "\"LOTTE HOTEL\" 표지",
    "confidence": "high",
-   "unknown": []
+   "unknown": [],
+   "correction": "2026-12-28 qa8: 주황색 낮은 건물은 호텔 기단이 아니라 별개 OSM way 400821755. 기단 지적 철회"
   },
   {
    "rank": 30,
@@ -815,16 +816,17 @@
    "share": 0.007119656601032701,
    "height": 49.0,
    "heightSource": "OSM height",
-   "shape": "15층(지상) 직사각 건물. 남쪽 끝에 층마다 튀어나온 작은 발코니 줄",
+   "shape": "15층(지상) 직사각 건물. 북쪽 면의 안쪽(동쪽) 끝에 층마다 튀어나온 작은 발코니 줄",
    "wall": "흰색·밝은 베이지 타일",
-   "windows": "푸른 유리의 가로 띠 창(도로 면), 옆면은 작은 창 몇 열",
+   "windows": "푸른 유리의 가로 띠 창(서쪽 도로 면), 북쪽 면은 작은 창 몇 열",
    "topAndBase": "옥상에 작은 탑옥, 저층 상가",
    "evidence": [
     "office/견지동68-5ss빌딩.jpg"
    ],
    "identifiedBy": "우정국로 48 = 견지동 68-5, 템플스테이(56)보다 남쪽 자리",
    "confidence": "medium",
-   "unknown": []
+   "unknown": [],
+   "correction": "2026-12-28 qa8: 우정국로 동쪽 건물(OSM 좌표)이라 사진의 정면 왼쪽 면은 북쪽. \"남쪽 끝 발코니\"를 고침"
   },
   {
    "rank": 44,
@@ -973,7 +975,7 @@
    "heightSource": "OSM 층수 6(미터 값 없음)",
    "shape": "6층 안팎의 직사각 상자",
    "wall": "흰 무창 벽",
-   "windows": "가운데 큰 격자 유리면",
+   "windows": "북동 모서리에 큰 격자 유리면(동쪽 면에서는 북쪽 절반, 북쪽 면에서는 동쪽 부분), 나머지는 흰 무창 벽",
    "topAndBase": "평평한 꼭대기, 1층 상가",
    "evidence": [
     "near/48_2025_087.jpg",
@@ -981,7 +983,8 @@
    ],
    "identifiedBy": "율곡로에서 찍은 2025년 사진, 방위 순서 #48→#51→#36이 사진 배치와 일치",
    "confidence": "medium",
-   "unknown": []
+   "unknown": [],
+   "correction": "2026-12-28 qa8: near/48_2025_087(동쪽에서)·093(북서에서)을 대조해 유리면 위치를 면별로 적음"
   },
   {
    "rank": 52,
@@ -1026,7 +1029,8 @@
    "광화문 앞 사직로는 분홍·파랑 유도선(course/1050_2024_065)",
    "남대문로는 파란 버스 전용차로(cat/namdaemunro/2014_11)",
    "차로 수는 OSM lanes 태그(.cache/seoul/osm.json)",
-   "옆길(종로·청계천로 등)에는 차선과 노면 글자가 있다(course/0300_2024_013, 2100_2024_093)"
+   "옆길(종로·청계천로 등)에는 차선과 노면 글자가 있다(course/0300_2024_013, 2100_2024_093)",
+   "2026-12-28 qa8: 파란 버스 전용차로 근거는 남대문로뿐. r03(세종대로 s=600)에는 요구하지 않음"
   ],
   "C": [
    "2026년 광장: 밝은 화강석 포장, 서쪽의 여러 수종 나무숲, 세종문화회관 앞 검은 승전비 조형물 열, 돌기둥 열, 흰 평지붕 출입구(cat/gwplaza/2026_00~09)",

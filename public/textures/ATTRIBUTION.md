@@ -4,7 +4,7 @@
 
 | 파일 | 원본 | 이용 조건 |
 |---|---|---|
-| `asphalt_*`, `paving_*`, `walls_*` | [ambientCG](https://ambientcg.com) Asphalt025C, PavingStones128, Tiles133A, Tiles107, Tiles138, Concrete031, Concrete034, CorrugatedSteel007A | [CC0 1.0](https://docs.ambientcg.com/license/) |
+| `asphalt_*`, `walls_*` | [ambientCG](https://ambientcg.com) Asphalt025C, Tiles133A, Tiles107, Tiles138, Concrete031, Concrete034, CorrugatedSteel007A | [CC0 1.0](https://docs.ambientcg.com/license/) |
 | `signs.webp`, `screens.webp`의 글자 | [Google Fonts](https://github.com/google/fonts/tree/main/ofl) 26종(목록은 `tools/city/look/download.sh`) | [SIL OFL 1.1](https://openfontlicense.org) |
 | `signs.webp`, `screens.webp`의 제품·풍경 사진 | **AI 생성 이미지** 11장(아래 목록) | 실제 인물·상표를 본뜨지 않도록 만든 가상 이미지 |
 | `rooms.webp`의 매장 | **AI 생성 이미지** 10장(아래 목록). 나머지 방은 직접 만든 모델을 Blender로 렌더링 | 위와 같음 |

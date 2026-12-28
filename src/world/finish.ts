@@ -1,8 +1,8 @@
 import type * as THREE from 'three';
 import { loadTextureArray } from './night';
 
-/** 외벽의 마감재. 셰이더의 상수와 같다. flamed 버너구이 화강석, honed 연마 화강석, brick 벽돌과 작은 타일, concrete 거푸집 자국이 있는 콘크리트, metal 도장 금속판, render 미장 */
-export const FINISH = { flamed: 0, honed: 1, brick: 2, concrete: 3, metal: 4, render: 5 } as const;
+/** 외벽의 마감재. 셰이더의 상수와 같다. flamed 버너구이 화강석, honed 연마 화강석, brick 벽돌과 작은 타일, concrete 거푸집 자국이 있는 콘크리트, metal 도장 금속판, render 미장, tile 도쿄 건물에 흔한 95×45mm 유약 타일 */
+export const FINISH = { flamed: 0, honed: 1, brick: 2, concrete: 3, metal: 4, render: 5, tile: 6 } as const;
 
 let scans: Promise<THREE.DataArrayTexture[]> | null = null;
 /** 벽과 모형이 함께 쓰는 두 텍스처. 한 번만 받는다. */
@@ -20,7 +20,13 @@ vec4 wallFinish(float kind, vec2 at, vec2 id, vec2 cell, vec2 fw, out vec2 tilt)
   float wide = max(fw.x, fw.y), near = clamp(1.4 - wide * 26., 0., 1.), panel = clamp(1.4 - max(fw.x / cell.x, fw.y / cell.y) * 2.5, 0., 1.);
   float layer = kind > 2.5 && kind < 3.5 ? 3. : 4.;
   vec3 uv = vec3(at / (layer < 3.5 ? 2.6 : 1.7), layer);
+#ifdef DUSK
   vec3 scan = texture(uWallColor, uv).rgb, detail = texture(uWallDetail, uv).rgb;
+#else
+  // 시부야의 마감재 가운데 스캔을 쓰는 것은 콘크리트뿐이다
+  vec3 scan = vec3(.105), detail = vec3(.5);
+  if (layer < 3.5) { vec2 px = vec2(fw.x, 0.) / 2.6, py = vec2(0., fw.y) / 2.6; scan = textureGrad(uWallColor, uv, px, py).rgb; detail = textureGrad(uWallDetail, uv, px, py).rgb; }
+#endif
   vec2 scanned = (detail.rg * 2. - 1.) * vec2(1., -1.);
   vec3 one = hash32(id + 3.7);
   vec2 lean = (one.xy - .5) * panel;
@@ -34,11 +40,12 @@ vec4 wallFinish(float kind, vec2 at, vec2 id, vec2 cell, vec2 fw, out vec2 tilt)
     tilt = honed ? lean * .045 : scanned * .26 * near + lean * .03;
     rough = honed ? .26 + .10 * one.x : .82;
     lost = honed ? .0 : .05 * (1. - near);
-  } else if (kind < 2.5) {
-    // 벽돌: 길이 0.21m, 높이 0.075m를 반 장씩 어긋나게 쌓고 줄눈이 들어가 있다
-    const vec2 size = vec2(.21, .075);
+  } else if (kind < 2.5 || kind > 5.5) {
+    // 벽돌: 길이 0.21m, 높이 0.075m를 반 장씩 어긋나게 쌓고 줄눈이 들어가 있다. 타일은 더 작고 줄이 맞으며 유약이 매끈하다
+    bool glazed = kind > 5.5;
+    vec2 size = glazed ? vec2(.10, .05) : vec2(.21, .075);
     vec2 q = at / size;
-    q.x += .5 * mod(floor(q.y), 2.);
+    if (!glazed) q.x += .5 * mod(floor(q.y), 2.);
     vec2 f = (fract(q) - .5) * size, edge = size * .5 - abs(f);
     vec3 r = hash32(floor(q) + id * 17.);
     float seen = clamp(1.4 - wide / size.y * 2.2, 0., 1.), mortar = 1. - smoothstep(.004 - wide * .5, .006 + wide * .5, min(edge.x, edge.y));
@@ -46,6 +53,7 @@ vec4 wallFinish(float kind, vec2 at, vec2 id, vec2 cell, vec2 fw, out vec2 tilt)
     tilt = (sign(f) * smoothstep(.016, .004, edge) * .55 * (1. - mortar) + (r.yz - .5) * .06 + scanned * .10) * seen;
     rough = mix(.72 + .16 * r.y, .95, mortar * seen);
     lost = .10 * (1. - seen);
+    if (glazed) { tone = mix(vec3(1.), tone, .45); tilt *= .6; rough = mix(.20 + .10 * r.y, .8, mortar * seen); lost = .03 * (1. - seen); }
   } else if (kind < 3.5) {
     // 콘크리트: 거푸집의 이음과 0.9m마다 남은 폼타이 구멍
     vec2 g = (fract(at / vec2(.9, .6) + .25) - .5) * vec2(.9, .6);

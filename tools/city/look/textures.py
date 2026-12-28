@@ -32,11 +32,8 @@ def surface(name, size):
     return at('Color'), Image.merge('RGB', (n[0], n[1], at('Roughness').split()[0]))
 
 
-for name, source in (('asphalt', 'Asphalt025C'), ('paving', 'PavingStones128')):
-    for image, kind in zip(surface(source, 1024), 'cn'):
-        if name == 'asphalt':
-            image = even(image, 14)
-        image.save(OUT / f'{name}_{kind}.webp', quality=86, method=6)
+for image, kind in zip(surface('Asphalt025C', 1024), 'cn'):
+    even(image, 14).save(OUT / f'asphalt_{kind}.webp', quality=86, method=6)
 # 벽 재질은 세로로 이어 붙인다. 실행할 때 텍스처 배열로 나눈다.
 sheets = [Image.new('RGB', (512, 512 * len(WALLS))) for _ in 'cn']
 for i, name in enumerate(WALLS):

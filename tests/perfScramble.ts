@@ -8,7 +8,7 @@
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { build, preview } from 'vite';
-import { launch, machineLoad, ROOT, VEHICLES, writeResult } from './lib.ts';
+import { launch, machineLoad, ROOT, VEHICLES, waitForHook, writeResult } from './lib.ts';
 
 const { values } = parseArgs({ options: { cost: { type: 'boolean', default: false }, rounds: { type: 'string', default: '2' } } });
 const FROM = 375;
@@ -53,8 +53,7 @@ async function measure(vehicle: string, scale: number, uncapped: boolean, off?: 
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript((off) => { (window as any).__off = off ? { [off]: true } : {}; }, off);
     await page.goto(`${url}?qa=1&seed=1&course=shibuya&autopilot=1&vehicle=${vehicle}${off === 'hud' ? '&hud=0' : ''}`);
-    await page.waitForFunction(() => window.__qa, undefined, { timeout: 120_000 });
-    await page.evaluate(() => window.__qa!.ready);
+    await waitForHook(page);
     await page.waitForTimeout(2000);
     // 소리를 끄는 조건에서는 soundscape가 만들어지지 않게 입력 없이 출발한다(?start=1과 같은 상태).
     if (off === 'sound') await page.evaluate(() => (document.querySelector<HTMLElement>('.start')!).click());

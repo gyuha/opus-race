@@ -22,7 +22,7 @@ export interface Harness {
 }
 
 const EVENT_TYPES: (keyof GameEvents)[] = [
-  'phase', 'countdown', 'checkpoint', 'lap', 'finish', 'collision', 'respawn', 'pause',
+  'phase', 'countdown', 'checkpoint', 'lap', 'finish', 'collision', 'wreck', 'respawn', 'pause',
 ];
 
 export function createHarness(

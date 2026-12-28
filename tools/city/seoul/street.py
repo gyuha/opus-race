@@ -27,9 +27,8 @@ STEP = 28.0
 DETAIL_ROAD = (290, 830)  # 자세히 꾸미는 세종대로 구간의 s
 ARM = (1400, 2760)  # 팔이 곧은 가로등이 선 우정국로·남대문로·을지로의 s
 MARKET = (1375, 2760)  # 상가가 이어지는 우정국로·종각·남대문로·을지로의 s
-# 가게 갈래별 방 그림(앞의 것이 더 어울린다). 사람이 그려진 방은 사람이 뒷벽에 맺혀 실제보다 커 보이므로 쓰지 않는다.
-# 갈래마다 유리 너머의 방. 20부터는 src/world/interior.ts가 그린다: 20 돌벽 로비, 21 카페, 22 은행, 23 편의점, 24 빈 점포, 25 나무벽 로비, 26 라운지, 27 커튼
-INSIDE = {'food': (2, 3), 'cafe': (21, 6), 'clothes': (4, 12), 'shoes': (7, 12), 'bag': (12, 4), 'beauty': (12, 1), 'pharmacy': (1, 23), 'mart': (23, 0), 'clinic': (26, 22), 'office': (26, 22), 'bank': (22, 26), 'lobby': (20, 26, 25, 21), 'hall': (25, 24), 'glass': (20, 26)}
+# 유리 너머의 방은 모두 src/world/interior.ts가 난수로 다르게 그린다: 20 돌벽 로비, 21 카페, 22 은행, 23 편의점, 24 빈 점포, 25 나무벽 로비, 26 라운지, 27 커튼, 28 흰 등의 유리 로비, 29 식당, 30 옷 가게, 31 잡화점
+INSIDE = {'food': (29,), 'cafe': (21,), 'clothes': (30,), 'shoes': (31,), 'bag': (31,), 'beauty': (31,), 'pharmacy': (31,), 'mart': (23,), 'clinic': (26, 22), 'office': (26, 22), 'bank': (22,), 'lobby': (20, 26, 25, 21), 'hall': (25, 24)}
 STONE = (20, 20, 20, 20, 20, 21, 21, 22, 26, 26, 23, 24, 27)          # 사옥의 로비 옆 칸. 커튼은 열에 하나가 안 된다
 TRADES = {'s_cafe': 'cafe', 's_bakery': 'cafe', 's_bag': 'bag', 's_pharmacy': 'pharmacy', 's_mart': 'mart', 's_print': 'office'}
 TRADE = lambda name: TRADES.get(name) or name.split('_')[1]
@@ -68,7 +67,7 @@ def facades():
 class Surface:
     """실제로 그리는 지면이나 지붕(mass.py가 쓴 메시)의 높이. 지면은 지형을 격자로 잘라 만들어 지형 함수와 조금 다르고, 지붕은 부분마다 높이가 다른 건물이 있다."""
 
-    def __init__(self, names=('sidewalk', 'ground', 'carriageway', 'lawn', 'road')):
+    def __init__(self, names=('sidewalk', 'curb', 'ground', 'carriageway', 'lawn', 'road')):
         tri = []
         for file in sorted((WORK / 'pack').glob('detail_*.json')):
             doc, blob = json.loads(file.read_text()), file.with_suffix('.bin').read_bytes()
@@ -77,6 +76,8 @@ class Surface:
                     v = np.frombuffer(blob, np.float32, m['vertices'] * 8, m['offset']).reshape(-1, 8)[:, :3] + doc['origin']
                     tri.append(v[np.frombuffer(blob, np.uint32, m['indices'], m['offset'] + m['vertices'] * 32 + (m['vertices'] * 2 + 3) // 4 * 4)].reshape(-1, 3, 3))
         self.tri = np.concatenate(tri)
+        a, b = (self.tri[:, k][:, [0, 2]] - self.tri[:, 0][:, [0, 2]] for k in (1, 2))
+        self.tri = self.tri[np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) > 1e-5]          # 연석의 선 면은 뺀다
         self.tree = shapely.STRtree(shapely.polygons(self.tri[:, :, [0, 2]]))
 
     def __call__(self, xz):
@@ -141,24 +142,22 @@ class Street:
 
 
 def furnish(shops, trades):
-    """점포마다 방 그림 둘(폭이 넓으면 번갈아 쓴다)과 밝기를 고른다. 가까운 점포와 겹치지 않는 것을 앞에서부터 고르고, 방 + 32 × 옆 칸의 방 + 1024 × 밝기로 적는다."""
+    """점포마다 업종에 맞는 방과 밝기를 고르고 33 × 방 + 1024 × 밝기로 적는다. 60m 안의 같은 방끼리는 난수(색, 가구의 자리)를 멀리 떨어뜨린다."""
     placed, lights = [], []
     for i, trade in enumerate(trades):
         x, _, z, yaw, w, h, _, seed, kind = shops[i * 9:i * 9 + 9]
-        spans = max(1, math.floor(w / h + .5))
-        at = [np.array([x + math.cos(yaw) * o, z - math.sin(yaw) * o]) for o in ((np.arange(spans) + .5) / spans - .5) * w]
-        near = [(r, q) for r, q in placed if np.linalg.norm(q - [x, z]) < 32]
         if isinstance(trade, int):                            # 사옥은 방을 정해 두었다. 밝기는 건물 안에서 비슷하다
             shops[i * 9 + 6] = trade + 32 * trade + 1024 * int(3 + 3 * seed)
             continue
-        pool = INSIDE[trade]
-        cost = lambda pair: sum(10 / max(np.linalg.norm(q - p), 2) ** 2 for j, p in enumerate(at) for r, q in near if r == pair[j % 2]) + .012 * (pool.index(pair[0]) + pool.index(pair[1]) * (spans > 1))
-        pair = min(((a, b) for a in pool for b in pool if a != b), key=cost)
-        placed += [(pair[j % 2], p) for j, p in enumerate(at)]
+        near = [(r, s) for r, s, q in placed if np.linalg.norm(q - [x, z]) < 60]
+        room = min(INSIDE[trade], key=lambda r: sum(r == o for o, _ in near) + .1 * INSIDE[trade].index(r))
+        low, span = {'bag': (0, .5), 'shoes': (0, .5), 'beauty': (.5, .5), 'pharmacy': (.5, .5)}.get(trade, (0, 1))
+        seed = max((low + span * ((seed + k * .618) % 1) * .998 for k in range(24)), key=lambda v: min([abs(v - s) for r, s in near if r == room] + [.2]))
+        placed.append((room, seed, np.array([x, z])))
         beside = [l for l, q in lights if np.linalg.norm(q - [x, z]) < w + 2]
         level = max(range(8), key=lambda l: min([abs(l - b) for b in beside] + [3]) + (seed * 97 + l * .618) % 1)
         lights.append((level, np.array([x, z])))
-        shops[i * 9 + 6] = pair[0] + 32 * pair[1] + 1024 * level
+        shops[i * 9 + 6], shops[i * 9 + 7] = room * 33 + 1024 * level, round(seed, 3)
 
 
 def facing(d):
@@ -204,6 +203,8 @@ def main():
             q, _ = st.road(s, sign, GAP)
             if q[1] > STATUES[0][1] and math.dist(q, STATUES[0]) < 22:  # 다가오는 차에서 이순신상을 가리는 기둥은 상 옆으로 옮긴다
                 q, _ = st.road(s + STEP / 2, sign, GAP)
+            if math.dist(q, (2.5, -77.6)) < 3:                         # 세종대로 270m에서 등불이 이순신상의 가슴에 겹치는 등 하나는 세우지 않는다
+                continue
             if not shapely.contains_xy(roads, *q) and course.outside(q[None])[0] > GAP - .3 and not shapely.contains_xy(zebra, *q):
                 spots.append(q)
     known = np.array([np.stack(lonlat_to_xz(e['lon'], e['lat'])) for e in elements if e['type'] == 'node' and e.get('tags', {}).get('highway') == 'street_lamp'])
@@ -264,14 +265,14 @@ def main():
     print('옆길 신호등', len(stops_))
 
     # ── 도로 표지, 도로명판 ──
-    for s, name in ((150, 'g_sejong'), (690, 'g_gate'), (1210, 'g_anguk'), (1800, 'g_jonggak'), (2290, 'g_euljiro'), (2880, 'g_cityhall')):
+    for s, name in ((150, 'g_sejong'), (690, 'g_gate'), (1210, 'g_anguk'), (1800, 'g_jonggak'), (2290, 'g_euljiro'), (2482, 'g_eulji1'), (2880, 'g_cityhall')):
         q, d = st.road(s, 1, .9)
         st.prop('mast', q, facing(-d))
         st.sign(name, q + np.array([d[1], -d[0]]) * 4.9 - d * .16, 6.55, facing(-d), 5.0, 2.5, .07, .42)
     for s, name in ((40, 'n_sejong'), (330, 'n_sejong'), (560, 'n_sejong'), (900, 'n_yulgok'), (1130, 'n_yulgok'), (1420, 'n_ujeong'), (1700, 'n_ujeong'), (2090, 'n_namdaemun'), (2470, 'n_eulji'), (2620, 'n_eulji'), (2900, 'n_sogong')):
         q, d = st.road(s, 1, 1.0)
         st.prop('nameplate', q, facing(-d))
-        st.sign(name, q - d * .06, 2.75, facing(-d), 1.35, .35, .03, .25)
+        st.sign(name, q - d * .06, 2.75, facing(-d), *((2.0, .52) if name == 'n_eulji' else (1.35, .35)), .03, .25)
 
     # ── 노면 표시: 가는 쪽 차로마다 화살표, 제한 속도, 횡단보도 예고 마름모 ──
     lanes = np.load(WORK / 'lanes.npz')
@@ -339,17 +340,57 @@ def main():
             q = q + np.array([-d[1], d[0]]) * -(many - 1) * 1.6
             if 9 < course.outside(q[None])[0] < 200:
                 st.paint.extend([SPRITE['p_bus'], q[0], st.height(q), q[1], math.atan2(-d[0], -d[1]), 2.4, 6.5])
+    for x in middles(2682)[:-1]:                             # 시청 앞 네거리의 행선지(2850_2024_111)
+        st.write_on_road('p_to0', 2682, x, 2.3, 4.6)
+    for x in oncoming(2682)[1:]:
+        st.write_on_road('p_to1', 2682, x, 2.4, 4.6, True)
     for s in (440, 640, 1560, 2200):
         st.write_on_road('p_slow', s, middles(s)[-1], 2.6, 5.0)
 
+    # ── 통제선에 막혀 옆길에 늘어선 차. 전조등이 코스 쪽을 본다 ──
+    chance, parked, kerb = np.random.default_rng(21), [], drives.buffer(-.4)
+    for e in ways:
+        t = e.get('tags', {})
+        many = number(t.get('lanes')) or (2 if t.get('highway') in ('tertiary', 'residential', 'unclassified') else 0)
+        if not many or t.get('highway') not in WIDTH or t.get('tunnel') in ('yes', 'building_passage') or 'geometry' not in e:
+            continue
+        line = LineString(place_of(e))
+        oneway = t.get('oneway') == 'yes'
+        for a in np.arange(3, line.length - 3, 1.0):
+            q, f = (np.array(line.interpolate(v).coords[0]) for v in (a - 1, a + 1))
+            d, away = (f - q) / np.linalg.norm(f - q), course.outside(np.stack([q, f]))
+            if not 6 < away[0] < 62 or abs(away[1] - away[0]) < 1.1:      # 코스와 나란한 길에는 세우지 않는다
+                continue
+            q = (q + f) / 2
+            ahead = away[1] < away[0]                          # 선의 방향이 코스 쪽인가
+            for lane in range(int(many)):
+                shift = (lane - (many - 1) / 2) * 3.2
+                forward = oneway or shift > 0                  # 우측통행: 선의 오른쪽 차로가 선의 방향으로 간다
+                toward = forward == ahead
+                h = d if forward else -d
+                spot = q + np.array([-d[1], d[0]]) * shift
+                kind = str(chance.choice(['car_light', 'car_dark', 'cab', 'bus'], p=[.42, .34, .10, .14])) if many > 2 else str(chance.choice(['car_light', 'car_dark', 'cab'], p=[.48, .40, .12]))
+                size = 5.6 if kind == 'bus' else 2.4
+                body = lambda grow: LineString([spot - h * (size + grow), spot + h * (size + grow)]).buffer(1.05, cap_style='flat')
+                if not toward and chance.random() < .75 or not kerb.contains(body(0)) or body(0).distance(course.strip) < 3.2 or body(.8).intersects(zebra) or any(body(.9).intersects(o) for o in parked):
+                    continue
+                if chance.random() < .06:                      # 줄 사이가 조금씩 빈다
+                    continue
+                first = not any(LineString([spot, spot + h * 16]).intersects(o) for o in parked)
+                parked.append(body(0))
+                st.prop(kind, spot, facing(h), 0)
+                if toward and first:
+                    st.floods.extend([spot[0] + h[0] * (size + 2.5), st.height(spot) + .9, spot[1] + h[1] * (size + 2.5), 0, 0, 0, 30, 27, 23, 1])
+    print('옆길에 선 차', {k: len(st.props.get(k, [])) // 5 for k in ('car_light', 'car_dark', 'cab', 'bus')})
+
     # ── 차단 시설: 코스 밖으로 난 찻길마다 연석 자리(물리 벽)에 방호벽을 세운다 ──
-    count = 0
+    count, mouths = 0, drives.buffer(-.75)            # 양 끝의 방호벽이 어귀의 연석에 박히지 않게 반 칸 물린다
     for side in (-1, 1):
         run = []
         for s in np.arange(0, course.length, 1.25):
             q, d = st.road(s, side, .3)
             wall, _ = st.road(s, side, 1.6)
-            if shapely.contains_xy(drives, *wall) and course.outside(q[None])[0] > .1:
+            if shapely.contains_xy(mouths, *wall) and course.outside(q[None])[0] > .1:
                 run.append((s, q, d))
                 continue
             if len(run) >= 2:
@@ -391,7 +432,9 @@ def main():
                 continue
             if 1.5 < course.outside(q[None])[0] < 40:
                 st.prop('subway', q, facing(d))
-                st.prop('subway_glass', q, facing(d))
+                # 계단은 바닥에 놓인 면에 그린다. 땅이 기운 곳에서는 가장 높은 구석에 맞춰 올려야 보도가 덮지 않는다
+                rise = max(st.height(q - d * a + np.array([d[1], -d[0]]) * b) for a in (0, 2, 4, 6) for b in (-1.5, 0, 1.5)) - st.height(q)
+                st.prop('subway_glass', q, facing(d), CURB + max(0, float(rise)))
                 blocked.append(body.buffer(2))
                 st.floods.extend([q[0], st.height(q) + 2.6, q[1], 0, 0, 0, 60, 52, 40, 1])
                 name = 'sub_anguk' if q[0] > 400 and q[1] < -500 else 'sub_jonggak' if q[0] > 400 and q[1] < 150 else 'sub_euljiro' if q[0] > 250 else 'sub_cityhall' if q[1] > 250 else 'subway' if abs(q[0]) < 90 and q[1] < 80 else None
@@ -402,10 +445,11 @@ def main():
                 if name:
                     st.sign(name, q + d * .13 + across_ * .3, 2.55, facing(d), 1.68, .45, .03, .5)
                     for turn_ in (1, -1):
-                        st.sign(f'pole_{name}', q + d * (.55 + .08 * turn_) + across_ * 2.15, 3.05, facing(d * turn_), .54, 1.45, .02, .5)
+                        st.sign(f'pole_{name}', q + d * (.55 + .09 * turn_) + across_ * 2.25, 3.32, facing(d * turn_), .74, 2.48, .02, .4)
     bell = LineString([(590, 7), (532, -40)]).buffer(15)  # 네거리에서 보신각이 보이게 나무를 비운다
+    corner = shapely.union_all([LineString([st.road(s)[0], (214, -695)]).buffer(8.5) for s in (960, 990, 1025, 1060)])  # 율곡로에서 동십자각이 보이게 비운다
     still = [LineString([(70, 70), (14, 112)]).buffer(9), *(Point(q).buffer(3) for q in plaza.POTS), LineString([(-59.5, -332), (-59.5, -288)]).buffer(3), LineString([(-26.5, -302), (-26.5, -243)]).buffer(1.5), *(Point(-33.8, z).buffer(1.2) for z in np.arange(-560, -90, 28)), shapely.box(-49, -382, -40, -356), shapely.box(-55, -458, -37, -428), LineString([(-31, -557), (-31, -343)]).buffer(1.6)]   # plaza.py의 분수, 물길, 돌기둥, 유구
-    free = shapely.union_all([bell, *still, *blocked, drives.buffer(1), course.strip.buffer(1.2), zebra])
+    free = shapely.union_all([bell, corner, *still, *blocked, drives.buffer(1), course.strip.buffer(1.2), zebra])
 
     # ── 나무: OSM의 나무 자리와 수종, 길마다 다른 가로수, 광장과 녹지의 숲. 가로수의 종류는 거리 사진에서 읽었다 ──
     planted = []                                             # (x, z, 크기, 종류)
@@ -536,7 +580,7 @@ def main():
                 kind = 4 if lobby else int(rng.choice([3, 0], p=[.75, .25]))
             else:
                 kind = int(rng.choice([0, 3, 1, 2, 4], p=[.47, .37, .04, .06, .06] if market else [.35, .45, 0, .05, .15]))
-            trade = {4: 'glass' if number_ in (446597148, 446597149) else 'office' if number_ in OFFICIAL else 'lobby', 2: 'hall'}.get(kind)
+            trade = {4: 28 if number_ in (446597148, 446597149) else 'office' if number_ in OFFICIAL else 'lobby', 2: 'hall'}.get(kind)
             if kind in (0, 3, 1):
                 w = min(wide * .86, 5.2) if market else min(wide * .5, 3.6)
                 glow = .05 if kind == 1 else float(rng.uniform(.38, .62)) if market else float(rng.uniform(.22, .32))
@@ -551,14 +595,14 @@ def main():
             if stately:
                 tall = float(np.clip((look[0] or 6.5) - .5, 4.8, 8.4))
             st.shops.extend([*(p + n * .1)[[0]], y, (p + n * .1)[1], facing(n), wide - .45, tall, 0, round(float(rng.random()), 3), kind])
-            if kind == 4 and trade != 'glass':
+            if kind == 4 and trade != 28:
                 main = 25 if number_ % 3 == 0 else 20
                 trade = main if i == middle else int(rng.choice(STONE))
                 trade = main if trade == 20 else trade
             trades.append(trade)
             if stately:
                 unit('grand', p, n, wide, y, y - land.min(), rng.random(), False)
-                units[-1].update(high=tall, wall=look[6], door=i == middle, square=number_ % 2 == 0)
+                units[-1].update(high=tall, wall=look[6], door=i == middle, square=number_ % 2 == 0, glass=trade == 28)
                 continue
             unit('entry' if kind == 4 and i == middle else {4: 'lobby', 0: 'shop', 3: 'shop', 1: 'shut', 2: 'hall'}[kind], p, n, wide, y, y - land.min(), rng.random(), market)
             if not market or high < 7.5:
@@ -597,8 +641,18 @@ def main():
         st.shops.extend([q[0], float(surface(np.array([q + [0, 3]])).max()) + .05, q[1], 0.0, 7.9, 8.6, 0, .2 + i * .07, 4])
         trades.append((20, 26, 20, 21, 20, 25)[i])
     furnish(st.shops, trades)
+    # 을지한국빌딩(코스에서 한 블록 안쪽): 저층 유리 위에 이어진 점포 간판(masses.py의 hankook)
+    for i, along in enumerate((-9.6, -3.2, 3.2, 9.6)):
+        n = np.array([-.658, -.753])
+        st.sign(calm[i], np.array([557, 464.3]) + np.array([.753, -.658]) * along + n * 5.95, 5.9, facing(n), 6.0, 1.1, .15, .35)
     # 옥상의 높이는 자료가 아니라 그려진 지붕에서 읽는다. 부분별로 세운 건물은 길가 쪽이 건물 전체의 높이보다 낮을 수 있다
     tops = Surface(('building_roof',))
+    # 광교 은행의 옥상 간판 상자(masses.py의 gwanggyo)에 붙인 빛 판
+    u, n = np.array([.980, .197]), np.array([-.197, .980])
+    top_ = float(tops((np.array([533, 142.4]) + u * 31 + n * 5.35)[None])[0]) - 2.75
+    for a, b, face, wide in ((31, 3.2, -n, 20.8), (31, 7.5, n, 20.8), (20, 5.35, -u, 3.7), (42, 5.35, u, 3.7)):
+        q = np.array([533, 142.4]) + u * a + n * b
+        st.sign('roofbox', q + face * .06, top_ - st.height(q) - CURB, facing(face), wide, 4.6, .08, .12)
     for r in roofs.values():
         at, n, v = np.array(r['at']), np.array(r['n']), np.array(r['v'])
         seen = tops(np.array([at + v * a * r['wide'] - n * b for a in np.linspace(-.45, .45, 13) for b in (.8, 2.0, 3.5)]))
@@ -649,6 +703,10 @@ def main():
     trees['broad'] += [round(float(v), 2) for q in plaza.POTS for v in (q[0], st.height(q) + .66, q[1], .40)]   # 화분에 심은 나무
     trees['broad'] += [round(float(v), 2) for q in ((566, 74.8), (572.5, 77), (578.8, 74), (581.5, 79.5), (567.5, 86.5)) for v in (q[0], st.height((572, 80)) + 52, q[1], .3)]   # 교원투어 옥상의 나무
     square = plaza.layout(st, course, lawn, shapely.union_all([solid, *(Point(q).buffer(9) for q in STATUES), drives, zebra, *blocked[1:]]), planted)
+    slabs_ = square['years']
+    for i, (z, y, *_) in enumerate(slabs_):                   # 연표 띠의 판돌마다 한 해씩, 북쪽을 보고 읽는다. 남쪽 끝이 광장을 넓힌 2022년이다
+        for k, digit in enumerate(str(2023 - len(slabs_) + i)):
+            st.paint.extend([SPRITE[f'y_{digit}'], plaza.YEARS[0] + .25 + k * .15, y, z + .35, 0, .17, .27])
     # ── 연석 안쪽의 시설물: 화분, 자전거 거치대, 쓰레기통, 배전함, 볼라드, 지하철 환기구. frontage.py가 만든다 ──
     dice, things = np.random.default_rng(404), []
     stand_ = shapely.union_all([Point(row[i], row[i + 2]).buffer(1.0 if name != 'subway' else 3.5) for name, row in st.props.items() if name not in ('jet', 'skybeam') for i in range(0, len(row), 5)])
@@ -702,22 +760,23 @@ def main():
         st.floods.extend([q[0], st.height(q) + 2.6, q[1], 0, 0, 0, 90, 88, 80, 1])
         toward = np.array([-d[1], d[0]]) * -side
         a = q - toward * .85 + np.array([toward[1], -toward[0]]) * 3.35
+        st.prop('shelter_glass', q, facing(toward))
         st.sign('routes', a, 1.3, facing(toward), 1.45, 1.8, .02, .3)
     for x, z in STATUES:
         st.floods.extend([x, st.height((x, z)) + 4, z, 0, 0, 0, 160, 140, 110, 1])
 
-    # ── 보행자: 우산은 거의 쓰지 않는다. 광장과 정류장, 횡단보도 앞에 모인다. ──
+    # ── 보행자: 비가 내려 열에 여덟은 우산을 쓴다. 광장과 정류장, 횡단보도 앞에 모인다. ──
     people, walkers = [], []
     taken_ = shapely.union_all([solid, course.strip.buffer(.4), drives, stand_.buffer(-.5), trunk.buffer(-.5), *(Point(o['at'][0], o['at'][2]).buffer(1.0 if o['kind'] != 'vent' else 2.3) for o in things if o['kind'] != 'bollard')])
 
-    def person(q, look):
-        # 서로 어깨가 닿지 않게 .62m는 띄우고, 보도의 시설물과 나무 위에는 서지 않는다
-        if not shapely.contains_xy(taken_, *q) and all((q[0] - a) ** 2 + (q[1] - b) ** 2 > .38 for a, b in zip(people[0::6], people[2::6])):
-            people.extend([q[0], st.height(q) + CURB, q[1], look, int(rng.choice([1, 3, 5, 7, 11, 9, 1, 11, 7])), round(float(rng.random()), 4)])
+    def person(q, look, dry=False):
+        # 우산이 겹치지 않게 .85m는 띄우고, 보도의 시설물과 나무 위에는 서지 않는다
+        if not shapely.contains_xy(taken_, *q) and all((q[0] - a) ** 2 + (q[1] - b) ** 2 > (.45 if dry else .72) for a, b in zip(people[0::6], people[2::6])):
+            people.extend([q[0], st.height(q) + CURB, q[1], look, int(rng.choice([1, 5, 11] if dry or rng.random() < .2 else [0, 2, 2, 6, 6, 8])), round(float(rng.random()), 4)])
 
     def group(q, count):
         """이야기하는 무리: 둘은 비스듬히 마주 보고, 셋부터는 둥글게 선다. 한 사람은 딴 데를 본다."""
-        a, r = rng.uniform(0, 2 * math.pi), .40 if count == 2 else .40 / math.sin(math.pi / count)
+        a, r = rng.uniform(0, 2 * math.pi), .55 if count == 2 else .52 / math.sin(math.pi / count)
         for i in range(count):
             t = a + i * 2 * math.pi / count + rng.normal(0, .16)
             out = np.array([math.sin(t), math.cos(t)])
@@ -735,13 +794,21 @@ def main():
             person(q, facing(np.array([x, z]) - q) + rng.normal(0, .5))
     for (x, z), side in STOPS.items():
         for o in rng.uniform(-4.5, 4.5, 6):
-            q, d = st.road(s_of((x, z)) + o, side, rng.uniform(1.0, 2.0))
-            person(q, facing(np.array([-d[1], d[0]]) * -side) + rng.normal(0, .5))
+            q, d = st.road(s_of((x, z)) + o, side, rng.uniform(1.0, 2.7))
+            # 지붕 밑에서는 우산을 접고, 버스가 오는 쪽을 보거나 딴 데를 본다
+            person(q, facing(np.array([-d[1], d[0]]) * -side) + rng.choice([-1.1, -.6, 0, .5, 2.6]) + rng.normal(0, .25), abs(o) < 3.4)
     for s in across:
         for side in (-1, 1):
             for o in rng.uniform(-3, 3, 4):
                 q, d = st.road(s + o, side, rng.uniform(1.0, 2.6))
                 person(q, facing(np.array([-d[1], d[0]]) * -side) + rng.normal(0, .35))
+    # 구경꾼: 통제된 길가에 대여섯씩 모여 경주를 본다. 앞줄은 응원하거나 찍고 뒷줄은 우산을 쓴다
+    for s in (345, 415, 560, 600, 735, 880, 935, 985, 1035, 1085, 1190, 1225, 1300, 1385, 1470, 1865, 1905, 1940, 2085, 2240, 2425, 2600, 2740, 2790, 2815, 2850, 2885, 2915, 3040, 3150):
+        for side in (-1, 1):
+            if rng.random() < .72:
+                for i in range(int(rng.integers(4, 8))):
+                    q, d = st.road(s + rng.uniform(-3.2, 3.2), side, 1.5 + .95 * (i % 2) + rng.uniform(0, .4))
+                    person(q, facing(np.array([-d[1], d[0]]) * -side) + rng.normal(0, .3), i % 2 == 0 and rng.random() < .6)
     # 상가: 가게 앞에 둘셋씩 서서 이야기하거나 진열창을 본다.
     for s in np.arange(*MARKET, 7.5):
         for side in (-1, 1):
@@ -756,7 +823,7 @@ def main():
                     group(q, count)
                 else:
                     person(q, facing(d * rng.choice([-1, 1])) + rng.normal(0, .5))
-    # 걷는 모형 1과 2는 우산을 쓰므로 비가 갠 이 코스에서는 쓰지 않는다.
+    # 걷는 모형은 우산을 쓰지 않은 0과 3만 적고, dress.ts가 열에 여덟을 우산 쓴 1과 2로 바꾼다.
     crossing_roads = shapely.union_all([roads.buffer(-2), *blocked])
     for s in [*np.arange(0, course.length - 42, 40), *np.arange(*MARKET, 20)]:
         for side in (-1, 1):

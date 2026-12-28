@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import type { VehicleSelection } from '../core/race';
 import type { VehicleModelId } from '../core/vehicle';
 import { Garage } from './garage';
@@ -9,7 +9,8 @@ interface Body {
   setColor(color: string): void;
 }
 
-const flush = () => new Promise((resolve) => setTimeout(resolve));
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+afterEach(() => void vi.useRealTimers());
 
 function setup(models: VehicleModelId[]) {
   const cars: VehicleSelection[] = models.map((model) => ({ model, color: '#111111' }));
@@ -85,7 +86,25 @@ test('차종을 바꾸면 읽을 때까지 앞의 차를 두고, 빠르게 여�
   expect(garage.shown[0]!.body.color).toBe('#333333');
 });
 
-test('못 읽은 차가 이제 필요 없으면 넘어가고, 필요하면 알린다', async () => {
+test('필요한 차의 요청이 잠깐 끊기면 잠시 뒤 다시 읽어 준비를 마친다', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  const { garage, requests, errors } = setup(['kona', 'creta']);
+  await requests[0].finish();
+  for (const i of [1, 2]) {
+    await requests[i].fail();
+    garage.refresh(); // 기다리는 동안 겹쳐 읽지 않는다
+    expect(requests).toHaveLength(i + 1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(requests.map((r) => r.model)).toEqual(['kona', 'creta', 'creta', 'creta'].slice(0, i + 2));
+  }
+  expect(garage.ready).toBe(false);
+  await requests[3].finish();
+  expect(garage.ready).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('못 읽은 차가 이제 필요 없으면 넘어가고, 필요하면 세 번 읽어 본 뒤 알린다', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
   const { cars, garage, requests, errors } = setup(['kona']);
   await requests[0].finish();
   const pick = (model: VehicleModelId) => {
@@ -97,9 +116,13 @@ test('못 읽은 차가 이제 필요 없으면 넘어가고, 필요하면 알�
   await requests[1].fail();
   expect(errors).toEqual([]);
   pick('creta');
-  expect(requests[2].model).toBe('creta');
-  await requests[2].fail();
+  for (const i of [2, 3, 4]) {
+    expect(errors).toEqual([]);
+    expect(requests[i].model).toBe('creta');
+    await requests[i].fail();
+    await vi.advanceTimersByTimeAsync(1000);
+  }
   expect(errors).toHaveLength(1);
-  expect(requests).toHaveLength(3);
+  expect(requests).toHaveLength(5);
   expect(garage.shown[0]!.model).toBe('kona');
 });

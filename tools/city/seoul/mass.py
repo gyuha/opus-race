@@ -238,7 +238,7 @@ def markings(course, crossings, junctions):
     shapes = {'marking': [], 'marking_yellow': []}
     cut = lambda parts: [p for p in shapely.difference(parts, clear) if not p.is_empty]
     step = 8.0  # 흰 점선은 3m를 긋고 5m를 띈다
-    count = int(course.length // step)
+    count = int(np.ceil(course.length / step))  # 마지막 토막은 출발선에서 끝난다
     for i in range(count):
         a = i * step
         ahead, back = (int(round(float(value(lanes[k])(a + 1.5)))) for k in ('right', 'left'))
@@ -323,8 +323,14 @@ def main():
     walk = shapely.union_all([walk, apron], grid_size=.01)
     walk = walk.difference(water)
     walk = shapely.union_all([p for p in shapely.get_parts(walk) if p.geom_type == 'Polygon' and p.area > 3])
-    curb = walk.intersection(strip.buffer(0.2))
-    paved = walk.difference(strip.buffer(0.2))
+    # 옆길 어귀의 모난 귀퉁이를 둥글린다. 좁은 보도와 코스에서 먼 곳은 그대로 둔다
+    beside_ = strip.buffer(45)
+    tips = walk.difference(walk.buffer(-1.6, quad_segs=3).buffer(1.61, quad_segs=3))
+    walk = walk.difference(shapely.union_all([p for p in shapely.get_parts(tips) if p.area < 3 and p.within(beside_)]))
+    walk = shapely.union_all([p for p in shapely.get_parts(walk) if p.geom_type == 'Polygon' and p.area > 3]).simplify(.02)
+    edge = shapely.union_all([strip, drive.intersection(beside_)], grid_size=.01).buffer(.2, quad_segs=2).simplify(.02)     # 갓돌은 찻길을 따라 어귀 안쪽까지 돌아간다
+    curb = walk.intersection(edge)
+    paved = walk.difference(edge)
     ground = zone.difference(shapely.union_all([strip, drive, walk, court, water], grid_size=0.001))
 
     # ── 건물 ─────────────────────────────────────────────────
@@ -360,7 +366,7 @@ def main():
     for b in buildings:
         shape = MASSES.get(int(b['id'].rsplit('_', 1)[1]))
         if shape:
-            looks = {look: [(solid_of(p), low, high) for p, low, high in blocks] for look, blocks in shape(b['shape'], b['height'], raised).items()}
+            looks = {look: [(p if isinstance(p, np.ndarray) else solid_of(p), low, high) for p, low, high in blocks] for look, blocks in shape(b['shape'], b['height'], raised).items()}
             split += [{**b, 'id': b['id'] + ('#' + look if look else ''), 'blocks': blocks} for look, blocks in looks.items() if look]
             b['blocks'] = looks['']
     buildings += split
@@ -377,11 +383,18 @@ def main():
         turn = np.where(shapely.contains_xy(shapely.union_all(PAVED), *at.T), 0, paint.bearing(course, at))
         return np.repeat(np.stack([turn, 0 * turn], -1)[:, None], 3, 1)
 
+    beside = strip.buffer(9)
+    shapely.prepare(beside)
+
+    def aside(tri):
+        """연석의 uv 가로: 코스에서 떨어진 옆길과 광장 안쪽이면 1(wetGround.ts가 어둡게 눌러 준다)."""
+        return np.repeat(np.stack([~shapely.contains_xy(beside, *flat(tri).mean(1).T), np.zeros(len(tri))], -1).astype(float)[:, None], 3, 1)
+
     for name, shape, up in (('carriageway', drive, 0.0), ('sidewalk', paved, CURB), ('curb', curb, CURB), ('ground', ground, 0.0)):
         # 지면은 uv의 가로가 포장을 고른다(wetGround.ts): 0 이면 골목과 주차 마당, 1 보도에서 이어진 판석, 2 건물을 두른 화강석
         for kind, part in enumerate((shape.difference(shapely.union_all([near_walk, skirts])), near_walk.intersection(shape).difference(skirts), skirts.intersection(shape)) if name == 'ground' else (shape,)):
             tri = lift(gridded(part, GRID), lambda q, r=up: terrain(q) + r)
-            mesh.add(name, tri, np.full((len(tri), 3, 2), [kind, 0.]) if name == 'ground' else along(tri) if name == 'sidewalk' else flat(tri))
+            mesh.add(name, tri, np.full((len(tri), 3, 2), [kind, 0.]) if name == 'ground' else along(tri) if name == 'sidewalk' else aside(tri) if name == 'curb' else flat(tri))
     for part in shapely.get_parts(walk):
         for line in (part.exterior, *part.interiors):
             c = np.array(shapely.segmentize(line, GRID).coords)
@@ -393,7 +406,7 @@ def main():
             probe = side.mean(1)[:, [0, 2]] + m[:, [0, 2]] / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9) * 0.02
             inward = shapely.contains_xy(part, probe[:, 0], probe[:, 1])
             side[inward] = side[inward][:, ::-1]
-            mesh.add('curb', side, flat(side))
+            mesh.add('curb', side, aside(side))
 
     # ── 잔디와 화단 ───────────────────────────────────────────
     tower = next(polygon_of(e) for e in json.loads((CACHE / 'osm_buildings.json').read_text())['elements'] if e['id'] == TOWER)
@@ -478,7 +491,7 @@ def main():
             c = np.array(shapely.union_all([b['shape']]).envelope.exterior.coords)
             base = float(floor(np.vstack([c, np.array(b['shape'].centroid.coords)])).min()) - 0.3
             if 'blocks' in b:
-                t = np.concatenate([piece for p, low, high in b['blocks'] for piece in ([block(p, base + low, base + .3 + high)] + ([under(p, base + low + .32)] if low else []))])
+                t = np.concatenate([piece for p, low, high in b['blocks'] for piece in ([p + [0, base + .3, 0]] if isinstance(p, np.ndarray) else [block(p, base + low, base + .3 + high)] + ([under(p, base + low + .32)] if low else []))])
             elif b['old']:
                 t = hall(b['shape'], base, b['height'] + 0.3)
             else:

@@ -112,10 +112,23 @@
   font-weight: 800;
 }
 .menu .start:hover { background: #ffd94f; }
-.menu .start[aria-busy='true'] { cursor: progress; animation: pending 0.9s ease-in-out infinite alternate; }
-@keyframes pending { to { opacity: 0.7; } }
+.menu .start { position: relative; isolation: isolate; overflow: hidden; transition: background-color 0.3s, color 0.3s; font-variant-numeric: tabular-nums; }
+.menu .start[aria-disabled='true'] { cursor: progress; }
+/* 잠긴 모습: 가라앉힌 노랑 판에 진행률이 차오르고 그 위로 빛이 흐른다. */
+.menu .start[data-wait] { background: #34301d; color: #fff; box-shadow: inset 0 0 0 1.5px rgb(255 203 31 / 0.55); }
+.menu .start[data-wait] kbd { opacity: 0.4; }
+.start::before, .start::after { content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0; pointer-events: none; }
+.start::before { background: #7d6614; transform: scaleX(var(--progress, 0)); transform-origin: left; transition: transform 0.4s ease-out; }
+.start::after { background: linear-gradient(100deg, transparent 30%, rgb(255 236 160 / 0.28) 50%, transparent 70%); }
+.start[data-wait]::before { opacity: 1; }
+.start[data-wait]::after { opacity: 1; animation: shine 2.2s linear infinite; }
+@keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.menu .start.lit { animation: lit 0.6s ease-out; }
+@keyframes lit { 30% { box-shadow: 0 0 0 4px rgb(255 203 31 / 0.6), 0 0 24px rgb(255 203 31 / 0.8); filter: brightness(1.15); } }
 @media (prefers-reduced-motion: reduce) {
-  .menu .start[aria-busy='true'] { animation: none; }
+  .menu .start, .start::before { transition: none; }
+  .start[data-wait]::after { opacity: 0; animation: none; }
+  .menu .start.lit { animation: none; }
 }
 .start kbd { font-family: inherit; font-size: 0.6em; font-weight: 700; line-height: 1; border: 1.5px solid currentColor; border-radius: 3px; padding: 4px 8px; }
 
@@ -219,28 +232,27 @@
 
 .menu .menu-foot .sound { min-width: 44px; padding: 0; display: grid; place-items: center; }
 
-/* 다 읽기 전의 정지 그림. 정사각형 그림을 menuPose의 구도(가로: 차가 0.66, 0.6 / 세로: 0.5, 0.28)에 맞춘다. */
+/* 다 읽기 전의 정지 그림. menuPose의 구도(가로: 차가 0.66, 0.6 / 세로: 0.5, 0.28)에 맞춘다. 가로는 정사각형 그림이다. */
 .still { position: fixed; inset: 0; overflow: hidden; background: #05070c; pointer-events: none; transition: opacity 0.4s, visibility 0s; }
 .still.gone { opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; }
 .still img { position: absolute; left: 0; top: calc(60% - 60vw); width: 100%; }
-/* 세로 화면은 차가 0.86/0.5배 크다. */
+/* 세로 그림은 390×844 화면의 위쪽이라, 차 중심(화면의 0.28)이 그림 맨 위에서 0.28 × 844 / 390 = 60.6vw 아래다. */
 @media (orientation: portrait) {
   /* 그림이 화면 아래까지 닿지 않으므로 끝을 흐린다. */
-  .still img { left: -63.5%; top: calc(28% - 103.2vw); width: 172%; max-width: none; mask-image: linear-gradient(#000 80%, transparent); }
+  .still img { top: calc(28% - 60.6vw); mask-image: linear-gradient(#000 80%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) {
   .still, .still.gone { transition: none; }
 }
 
-.preload { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); max-width: 46vw; padding: 8px 12px; background: rgb(5 7 12 / 0.82); border-radius: 4px; font-size: max(12px, 0.85em); text-align: right; }
+.preload { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); max-width: 46vw; font-size: max(12px, 0.85em); text-align: right; }
+.preload-color { padding: 8px 12px; background: rgb(5 7 12 / 0.82); border-radius: 4px; }
 .preload[hidden], .preload [hidden] { display: none; }
-.preload [role='progressbar'] { font-weight: 700; font-variant-numeric: tabular-nums; }
-.preload i { display: block; height: 4px; margin-top: 4px; background: #ffcb1f; transform-origin: left; }
 /* 세로 화면은 차와 조작 사이에 둔다. */
 @media (orientation: portrait) {
   .preload { top: 42%; bottom: auto; max-width: 60vw; }
 }
-/* 더 낮은 가로 화면: 하단 문구를 열 밖(오른쪽 아래)으로 빼고, 진행률은 차 위에 둔다. */
+/* 더 낮은 가로 화면: 하단 문구를 열 밖(오른쪽 아래)으로 빼고, 색 안내는 차 위에 둔다. */
 @media (orientation: landscape) and (max-height: 389px) {
   .menu .credit-line { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom)); max-width: 50%; padding: 2px 6px; background: rgb(5 7 12 / 0.75); border-radius: 4px; text-align: right; }
   .preload { top: 80px; bottom: auto; }
