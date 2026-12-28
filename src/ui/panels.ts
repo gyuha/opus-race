@@ -3,6 +3,7 @@ import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import { COLOR_NAMES } from './colors';
 import { formatTime, setText } from './format';
 import { soundButton } from './sound';
+import { wreckChoice } from './wreck';
 
 function panel(root: HTMLElement, screen: string, title: string, body: string): HTMLElement {
   const element = document.createElement('div');
@@ -15,7 +16,8 @@ function panel(root: HTMLElement, screen: string, title: string, body: string): 
   return element;
 }
 
-export function createPanels({ state, commands }: GameView, root: HTMLElement, audio: AudioControl) {
+export function createPanels(game: GameView, root: HTMLElement, audio: AudioControl) {
+  const { state, commands } = game;
   const pause = panel(
     root,
     'pause',
@@ -66,6 +68,8 @@ export function createPanels({ state, commands }: GameView, root: HTMLElement, a
   const volume = pause.querySelector<HTMLInputElement>('input')!;
   volume.addEventListener('input', () => audio.setVolume(volume.valueAsNumber / 100));
   pause.querySelector('.volume')!.append(sound.element);
+  const wreck = wreckChoice(game, 'wreck-pause');
+  pause.querySelector('.panel-box')!.append(wreck.element);
 
   const body = result.querySelector('tbody')!;
   const laps = result.querySelector('.my-laps')!;
@@ -116,6 +120,7 @@ export function createPanels({ state, commands }: GameView, root: HTMLElement, a
     if (open === result) fillResult();
     if (open === pause) {
       sound.update();
+      wreck.update();
       const level = String(Math.round(audio.volume * 100));
       if (volume.value !== level) volume.value = level;
     }

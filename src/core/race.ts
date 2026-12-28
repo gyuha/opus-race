@@ -9,6 +9,11 @@ export type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: Deep
  */
 export type RacePhase = 'menu' | 'countdown' | 'racing' | 'finished';
 
+/** 고를 수 있는 일시 리타이어 시간(초). 0은 끔. */
+export type WreckSeconds = 0 | 1 | 3 | 5;
+export const WRECK_SECONDS: readonly WreckSeconds[] = [0, 1, 3, 5];
+export const DEFAULT_WRECK_SECONDS: WreckSeconds = 3;
+
 /** 시뮬레이션(core)만 이 타입으로 상태를 바꾼다. 다른 역할은 RaceState를 쓴다. */
 export interface MutableRaceState {
   /** 도시와 플레이어 차를 읽은 비율 0..1. 1이면 3D 화면을 보여 줘도 된다. */
@@ -39,6 +44,8 @@ export interface MutableRaceState {
   /** 배열 위치가 차량 번호(VehicleState.index)이고 레이스 중 바뀌지 않는다. */
   vehicles: MutableVehicleState[];
   playerIndex: number;
+  /** 벽에 세게 부딪힌 차가 다시 조작할 수 있을 때까지의 시간(초). 0이면 리타이어하지 않는다. setWreckSeconds로 바꾸고, 다시 시작하거나 메뉴로 나가도 유지된다. */
+  wreckSeconds: WreckSeconds;
 }
 
 export interface VehicleSelection {

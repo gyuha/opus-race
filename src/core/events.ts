@@ -1,7 +1,7 @@
 import type { Vec3 } from './conventions';
 import type { CourseData, CourseId } from './course';
 import type { ControlInput } from './input';
-import type { DeepReadonly, RacePhase, RaceState, VehicleSelection } from './race';
+import type { DeepReadonly, RacePhase, RaceState, VehicleSelection, WreckSeconds } from './race';
 
 /** 게임 → UI·오디오·이펙트. vehicle과 other는 RaceState.vehicles의 번호다. */
 export interface GameEvents {
@@ -41,6 +41,11 @@ export interface GameCommands {
   exitToMenu: void;
   /** 플레이어 차량을 코스 위로 되돌린다. 조금 뒤로 물러나 잠시 멈춰 있으므로 손해를 본다. */
   respawn: void;
+  /**
+   * 벽 충돌로 리타이어하는 시간을 고른다. 0은 끔. 어느 단계에서나, 일시정지 중에도 받는다.
+   * 꺼도 벽에 닿으면 느려지는 것은 그대로고, 이미 리타이어 중인 차는 시작할 때의 시간대로 마친다.
+   */
+  setWreckSeconds: { seconds: WreckSeconds };
   /** 터치 조작. 값이 바뀔 때마다 전체 상태를 보내고, 손을 떼면 0으로 보낸다. */
   touchInput: ControlInput;
 }

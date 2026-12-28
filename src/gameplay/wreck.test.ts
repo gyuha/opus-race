@@ -2,18 +2,22 @@ import { expect, test } from 'vitest';
 import { quatFromYaw } from '../core/conventions';
 import type { GameEvents } from '../core/events';
 import { NEUTRAL_INPUT, type ControlInput, type InputSource } from '../core/input';
-import type { MutableVehicleState } from '../core/race';
+import { DEFAULT_WRECK_SECONDS, type MutableVehicleState, type WreckSeconds } from '../core/race';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import { Track } from '../physics/track';
 import { createDriver } from './driver';
 import { AUTOPILOT_SKILL } from './opponents';
-import { WRECK_LOAD, WRECK_SLIDE, WRECK_TIME } from './race';
+import { WRECK_LOAD, WRECK_SLIDE_SHARE } from './race';
 import { createHarness, steps, type Harness } from './raceTestKit';
 import { RacingLine } from './racingLine';
 import { createSyntheticCourse } from './syntheticCourse';
 import { realCourse } from './wreckKit';
 
 const synthetic = createSyntheticCourse();
+
+/** 가장 긴 설정. 따로 정하지 않은 테스트는 이 시간으로 잰다. */
+const WRECK_TIME = 5;
+const WRECK_SLIDE = 1.5;
 
 /** progress 지점에서 코스 방향보다 degrees만큼 왼쪽으로 speed(m/s)로 달리게 한다. */
 function launch({ track }: Pick<Harness, 'track'>, car: MutableVehicleState, progress: number, speed: number, degrees = 0): void {
@@ -36,9 +40,10 @@ function graze(h: Pick<Harness, 'track'>, car: MutableVehicleState, speed: numbe
 }
 
 /** 카운트다운이 끝난 레이스. 상대는 코스 반대편에 세워 둔다. */
-function racing() {
+function racing(seconds: WreckSeconds = WRECK_TIME) {
   const input: ControlInput = { ...NEUTRAL_INPUT };
   const h = createHarness(synthetic, { playerInput: { sample: () => input } satisfies InputSource });
+  h.commands.emit('setWreckSeconds', { seconds });
   h.commands.emit('start');
   steps(h.race, 3);
   const rivals = h.race.state.vehicles.slice(1);
@@ -141,6 +146,121 @@ test('차끼리의 충돌, 벽을 천천히 미는 것, 완주한 차는 리타�
   expect(done.events('wreck')).toHaveLength(0);
 });
 
+test('리타이어를 끄면 세게 박아도 느려지기만 하고, 다시 켜면 그 뒤의 충돌부터 리타이어한다', () => {
+  const h = racing();
+  // 일시정지 중에도 받는다.
+  h.commands.emit('setPaused', { paused: true });
+  h.commands.emit('setWreckSeconds', { seconds: 0 });
+  expect(h.race.state.wreckSeconds).toBe(0);
+  h.commands.emit('setPaused', { paused: false });
+
+  // 플레이어와 AI를 함께 벽에 박는다.
+  const [rival] = h.rivals;
+  launch(h, h.car, 60, 30, 30);
+  launch(h, rival, 100, 30, 30);
+  steps(h.race, 1);
+  for (const { index } of [h.car, rival]) {
+    const hits = h.events('collision').filter((c) => c.vehicle === index && c.other === null);
+    expect(Math.max(...hits.map((c) => c.impactSpeed))).toBeGreaterThan(WRECK_LOAD);
+  }
+  expect(h.car.speed).toBeLessThan(15);
+  expect(rival.speed).toBeLessThan(15);
+  expect([h.car.wreckTime, rival.wreckTime]).toEqual([0, 0]);
+  expect(h.events('wreck')).toHaveLength(0);
+  expect(h.events('respawn')).toHaveLength(0);
+
+  // 끈 동안 세게 박은 직후에 켜고 살짝 스쳐도 리타이어하지 않는다.
+  launch(h, h.car, 60, 30, 30);
+  const before = h.events('collision').length;
+  while (h.events('collision').length === before) h.run(1 / 120);
+  h.commands.emit('setWreckSeconds', { seconds: WRECK_TIME });
+  graze(h, h.car, 30, 5);
+  h.run(0.5);
+  expect(h.events('collision').length).toBeGreaterThan(before + 1);
+  expect(h.events('wreck')).toHaveLength(0);
+
+  launch(h, h.car, 60, 30, 30);
+  h.run(1);
+  expect(h.events('wreck')).toHaveLength(1);
+});
+
+test('따로 고르지 않으면 3초다', () => {
+  expect(DEFAULT_WRECK_SECONDS).toBe(3);
+  expect(createHarness(synthetic).race.state.wreckSeconds).toBe(3);
+});
+
+/** 벽에 박은 뒤 다시 조작할 수 있을 때까지 달리며, 코스로 되돌아온 시각과 끝난 시각(초)을 잰다. */
+function crashAndWait(h: ReturnType<typeof racing>, vehicle: number, each?: (elapsed: number) => void) {
+  const car = h.race.state.vehicles[vehicle];
+  launch(h, car, 60, 30, 30);
+  const wrecks = h.events('wreck').length;
+  const respawns = h.events('respawn').length;
+  while (car.wreckTime === 0) h.race.step();
+  let returned = NaN;
+  let ticks = 0;
+  while (car.wreckTime > 0) {
+    each?.(ticks / 120);
+    h.race.step();
+    ticks++;
+    if (Number.isNaN(returned) && h.events('respawn').length > respawns) returned = ticks / 120;
+  }
+  // 끝난 뒤에 뒤늦게 되돌려지지도 않는다.
+  steps(h.race, 0.2);
+  expect(h.events('respawn')).toHaveLength(respawns + 1);
+  expect(h.events('wreck')).toHaveLength(wrecks + 1);
+  return { returned, ended: ticks / 120, duration: h.events('wreck')[wrecks].duration };
+}
+
+test.each([1, 3, 5] as const)('%i초를 고르면 플레이어도 AI도 그 시간 동안 조작할 수 없고, 그 안에 한 번 되돌려진다', (seconds) => {
+  for (const vehicle of [0, 1]) {
+    const h = racing(seconds);
+    h.input.throttle = 1;
+    const { returned, ended, duration } = crashAndWait(h, vehicle, (elapsed) => {
+      // 부딪힌 틱의 조작은 부딪히기 전에 정해진 것이다.
+      if (elapsed > 0) expect(h.race.state.vehicles[vehicle].throttle).toBe(0);
+    });
+    expect(duration).toBe(seconds);
+    expect(Math.abs(ended - seconds)).toBeLessThan(0.02);
+    expect(Math.abs(returned - seconds * WRECK_SLIDE_SHARE)).toBeLessThan(0.02);
+    expect(h.race.state.vehicles[vehicle].throttle).toBeGreaterThan(0);
+  }
+});
+
+test('리타이어하는 도중에 시간을 바꾸면 그 리타이어는 시작할 때의 시간대로 끝나고, 다음부터 새 시간을 쓴다', () => {
+  for (const from of [1, 3, 5] as const) {
+    for (const to of [0, 1, 3, 5] as const) {
+      // 미끄러지는 동안과 되돌려진 뒤 기다리는 동안.
+      for (const at of [0.15, 0.6]) {
+        const h = racing(from);
+        const { returned, ended } = crashAndWait(h, 0, (elapsed) => {
+          if (elapsed >= from * at && h.race.state.wreckSeconds !== to) h.commands.emit('setWreckSeconds', { seconds: to });
+        });
+        expect(Math.abs(ended - from)).toBeLessThan(0.02);
+        expect(Math.abs(returned - from * WRECK_SLIDE_SHARE)).toBeLessThan(0.02);
+        if (to > 0) expect(Math.abs(crashAndWait(h, 0).ended - to)).toBeLessThan(0.02);
+      }
+    }
+  }
+});
+
+test('리타이어를 끈 설정은 다시 시작하거나 메뉴로 나가도 유지된다', () => {
+  const h = racing();
+  h.commands.emit('setWreckSeconds', { seconds: 0 });
+  const crash = () => {
+    steps(h.race, 3);
+    launch(h, h.car, 60, 30, 30);
+    h.run(1);
+    expect(h.events('wreck')).toHaveLength(0);
+  };
+  h.commands.emit('restart');
+  expect(h.race.state.wreckSeconds).toBe(0);
+  crash();
+  h.commands.emit('exitToMenu');
+  expect(h.race.state.wreckSeconds).toBe(0);
+  h.commands.emit('start');
+  crash();
+});
+
 test('리타이어한 차는 다른 차를 막지 않고, 뒤차가 지나갈 때까지 부딪히지 않는다', () => {
   const h = racing();
   launch(h, h.car, 60, 30, 30);
@@ -166,6 +286,7 @@ test.each(['shibuya', 'gwanghwamun'] as const)('%s: 앞차가 리타이어해도
   let hits = 0;
   for (const seed of [1, 2, 3, 4]) {
     const h = createHarness(course, { seed });
+    h.commands.emit('setWreckSeconds', { seconds: WRECK_TIME });
     const { state } = h.race;
     let victim = -1;
     let until = 0;
@@ -213,6 +334,7 @@ test('한 번 리타이어하면 정상 운전보다 2~12초 늦는다', () => {
         },
       });
       h.events.on('wreck', () => (crashed = true));
+      h.commands.emit('setWreckSeconds', { seconds: WRECK_TIME });
       h.commands.emit('start');
       h.race.state.vehicles.length = 1;
       while (h.race.state.phase !== 'finished') h.race.step();

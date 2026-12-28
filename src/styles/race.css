@@ -93,7 +93,8 @@
 .lap-notice { background: #ffcb1f; color: #111; border: 3px solid #fff; box-shadow: 0 4px 18px rgb(0 0 0 / 0.55); font-size: 1.8em; padding: 0.35em 1.2em; }
 .respawn-hint kbd { font: inherit; border: 2px solid currentColor; border-radius: 4px; padding: 0 0.4em; margin-right: 0.3em; }
 .wreck { display: grid; justify-items: center; gap: 0.2em; min-width: 15em; padding: 0.5em 1.4em 0.7em; border: 3px solid #ff5a4f; }
-.wreck b { font-size: 2.8em; font-weight: 900; line-height: 1.1; color: #ff5a4f; }
+.wreck b { display: flex; align-items: center; gap: 0.25em; font-size: 2.8em; font-weight: 900; line-height: 1.1; color: #ff5a4f; }
+.wreck .wreck-icon { width: 1.6em; height: 1.2em; }
 .hud .wreck p { font-size: 1.25em; font-weight: 800; font-variant-numeric: tabular-nums; }
 .wreck-bar { width: 100%; height: 6px; background: #fff; transform-origin: left; }
 .wreck small { font-size: max(12px, 0.9em); color: #c4ccd9; }
@@ -137,6 +138,20 @@ body.wrecked #view { filter: saturate(0.45) brightness(0.88); }
 .volume label { flex: 1; display: flex; align-items: center; gap: 0.7em; white-space: nowrap; }
 .volume input { flex: 1; min-width: 0; height: 44px; accent-color: #ffcb1f; }
 .volume .sound { width: 46px; padding: 0; display: grid; place-items: center; }
+
+/* 리타이어 시간 선택(메뉴와 일시정지). 네 칸 가운데 고른 칸을 채운다. */
+.wreck-choice { display: flex; align-items: stretch; flex: none; min-height: 44px; border: 1px solid #ff5a4f; border-radius: 4px; overflow: hidden; }
+.wreck-choice b { display: flex; align-items: center; gap: 0.35em; padding: 0 0.6em; font-weight: 800; white-space: nowrap; }
+.wreck-choice .wreck-icon { flex: none; color: #ff5a4f; }
+.wreck-choice label { position: relative; flex: 1 1 0; min-width: 44px; display: grid; place-items: center; border-left: 1px solid rgb(255 255 255 / 0.3); font-weight: 700; white-space: nowrap; cursor: pointer; }
+.wreck-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.wreck-choice span { display: grid; place-items: center; width: 100%; height: 100%; }
+.wreck-choice input:checked + span { background: #ffcb1f; color: #111; font-weight: 900; }
+.wreck-choice input:focus-visible + span { outline: 3px solid #5cc8ff; outline-offset: -5px; }
+/* 좁은 일시정지 창에는 한 줄에 다 들어가지 않아 제목을 윗줄에 둔다. */
+.pause .wreck-choice { flex-wrap: wrap; }
+.pause .wreck-choice b { flex: 1 1 100%; justify-content: center; min-height: 34px; }
+.pause .wreck-choice label { min-height: 44px; border-top: 1px solid rgb(255 255 255 / 0.3); }
 
 .result { background-color: rgb(3 5 9 / 0.72); font-size: clamp(14px, 2.2vh, 22px); }
 .result .panel-box { width: min(36em, 100%); }
@@ -211,7 +226,10 @@ body.wrecked #view { filter: saturate(0.45) brightness(0.88); }
   .result th, .result td { padding: 2px 8px; }
   .panel h2 { font-size: 1.4em; }
   .pause .panel-box { width: 26em; display: grid; grid-template-columns: 1fr 1fr 1fr; }
-  .pause h2, .pause .volume { grid-column: 1 / -1; }
+  .pause h2, .pause .volume, .pause .wreck-choice { grid-column: 1 / -1; }
+  .pause .wreck-choice { flex-wrap: nowrap; }
+  .pause .wreck-choice b { flex: none; }
+  .pause .wreck-choice label { border-top: 0; }
   /* 결과표: 왼쪽에 내 기록과 버튼, 오른쪽에 순위표 */
   .result .panel-box { width: 100%; max-width: 60em; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto auto; align-content: center; column-gap: 20px; }
   .result .panel-box > * { grid-column: 1; }

@@ -91,7 +91,8 @@ export function testWallRiding(id: CourseId): void {
     expect(expert).toMatchObject({ wrecks: 0, touches: 0 });
 
     const flat = FLAT.map((style) => trial(course, model, style, false)).sort((a, b) => a.time - b.time)[0];
-    expect(flat.time).toBeGreaterThan(average.time * 1.1);
+    // 여유를 5%만 둔다. 전의 10%는 리타이어가 5초일 때 정한 값이고, 사용자 요청으로 기본값이 3초가 됐다.
+    expect(flat.time).toBeGreaterThan(average.time * 1.05);
 
     // 벽에 거의 닿지 않고 돈 것은 잘 몬 것이므로, 한 랩에 네 번 이상 닿은 운전만 본다.
     // 이 운전자는 벽에 닿지 않으면 보통보다 4~6% 빠르다. 벽에 기대면 그 이득을 모두 잃어야 한다.

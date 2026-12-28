@@ -3,6 +3,7 @@ import '../styles/race.css';
 import { createHud } from './hud';
 import { createMenu } from './menu';
 import { createPanels } from './panels';
+import { restoreWreck } from './wreck';
 
 export { chooseCourse } from './chooser';
 
@@ -16,6 +17,7 @@ export function createUi(game: GameView, root: HTMLElement, audio: AudioControl)
   root.querySelector('[data-screen="course"]')?.remove();
   /** index.html이 주소를 보고 정한다. 아래 첫 갱신부터는 이 함수가 로딩 화면을 여닫는다. */
   const direct = document.documentElement.dataset.entry === 'direct';
+  restoreWreck(game);
   const updateMenu = createMenu(game, root, audio, direct);
   const updateHud = createHud(game, root, audio);
   const updatePanels = createPanels(game, root, audio);

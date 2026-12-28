@@ -3,7 +3,7 @@ import type { CourseData, GridSlot } from '../core/course';
 import type { EventSink, EventSource, GameCommands, GameEvents } from '../core/events';
 import { NEUTRAL_INPUT, type ControlInput, type InputSource } from '../core/input';
 import { FIXED_DT } from '../core/loop';
-import type { MutableRaceState, MutableVehicleState, RacePhase, VehicleSelection } from '../core/race';
+import { DEFAULT_WRECK_SECONDS, type MutableRaceState, type MutableVehicleState, type RacePhase, type VehicleSelection } from '../core/race';
 import { createRng, type Rng } from '../core/rng';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import { boxOverlap, poseOf, separateCars } from '../physics/carCollision';
@@ -38,9 +38,8 @@ const WALL_MEMORY = 1.5;
 const WALL_SCRUB = 1;
 /** 벽에 막혀 밀고 있는 차가 리타이어하지 않게, 이보다 느리면(m/s) 벽에 닿아도 벌하지 않고 이 속력 아래로는 깎지 않는다. */
 const WALL_FREE_SPEED = 8;
-/** 리타이어하면 이만큼(초) 조작할 수 없다. 앞의 WRECK_SLIDE초는 부딪힌 자리에서 미끄러지다 서고, 그 뒤 코스로 되돌려져 기다린다. */
-export const WRECK_TIME = 5;
-export const WRECK_SLIDE = 1.5;
+/** 리타이어 시간(wreckSeconds) 가운데 앞의 이 비율은 부딪힌 자리에서 미끄러지고, 그 뒤 코스로 되돌려져 기다린다. */
+export const WRECK_SLIDE_SHARE = 0.3;
 /** 리타이어하는 순간 남는 속도의 비율. 코스로 되돌리기 전에 멈춰 서게 한다. */
 const WRECK_SPEED_KEPT = 0.3;
 /** 다시 달리는 차를 뒤차가 이 시간(초) 안에 들이받을 것 같으면 계속 부딪히지 않게 둔다. */
@@ -73,6 +72,8 @@ interface Entry {
   holdTime: number;
   /** 최근에 벽을 누른 양(m/s). 벽에 닿을 때마다 법선 속력을 더하고 WALL_MEMORY에 걸쳐 줄어든다. */
   wallLoad: number;
+  /** 이번 리타이어에서 wreckTime이 이 값(초)까지 줄면 코스로 되돌린다. 도중에 wreckSeconds가 바뀌어도 그대로다. */
+  wreckHold: number;
   /** 차끼리 부딪히지 않는다. 리타이어하면 켜지고, 다시 달리게 된 뒤 다른 차와 부딪힐 염려가 없으면 꺼진다. */
   ghost: boolean;
 }
@@ -104,6 +105,7 @@ export class Race {
       selection: { ...options.selection },
       vehicles: [],
       playerIndex: 0,
+      wreckSeconds: DEFAULT_WRECK_SECONDS,
     };
     this.lineUpForMenu();
 
@@ -129,6 +131,11 @@ export class Race {
     });
     commands.on('setPaused', ({ paused }) => {
       if (this.state.phase === 'countdown' || this.state.phase === 'racing') this.setPaused(paused);
+    });
+    commands.on('setWreckSeconds', ({ seconds }) => {
+      // 꺼 둔 동안 벽을 누른 양이 남아, 켠 직후 살짝 닿기만 해도 리타이어하는 일을 막는다.
+      if (this.state.wreckSeconds === 0) for (const entry of this.entries) entry.wallLoad = 0;
+      this.state.wreckSeconds = seconds;
     });
     commands.on('respawn', () => {
       const car = this.state.vehicles[this.state.playerIndex];
@@ -183,6 +190,7 @@ export class Race {
       stuckTime: 0,
       holdTime: 0,
       wallLoad: 0,
+      wreckHold: 0,
       ghost: false,
     }));
     lineup.forEach(({ selection, slot }, index) => {
@@ -317,10 +325,9 @@ export class Race {
   private updateWreck(car: MutableVehicleState, entry: Entry, impact: Impact | null): void {
     if (car.finishTime !== null) car.wreckTime = 0;
     else if (car.wreckTime > 0) {
-      const held = WRECK_TIME - WRECK_SLIDE;
-      const sliding = car.wreckTime > held;
+      const sliding = car.wreckTime > entry.wreckHold;
       car.wreckTime = Math.max(car.wreckTime - FIXED_DT, 0);
-      if (sliding && car.wreckTime <= held) this.respawn(car);
+      if (sliding && car.wreckTime <= entry.wreckHold) this.respawn(car);
     } else {
       entry.wallLoad *= 1 - FIXED_DT / WALL_MEMORY;
       if (impact) this.punishWall(car, entry, impact);
@@ -332,17 +339,19 @@ export class Race {
     const speed = Math.hypot(car.velocity.x, car.velocity.z);
     if (speed + impact.speed < WALL_FREE_SPEED) return;
     entry.wallLoad += impact.speed;
-    const wrecked = entry.wallLoad > WRECK_LOAD;
+    const { wreckSeconds } = this.state;
+    const wrecked = wreckSeconds > 0 && entry.wallLoad > WRECK_LOAD;
     const slowed = Math.max(speed - WALL_SCRUB * impact.speed * entry.wallLoad, WALL_FREE_SPEED);
     const kept = wrecked ? WRECK_SPEED_KEPT : Math.min(slowed / speed, 1);
     car.velocity.x *= kept;
     car.velocity.z *= kept;
     car.speed *= kept;
     if (!wrecked) return;
-    car.wreckTime = WRECK_TIME;
+    car.wreckTime = wreckSeconds;
+    entry.wreckHold = wreckSeconds - wreckSeconds * WRECK_SLIDE_SHARE;
     entry.ghost = true;
     const position = { x: impact.x, y: car.position.y + 0.5, z: impact.z };
-    this.options.events.emit('wreck', { vehicle: car.index, duration: WRECK_TIME, impactSpeed: entry.wallLoad, position });
+    this.options.events.emit('wreck', { vehicle: car.index, duration: wreckSeconds, impactSpeed: entry.wallLoad, position });
   }
 
   /** other가 car와 겹쳐 있거나, 뒤에서 곧 들이받을 것 같다. */

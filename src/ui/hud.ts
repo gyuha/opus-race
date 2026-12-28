@@ -4,6 +4,7 @@ import { findCorners, nextCorner } from './corners';
 import { formatTime, setText } from './format';
 import { soundButton } from './sound';
 import { createTouch } from './touch';
+import { WRECK_ICON } from './wreck';
 
 const NOTICE_SECONDS = 3.5;
 const MAP_SIZE = 400;
@@ -34,7 +35,7 @@ const MARKUP = `
   <p class="speed plate"><b data-hud="speed"></b><span>km/h</span></p>
   <div class="notices">
     <div class="wreck plate" hidden>
-      <b role="alert">리타이어</b>
+      <b role="alert">${WRECK_ICON}리타이어</b>
       <p>복귀까지 <span data-hud="wreck"></span>초</p>
       <i class="wreck-bar" aria-hidden="true"></i>
       <small>코너 전에 속도를 줄이세요</small>

@@ -7,6 +7,7 @@ import { PLAYER_COLORS } from './colors';
 import { setText } from './format';
 import { soundButton } from './sound';
 import { stillUrl } from './stills';
+import { wreckChoice } from './wreck';
 
 const drive = ({ frontDriveRatio }: VehicleSpec) =>
   frontDriveRatio === 1 ? '전륜구동' : frontDriveRatio === 0 ? '후륜구동' : '4륜구동';
@@ -109,7 +110,7 @@ const MARKUP = `
       <div><dt>P / Esc</dt><dd>일시정지</dd></div>
       <div><dt>M</dt><dd>소리 끄기·켜기</dd></div>
     </dl>
-    <p>빠른 속도로 벽에 부딪히면 잠시 리타이어한 뒤 코스로 돌아옵니다.</p>
+    <p>빠른 속도로 벽에 부딪히면 잠시 리타이어한 뒤 코스로 돌아옵니다. 리타이어 시간은 메뉴나 일시정지 화면에서 1·3·5초 중에 고르거나 끌 수 있습니다.</p>
     <p>게임패드(주행 전용): 왼쪽 스틱·십자키 좌우로 조향, RT 가속, LT 제동, A 핸드브레이크</p>
     <p>터치 기기에서는 화면 버튼으로 운전합니다.</p>
     <form method="dialog"><button>닫기</button></form>
@@ -137,11 +138,12 @@ const MARKUP = `
 
 /** direct는 start=1이나 time으로 바로 장면에 들어가는 경우다. 갱신 함수에는 로딩 화면이 덮고 있는지를 넘긴다. */
 export function createMenu(
-  { state, course, courseId, commands }: GameView,
+  game: GameView,
   root: HTMLElement,
   audio: AudioControl,
   direct: boolean,
 ): (covered: boolean) => void {
+  const { state, course, courseId, commands } = game;
   // 도시를 읽는 동안 3D 화면 자리에 놓는 그림. 다 읽으면 걷힌다.
   const still = document.createElement('div');
   still.className = 'still';
@@ -156,6 +158,8 @@ export function createMenu(
   root.append(still, menu);
   const sound = soundButton(audio);
   menu.querySelector('.credit-line')!.before(sound.element);
+  const wreck = wreckChoice(game, 'wreck-menu');
+  menu.querySelector('.start')!.before(wreck.element);
   const { creditLine, credits } = COURSES[courseId];
   menu.querySelector('.route-name')!.textContent = root.querySelector<HTMLElement>('.loading-route')!.dataset[courseId]!;
   menu.querySelector('.route')!.addEventListener('click', () => commands.emit('changeCourse'));
@@ -203,6 +207,8 @@ export function createMenu(
 
   menu.addEventListener('change', (event) => {
     const { name, value } = event.target as HTMLInputElement;
+    // 리타이어 선택은 wreck.ts가 보낸다.
+    if (name !== 'model' && name !== 'color') return;
     commands.emit('selectVehicle', {
       ...state.selection,
       ...(name === 'model' ? { model: value as VehicleModelId } : { color: value }),
@@ -257,6 +263,7 @@ export function createMenu(
     }
     if (!visible) return;
     sound.update();
+    wreck.update();
     // disabled로 막으면 초점을 잃으므로 aria와 모습만 바꾼다.
     updateStart();
     const { model, color } = state.selection;
