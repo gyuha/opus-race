@@ -609,7 +609,9 @@ def shelter():
     for x in (-4.4, -2, .4):
         m.add(box(x, 0, -.5, .08, .42, .36), steel, PLAIN, 'c')
     m.add(box(4.6, 1.95, .3, .12, .5, 1.1), dark)
-    m.add(box(4.53, 2.0, .3, .02, .4, 1.0), '#ff9a38', GLOW, light=.6)
+    m.add(box(4.53, 2.0, .3, .02, .4, 1.0), '#0c0a09')                                          # 버스 도착 안내판: 검은 바탕의 주황 글줄
+    for k, (z, wide) in enumerate(((.12, .22), (.42, .3), (.10, .18), (.40, .34), (.14, .26), (.45, .24))):
+        m.add(box(4.53, 2.07 + k // 2 * .11, z, .028, .055, wide), '#e06a10', GLOW, light=.1)
     return m
 
 
@@ -755,9 +757,14 @@ def old_city_hall(outline):
     m.add(box(.32, 20.15, 8.69, .7, .12, .03), '#1b1b1b')
     # 정문: 앞으로 층층이 물러나는 돌틀 안의 나무 문 세 짝, 넓은 계단
     front = 12.6                                            # 윤곽의 가운데 벽(z = 13.2)
-    m.add(box(0, 9.9, 13.6, 12.2, 6.2, .08), '#ece8dd', PLAIN, light=.34)                                       # 정문 위의 현수막. 글자는 넣지 않는다
-    m.add(box(0, 9.9, 13.65, 12.2, 1.1, .06), '#3f78ae', PLAIN, light=.34)
-    m.add(box(-3.9, 11.7, 13.65, 2.6, 2.6, .06), '#e0a63a', PLAIN, light=.34)
+    m.add(box(0, 9.9, 13.6, 12.2, 6.2, .08), '#d9cfb8', PLAIN, light=.24)                                       # 정문 위의 현수막: 가을 감 그림. 글자는 넣지 않는다
+    for x, y, r, color in ((2.6, 12.4, 1.75, '#c8502a'), (-.2, 11.7, 1.25, '#d9702c'), (4.9, 11.5, .85, '#d9702c')):
+        m.add(rod((x, y, 13.62), (x, y, 13.70 + r * .02), r, sides=22), color, PLAIN, light=.24)
+        for k in range(4):
+            m.add(beam((x, y + r * .82, 13.78), (x + (k - 1.5) * r * .32, y + r * (.98 - .12 * abs(k - 1.5)), 13.78), r * .20, .02), '#4f6b35', PLAIN, light=.24)
+    m.add(beam((-5.9, 14.9, 13.70), (3.2, 14.6, 13.70), .13, .04), '#5a4632', PLAIN, light=.24)
+    for x, y in ((-4.6, 14.3), (-3.1, 14.4), (-1.9, 14.2), (.9, 14.1)):
+        m.add(beam((x - .45, y - .35, 13.72), (x + .45, y + .25, 13.72), .5, .02), '#7d8a3e' if x < -2 else '#b98a34', PLAIN, light=.24)
     for i, (w, h, z) in enumerate(((17.0, 9.2, .95), (11.0, 7.6, .7), (9.6, 6.9, .45))):
         for e in (-1, 1):
             inner = (11.0, 9.6, 8.0)[i]
@@ -790,7 +797,7 @@ def new_city_hall():
         tri, n = tri[:, ::-1], -n[:, ::-1]
     uv = quad(np.stack([np.broadcast_to(x[:, None] + 53.3, (41, 40)), np.broadcast_to(fine[None], (41, 40))], -1))
     uv = uv if n is None else (uv[:, ::-1] if (sheet(grid)[1][:, :, 1].mean()) < 0 else uv)
-    m.add((tri, n), '#2f7469', CURTAIN, uv=uv + [0, 600], light=.85)
+    m.add((tri, n), '#2f7469', CURTAIN, uv=uv + [250, 0], light=.85)                                    # seoul.ts가 x로 신청사의 유리를 가른다
     for a, w in ((-26, 44), (24, 40)):                       # 지붕 위에 뜬 태양광 판
         m.add(box(a, 54.4, 10, w, .5, 20, taper=.98), '#39444c', PLAIN, light=.22)
         m.add(box(a, 52, 10, w - 6, 2.4, 14), '#7f8c90', PLAIN, light=.2)
@@ -805,7 +812,7 @@ def new_city_hall():
     tri[flat_normal(tri)[:, 0, 2] < 0] = tri[flat_normal(tri)[:, 0, 2] < 0][:, ::-1]
     rng = np.random.default_rng(4)
     for part in np.array_split(rng.permutation(len(tri)), 5):
-        m.add(tri[part], '#5d9088', CURTAIN, uv=planar_uv(tri[part], flat_normal(tri[part])) + [0, 600], light=float(rng.uniform(.7, 2.2)))
+        m.add(tri[part], '#5d9088', CURTAIN, uv=planar_uv(tri[part], flat_normal(tri[part])) + [500, 0], light=float(rng.uniform(.7, 2.2)))
     for i in range(9):                                       # 세모 판의 이음쇠
         for k in range(15):
             for j, l in ((i, k + 1), (i + 1, k), (i + 1, k + 1)):
@@ -814,7 +821,21 @@ def new_city_hall():
     for i, s in ((0, -1), (-1, 1)):  # 양 끝의 옆면
         side = Polygon(np.column_stack([grid[i, :, 2], grid[i, :, 1]]))
         tri = face(side, None, lambda p, i=i: np.stack([np.full(p.shape[:2], grid[i, 0, 0]), p[..., 1], p[..., 0]], -1), (s, 0, 0))
-        m.add(tri, '#2f7469', CURTAIN, uv=np.stack([tri[..., 2] + 30, tri[..., 1] + 600], -1), light=.85)
+        m.add(tri, '#2f7469', CURTAIN, uv=np.stack([tri[..., 2] + 280, tri[..., 1]], -1), light=.85)
+    # 정문: 유리 덩어리 밑의 청록색 틀과 유리문, 돌 디딤, 둥근 화분의 줄
+    teal, X, Z = '#1f7f7c', 20.0, 17.0
+    for s in (-1, 1):
+        m.add(box(X + s * 4.9, 0, Z, .5, 5.4, 5.0), teal, PLAIN, light=.30)
+        m.add(box(X + s * 2.6, 0, Z - 1.4, .14, 3.4, .14), '#b9bec0', PLAIN, light=.4)
+    m.add(box(X, 4.9, Z, 10.3, .55, 5.0), teal, PLAIN, light=.30)
+    m.add(box(X, 3.4, Z - 1.4, 9.4, 1.5, .2), teal, PLAIN, light=.5)
+    m.add(box(X, 0, Z - 1.5, 9.4, 3.4, .1), '#ffe2b4', GLASS, light=1.1)
+    for x in (-3, 0, 3):
+        m.add(box(X + x, 4.86, Z + .6, .5, .05, .5), '#ffe6c0', GLOW)
+    for k in range(3):
+        m.add(box(X, -.3, Z + 3.4 + (2 - k) * .4, 16 - k * .5, .3 + .14 * (k + 1), 2.0), '#a3a29d', SLAB, light=.14)
+    for x in (-30, -20, -10, 4, 36, 45):                     # 유리 밑의 바닥등
+        m.add(rod((x, .02, 11.5), (x, .07, 11.5), .16, sides=10), '#d9f0ff', GLOW)
     return m
 
 
@@ -875,18 +896,25 @@ def spiral():
     a, y = u * turns * 2 * math.pi, H * (1 - (1 - u) ** 1.35)
     r = 2.5 * (1 - u) ** 1.08
     pitch = np.gradient(y, a) * 2 * math.pi
-    rows = 10                                                # 한 바퀴의 띠에 분홍과 파랑의 가는 줄이 번갈아 지난다
-    v = np.linspace(0, 1, rows + 1)
+    v = np.linspace(0, 1, 11)                                # 한 바퀴의 띠는 배가 붉고 골로 갈수록 푸르다
     bulge = lambda t: 1.0 - .30 * t ** 1.6 - .16 * np.maximum(0, .18 - t) / .18
     g = np.stack([np.stack([(r * bulge(t) + .03) * np.sin(a), y + .35 + pitch * t * .93 + .16 * r * np.sin(a), (r * bulge(t) + .03) * np.cos(a)], -1) for t in v])
-    for k in range(rows):
-        tri, normal, _ = sheet(g[k:k + 2])
-        if ((tri - [0, 0, 0]) * [1, 0, 1] * normal).sum() < 0:
-            tri, normal = tri[:, ::-1], -normal[:, ::-1]
-        m.add((tri, normal), '#c23a78' if k % 2 else '#3a4fc0', PLAIN, 'l', light=.27)
-    m.add(rod((0, H - .8, 0), (0, H + 1.6, 0), .10, .01, 6), '#c23a78', PLAIN, light=.4)                        # 바늘처럼 뾰족한 끝
-    m.add(lathe(0, .2, 0, [(1.7, 0), (1.05, 8), (.42, 15), (.02, 19)], 12), '#e0a020', PLAIN, light=.8)        # 틈으로 비치는 노란 속
-    m.add(lathe(0, -.2, 0, [(4.6, 0), (4.6, .55), (4.3, .6), (.01, .6)], 28), '#a3a29d', GRANITE, 'l', light=.2)
+    tri, normal, quad = sheet(g)
+    blue = np.clip((v - .42) / .5, 0, 1)
+    blue = (blue * blue * (3 - 2 * blue))[:, None, None]
+    paint = quad(np.broadcast_to(np.sqrt(linear('#a32c30')) * (1 - blue) + np.sqrt(linear('#34508f')) * blue, g.shape))
+    if (tri * [1, 0, 1] * normal).sum() < 0:
+        tri, normal, paint = tri[:, ::-1], -normal[:, ::-1], paint[:, ::-1]
+    m.add((tri, normal), paint, PLAIN, 'l', light=.07)
+    m.add(rod((0, H - .8, 0), (0, H + 1.6, 0), .10, .01, 6), '#a32c30', PLAIN, light=.2)                        # 바늘처럼 뾰족한 끝
+    m.add(lathe(0, .2, 0, [(1.7, .5), (1.05, 8), (.42, 15), (.02, 19)], 12), '#7a5528', PLAIN, light=.12)        # 틈으로 비치는 노란 속
+    # 받침: 짙은 돌의 낮은 못, 안쪽의 층진 돌, 띠가 땅에서 말려 오르는 나팔꼴 밑동, 물속의 등
+    m.add(lathe(0, -.3, 0, [(4.9, 0), (4.9, .62), (4.5, .64), (4.5, .46)], 32), '#6f6e6a', GRANITE, 'l', light=.12)
+    m.add(lathe(0, 0, 0, [(4.5, .20), (.01, .20)], 32), '#1c2a33', PLAIN, light=.2)
+    m.add(lathe(0, 0, 0, [(2.9, .1), (2.9, .38), (2.6, .40), (2.6, .62), (2.3, .64), (.01, .64)], 28), '#8d8a83', GRANITE, 'l', light=.16)
+    m.add(lathe(0, .6, 0, [(2.25, 0), (1.95, .22), (1.75, .6), (1.7, 1.3)], 24), '#34508f', PLAIN, light=.1)
+    for a in np.arange(8) * math.pi / 4:
+        m.add(rod((3.7 * math.cos(a), .20, 3.7 * math.sin(a)), (3.7 * math.cos(a), .25, 3.7 * math.sin(a)), .13, sides=8), '#ffe6c0', GLOW)
     # 탑의 뒤에서 동쪽의 폭포로 흐르는 물길
     for x in np.arange(6, 72, 4):
         m.add(box(x + 2, 0, 0, 4, .03, 1.3), '#1c2a33', PLAIN, light=.3)

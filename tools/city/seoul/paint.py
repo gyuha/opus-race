@@ -11,7 +11,9 @@ from shapely.ops import substring
 
 from city import ribbon
 
-WHITE, YELLOW, BLUE, PINK, TACTILE, GUTTER, RED = range(7)
+WHITE, YELLOW, BLUE, PINK, TACTILE, GUTTER, RED, MANHOLE, LID, GRATE, DOTS = range(11)
+ON_WALK = (TACTILE, DOTS)
+TURN = math.radians(3)                                      # 길을 따라 놓는 무늬의 방향은 3도 단위의 번호로 적는다
 LANE = 3.2
 STEP = 8.0                                                  # 흰 점선은 3m를 긋고 5m를 띈다
 CURBSIDE_BUS = ((2010, 2375),)                              # 남대문로의 가로변 버스전용차로
@@ -168,7 +170,7 @@ def wide_of(lanes, wide):
 
 def on_course(course, half, divide, lanes, junctions, crossings, walk, hatch, green):
     """코스의 노면에 더하는 칠. half, divide, lanes는 s의 함수다."""
-    out = {k: [] for k in (WHITE, YELLOW, BLUE, PINK, TACTILE, GUTTER)}
+    out = {k: [] for k in (WHITE, YELLOW, BLUE, PINK, TACTILE, GUTTER, DOTS)}
     zebra = shapely.union_all([LineString(c).buffer(w / 2 + 2, cap_style='flat') for c, w in crossings])
     clear = shapely.union_all([junctions, zebra])
     for a0, a1 in CURBSIDE_BUS:                             # 가장 바깥 차로의 푸른 겹선
@@ -218,17 +220,61 @@ def on_course(course, half, divide, lanes, junctions, crossings, walk, hatch, gr
             for d in np.arange(-3, 8, .5):                  # 연석 바로 뒤까지 옮긴다
                 at = np.array(p) + v * d
                 if shapely.contains_xy(walk, *(at - v * .1)) and shapely.contains_xy(walk, *(at + v * 1.0)):
-                    out[TACTILE].append(LineString([at + v * .5 - n, at + v * .5 + n]).buffer(.45, cap_style='flat'))
+                    out[DOTS].append(LineString([at + v * .5 - n, at + v * .5 + n]).buffer(.45, cap_style='flat'))
                     break
     kerb = walk.buffer(.6)                                  # 옆길이 들어오는 자리에는 물받이가 없다
     out[GUTTER] = [v for v in shapely.intersection(out[GUTTER], kerb) if not v.is_empty]
-    out[TACTILE] = [shapely.union_all(shapely.intersection([v for v in out[TACTILE] if not v.is_empty], walk.buffer(-.05)), grid_size=.001).difference(green)]
+    for k in (DOTS, TACTILE):
+        out[k] = [shapely.union_all(shapely.intersection([v for v in out[k] if not v.is_empty], walk.buffer(-.05)), grid_size=.001).difference(green)]
+    out[TACTILE] = [out[TACTILE][0].difference(out[DOTS][0])]
     # 황색 빗금: 테두리와 비스듬한 줄
     for zone in hatch:
         x0, z0, x1, z1 = zone.bounds
         lines = [LineString([(x0 + d, z0 - 1), (x0 + d - (z1 - z0) - 2, z1 + 1)]).buffer(.2, cap_style='flat') for d in np.arange(0, x1 - x0 + z1 - z0 + 4, 2.2)]
         out[YELLOW] += [shapely.union_all(lines).intersection(zone.buffer(-.3)), zone.difference(zone.buffer(-.18))]
     return out
+
+
+def bearing(course, xz):
+    """자리마다 가까운 길의 방향 번호. 길에서 먼 자리는 0(동서)."""
+    ahead = np.roll(course.p, -1, 0) - np.roll(course.p, 1, 0)
+    away, near = shapely.STRtree(shapely.points(course.p)), shapely.points(xz)
+    k = away.nearest(near)
+    turn = np.round(np.arctan2(ahead[k, 1], ahead[k, 0]) / TURN) % 60
+    return np.where(np.linalg.norm(course.p[k] - xz, axis=1) < 45, turn, 0)
+
+
+def framed(course, s, offset, shape, snap=True):
+    """길의 방향으로 놓은 도형. snap이면 돌린 좌표의 칸(1m) 가운데로 맞춰 셰이더가 가운데를 안다."""
+    q = ribbon_point(course, s, offset)
+    a = float(bearing(course, q[None])[0]) * TURN
+    c, d = math.cos(a), math.sin(a)
+    p = np.array([q[0] * c + q[1] * d, -q[0] * d + q[1] * c])
+    p = np.floor(p) + .5 if snap else p
+    return shapely.affinity.affine_transform(shape, [c, -d, d, c, p[0] * c - p[1] * d, p[0] * d + p[1] * c])
+
+
+def covers(course, half, paved, junctions, crossings, green):
+    """맨홀과 덮개. (보도 위의 것, 노면의 것)"""
+    rng, walk, road = np.random.default_rng(77), {MANHOLE: [], LID: []}, {MANHOLE: [], GRATE: []}
+    zebra = shapely.union_all([LineString(c).buffer(w / 2 + .5, cap_style='flat') for c, w in crossings])
+    round_, square = Point(0, 0).buffer(.33, 6), shapely.box(-.42, -.42, .42, .42)
+    firm = paved.buffer(-.1).difference(shapely.union_all([zebra, green.buffer(.6)]))
+    for s in np.arange(9, course.length, 13.0):
+        for side in (-1, 1):
+            kind = MANHOLE if rng.random() < .45 else LID
+            shape = framed(course, s + rng.uniform(-4, 4), side * (float(half(s)) + rng.choice([1.9, 4.2, 5.4, 7.0])), round_ if kind == MANHOLE else square)
+            if firm.contains(shape):
+                walk[kind].append(shape)
+    for s in np.arange(20, course.length, 31.0):            # 차로의 하수 맨홀
+        shape = framed(course, s, float(half(s)) * rng.uniform(-.8, .8), round_)
+        if not zebra.intersects(shape):
+            road[MANHOLE].append(shape)
+    for s in np.arange(12, course.length, 24.0):            # 연석 밑의 빗물받이
+        for side in (-1, 1):
+            if not junctions.intersects(Point(ribbon_point(course, s, side * float(half(s))))):
+                road[GRATE].append(framed(course, s, side * (float(half(s)) - .24), shapely.box(-.5, -.2, .5, .2), False))
+    return walk, road
 
 
 def ribbon_point(course, s, offset):

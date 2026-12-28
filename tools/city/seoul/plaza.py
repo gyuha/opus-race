@@ -8,7 +8,7 @@ import numpy as np
 import shapely
 from shapely import LineString, Point
 
-from kit import BRONZE, CARVED, GLASS, GLOW, GRANITE, LEAF, PLAIN, SLAB, WOOD, beam, box, lathe, rod
+from kit import BRONZE, CARVED, GLASS, GLOW, GRANITE, LEAF, PLAIN, SLAB, WOOD, beam, box, lathe, outward, rod
 
 SQUARE = shapely.box(-62, -606, 12, -20)
 MEADOW = shapely.box(-40, -582, -4, -559)                   # 육조마당의 넓은 네모 잔디: 관목도 나무도 없다
@@ -88,6 +88,16 @@ def planters(st, course, lawn):
     return out
 
 
+def bush(x, y, z, r, high, color, add, turn=0.0):
+    """둥글게 다듬은 관목 한 덩이."""
+    a = np.arange(7) * 2 * math.pi / 7 + turn
+    ring = lambda k, h: np.stack([x + r * k * np.cos(a), np.full(7, y + high * h), z + r * k * np.sin(a)], -1)
+    rows = [ring(.82, 0), ring(1.0, .45), ring(.62, .88)]
+    tri = [t for p, q in zip(rows, rows[1:]) for i in range(7) for j in [(i + 1) % 7] for t in ((p[i], q[i], q[j]), (p[i], q[j], p[j]))]
+    tri += [(rows[2][i], (x, y + high, z), rows[2][(i + 1) % 7]) for i in range(7)]
+    add(outward(np.array(tri)), color, LEAF, light=.05)
+
+
 def planter(add, one):
     a, b, c = np.array(one['curb'])[:3]                       # 돌 상자 하나와 그 위의 흙과 풀
     long, wide = np.linalg.norm(b - a), np.linalg.norm(c - b)
@@ -96,7 +106,7 @@ def planter(add, one):
     add(box(x, y - .1, z, long + .3, .42, wide + .3, turn), '#a9a7a1', GRANITE, light=.16)
     add(box(x, y + .3, z, long - .1, .05, wide - .1, turn), '#33481f', LEAF, light=.06)
     for x, y, z, high, k in one['shrubs']:
-        add(box(x, y, z, 1.25, high, 1.15, k * .7, taper=.7), SHRUBS[k], LEAF, light=.05)
+        bush(x, y + .28, z, .66, high * .8, SHRUBS[k], add, k)
 
 
 def disc(x, y, z, r, sides=10):
@@ -148,7 +158,7 @@ def build(model, out):
         a, b = np.array([x, y, z]), np.array([x1, y1, z1])
         e = (b - a) / np.linalg.norm(b - a) * .15
         model(z).add(beam(a - e + [0, .17, 0], b + e + [0, .17, 0], .42, .52), '#a3a29d', GRANITE, light=.16)
-        model(z).add(beam(a - e + [0, .04, 0], b + e + [0, .04, 0], .46, .035), WARM, GLOW)
+        model(z).add(beam(a - e + [0, .04, 0], b + e + [0, .05, 0], .46, .06), '#c9a878', GLOW)
     for x, y, z, high, k in out['shrubs']:
         at(x, y, z, .05)(box(0, 0, 0, 1.3, high, 1.2, k * .7, taper=.7), SHRUBS[k], LEAF)
     for x, y, z in out['spots']:
@@ -281,9 +291,12 @@ def build(model, out):
             add = at(q[0], hy, q[1], .22)
             add(box(0, 0, 0, .5, .12, 1.7), '#c9c6be', GRANITE)
             add(box(0, .12, 0, .5, .42, 1.45, taper=.8), '#dedbd2', GRANITE, light=.4)
-    for x, y, z in out['pots']:
-        at(x, y, z, .35)(lathe(0, 0, 0, [(.75, 0), (1.15, .25), (1.28, .6), (1.18, .95), (1.02, .98), (1.0, .85), (0.01, .85)], 18), '#c9c6bf', GRANITE)
-        at(x, y, z)(lathe(0, .8, 0, [(1.0, 0), (.95, .3), (.5, .5), (.02, .55)], 10), '#3a5a24', LEAF)
+    for x, y, z in out['pots']:                               # 둥근 콘크리트 화분: 굽, 배, 두 줄 홈, 두툼한 테두리와 흙, 낮은 풀
+        at(x, y, z, .16)(lathe(0, 0, 0, [(.46, 0), (.48, .05), (.60, .09), (.74, .30), (.775, .34), (.745, .36), (.785, .42), (.755, .44), (.79, .56), (.84, .58), (.84, .68), (.74, .69), (.72, .60), (.01, .60)], 20), '#a19e96', GRANITE)
+        at(x, y, z)(disc(0, .61, 0, .72, 14), '#2e2a20', GRANITE)
+        for k in range(7):
+            a = k * 2 * math.pi / 7 + x
+            at(x, y, z, .05)(box(.46 * math.cos(a), .58, .46 * math.sin(a), .34, .18 + .07 * (k % 3), .34, a, taper=.55), SHRUBS[(k * 2 + int(-z)) % 9], LEAF)
 
     # ── 세종대왕상 받침 뒤에 붙은 지하 전시관 입구 ──
     x, y, z = out['entry']

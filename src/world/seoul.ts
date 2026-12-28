@@ -4,11 +4,14 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { coursePath } from '../core/course';
 import { dressStatues } from './bronze';
 import { download } from './download';
+import { FINISH_GLSL, finishUniforms } from './finish';
 import { BAND, lightByNight, REFLECTED } from './night';
 import { CITY_GLOW } from './seoulFacade';
 
 /** 청계천의 토막(약 150m) 가운데에서 이보다 멀면 그리지 않는다(m). */
 const RIVER_FAR = 330;
+/** 1층의 부재와 보도의 시설물 덩어리는 가장자리에서 이보다 멀면 그리지 않는다(m). */
+const FRONT_FAR = 300;
 
 /**
  * 광화문과 둘레의 모형(landmarks.glb). 정점 색 a×255/16이 무늬 종류, _flood가 구운 투광이다(tools/city/seoul/kit.py).
@@ -19,9 +22,10 @@ export async function createLandmarks(): Promise<THREE.Group> {
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await file.arrayBuffer(), '');
   const material = lightByNight(new THREE.MeshStandardMaterial(), {
     key: 'landmark',
+    uniforms: await finishUniforms(),
     vertexHead: 'attribute vec4 color;\nattribute vec3 _flood;\nvarying vec3 vPaint;\nvarying vec3 vFlood;\nvarying vec2 vAt;\nflat varying float vKind;',
     vertexMain: 'vPaint = color.rgb * color.rgb; vKind = floor(color.a * 255. / 16. + .5); vFlood = _flood * _flood * 16.; vAt = uv / 40.;',
-    fragmentHead: `varying vec3 vPaint;\nvarying vec3 vFlood;\nvarying vec2 vAt;\nflat varying float vKind;\n${BAND}\n${CITY_GLOW}
+    fragmentHead: `varying vec3 vPaint;\nvarying vec3 vFlood;\nvarying vec2 vAt;\nflat varying float vKind;\n${BAND}\n${CITY_GLOW}\n${FINISH_GLSL}
       /** 크기 size의 돌을 어긋나게 쌓은 줄눈. x = 줄눈이 아닌 비율, y = 돌마다의 난수. */
       vec2 masonry(vec2 p, vec2 size, float gap, vec2 fw) {
         vec2 q = p / size;
@@ -144,7 +148,7 @@ export async function createLandmarks(): Promise<THREE.Group> {
           : max(smoothstep(.05 + fw.x, .05, abs(petal)) * .6, smoothstep(.09 + fw.x, .09, r));
         paint = mix(paint, vec3(.42, .43, .47) * mix(1., .3, ink * clamp(1.5 - fw.x * 5., 0., 1.)), plate);
       } else if (vKind < 6.5) {
-        nightGlow = paint * 3.6;
+        nightGlow = paint * 3.6 * mix(1., .4, smoothstep(20., 110., distance(vNightPosition, cameraPosition))); // 멀어 화소보다 가늘어진 줄조명이 점선으로 끊겨 번쩍이지 않게 한다
       } else if (vKind < 7.5) { // 넓은 판석
         vec2 s = masonry(vAt, vec2(1.5, .95), .01, fw);
         paint *= mix(.35, 1., s.x) * mix(.82, 1.12, s.y) * mix(.85, 1.08, grain);
@@ -158,6 +162,43 @@ export async function createLandmarks(): Promise<THREE.Group> {
         vec3 band_ = f < .06 ? vec3(.42, .33, .14) : f < .2 ? vec3(.34, .07, .03) : f < .32 ? vec3(.07, .15, .1) : f < .37 ? vec3(.42, .33, .14) : paint;
         if (vAt.y > 40.) band_ = mix(vec3(.03, .035, .045), vec3(.12, .13, .15), smoothstep(.32, .22, abs(fract(vAt.x / .34) - .5))); // 막새
         paint = mix(paint * .9 + .015, band_, seen);
+      } else if (vKind > 11.5 && vAt.x > 200.) { // 신청사의 유리. x가 200을 넘으면 물결 지붕, 400을 넘으면 불룩 나온 덩어리다
+        // 유리 너머로 층마다의 천장과 안쪽 벽, 유리를 받치는 세모 트러스가 시선을 따라 보인다. 아래쪽은 여러 층을 튼 홀이다
+        vec3 eye_ = normalize(vNightPosition - cameraPosition), away = reflect(eye_, normalize(nightNormal + (hash32(floor(vAt / vec2(1.33, 2.))) - .5) * .035));
+        bool bulb = vAt.x > 400.;
+        float soft = max(fw.x, fw.y), tall = vNightPosition.y < 27. ? 27. : 4.3, foot = tall > 9. ? 0. : 27. + floor((vNightPosition.y - 27.) / tall) * tall;
+        float rise = eye_.y > 0. ? (foot + tall - vNightPosition.y) / max(eye_.y, .02) : (foot - vNightPosition.y) / min(eye_.y, -.02), back = 9. / max(-eye_.z, .05), t = min(rise, back);
+        vec3 hit = vNightPosition + eye_ * t;
+        float room = floor(hit.x / 8.), late = hash12(vec2(room, foot + 3.)), on = tall > 9. ? .55 : late < .55 ? .07 : mix(.22, .75, fract(late * 7.));
+        vec3 lamp = mix(vec3(1., .80, .56), vec3(.92, .96, 1.), tall > 9. ? .15 : step(.45, fract(late * 13.)));
+        vec3 inside;
+        if (rise < back) {
+          vec2 q = abs(fract(hit.xz / vec2(2.7, 2.4)) - .5);
+          float tube = smoothstep(.09 + soft * .2, .05, q.x) * smoothstep(.40, .34, q.y), fine = clamp(1.5 - soft * 2.2, 0., 1.);
+          inside = lamp * (eye_.y > 0. ? .15 + mix(.10, .85 * tube * step(.3, hash12(floor(hit.xz / vec2(2.7, 2.4)))), fine) : .08);
+        } else {
+          // 안쪽 벽: 흰 난간 띠와 창, 군데군데 심은 벽면 녹화
+          float level = fract(hit.y / 4.3), green = smoothstep(.48, .62, noise(hit.xy * vec2(.16, .10) + 7.)) * step(tall, 28.) * step(9., tall);
+          inside = lamp * mix(.10, .38, band(level, .0, .26, fwidth(hit.y / 4.3) + .01)) * mix(.8, 1.15, hash12(vec2(floor(hit.x / 2.2), floor(hit.y / 4.3))));
+          inside = mix(inside, lamp * vec3(.05, .09, .03) * (.5 + noise(hit.xy * 3.)) * 1.8, green);
+        }
+        inside *= on * mix(1., .55, smoothstep(6., 27., vNightPosition.y) * step(9., tall));
+        float facet = hash12(floor(nightNormal.xy * 37.) + floor(nightNormal.z * 41.));             // 세모 판마다 조금씩 다르게 비친다
+        if (bulb) inside = lamp * (.035 + .13 * smoothstep(13., 1., vNightPosition.y)) * mix(.55, 1.3, facet);
+        // 트러스: 유리에서 1.6m 안쪽의 관이 세모를 이룬다
+        vec2 g = vAt + vec2(eye_.x, eye_.y) / max(-eye_.z, .25) * 1.2, c = g / vec2(4., 4.);
+        float web = min(min(abs(fract(c.y) - .5), abs(fract(c.x + c.y * .5) - .5)), abs(fract(c.x - c.y * .5) - .5)) * 4., pipe = smoothstep(.11 + soft, .11 - soft, web) * clamp(1.4 - soft * 1.2, 0., 1.);
+        inside = mix(inside, inside * .25 + lamp * .035, bulb ? 0. : pipe * .85);
+        // 멀리언: 폭 1.33m, 높이 2m의 판. 멀어지면 옅어진다
+        vec2 f = fract(vAt / vec2(1.33, 2.)) * vec2(1.33, 2.), seen = clamp(1.4 - fw / vec2(1.33, 2.) * 1.8, 0., 1.);
+        float line = mix(.95, band(f.x, .035, 1.295, fw.x), seen.x) * mix(.95, band(f.y, .035, 1.965, fw.y), seen.y);
+        if (bulb) line = 1.;
+        float facing = saturate(-dot(eye_, nightNormal)), roof = smoothstep(.35, .7, nightNormal.y);
+        float fresnel = .13 + .87 * pow(1. - facing, 4.);
+        vec3 sky = mix(vec3(.030, .032, .038), duskSky(away), smoothstep(-.10, .25, away.y + (noise(away.xz * 9.) - .5) * .12));
+        nightGlow = (inside * vec3(.80, 1., .92) * (1. - fresnel) * (1. - roof) * 1.05 + sky * vec3(.72, 1., .94) * fresnel * (bulb ? mix(.8, 2.6, facet) : 1.) + paint * .05) * line;
+        paint = mix(vec3(.20, .23, .23), paint * .10, line);
+        nightRoughness = .12;
       } else if (vKind > 11.5) { // 유리 커튼월: 층마다 다른 불빛과 가는 멀리언. y가 300을 넘으면 모두 불 켜진 전망층, 500을 넘으면 불 꺼진 유리다
         vec2 cell = floor(vAt / vec2(3., 4.)), q = fract(vAt / vec2(1.5, 2.)) * vec2(1.5, 2.);
         float line = band(q.x, .05, 1.45, fw.x) * band(q.y, .05, 1.95, fw.y);
@@ -166,7 +207,10 @@ export async function createLandmarks(): Promise<THREE.Group> {
         if (vAt.y > 300.) on = vAt.y > 500. ? mix(.03, step(.9, hash12(cell + 7.)) * mix(.12, .42, hash12(cell.yx)), seen) : .8; // 500을 넘으면 불이 거의 꺼진 유리다
         float slab = band(fract(vAt.y / 4.) * 4., .5, 3.95, fw.y);
         vec3 lamp = mix(vec3(1., .82, .6), vec3(.86, .94, 1.), hash12(cell.yy + 3.));
-        nightGlow = lamp * (on * slab * mix(.5, 1.1, noise(vAt * vec2(.9, 1.7))) * .55 + .012) * line * vFlood.r + paint * vec3(.15, .17, .19) * line * mix(vAt.y > 500. ? .62 : .55, vAt.y > 500. ? 1.45 : 1.3, hash12(floor(vAt / vec2(1.5, 2.)))) * vFlood.r; // 꺼진 칸도 하늘을 받아 초록빛 유리로 읽힌다
+        nightGlow = lamp * (on * slab * mix(.5, 1.1, noise(vAt * vec2(.9, 1.7))) * .55 + .012) * line * vFlood.r + paint * vec3(.15, .17, .19) * line * mix(vAt.y > 500. ? .62 : .55, vAt.y > 500. ? 1.45 : 1.3, hash12(floor(vAt / vec2(1.5, 2.)))) * vFlood.r * .5;
+        vec3 eye_ = normalize(vNightPosition - cameraPosition), away = reflect(eye_, normalize(nightNormal + (hash32(floor(vAt / vec2(1.5, 2.))) - .5) * .05));
+        // 아래를 보는 유리에는 어두운 광장이, 위를 보는 유리에는 저녁 하늘이 비친다
+        nightGlow += mix(vec3(.02, .022, .028), duskSky(away), smoothstep(-.05, .22, away.y)) * mix(vec3(.6, 1., .95), vec3(1.), .4) * (.14 + .86 * pow(1. - saturate(-dot(eye_, nightNormal)), 5.)) * line; // 꺼진 칸도 하늘을 받아 초록빛 유리로 읽힌다
         paint = mix(vec3(.22, .24, .25), paint * .12, line);
         nightRoughness = .12;
       } else if (vKind > 10.5) { // 돌벽에 세로로 긴 창이 줄지은 관청
@@ -177,14 +221,33 @@ export async function createLandmarks(): Promise<THREE.Group> {
         float tall = base ? band(q.y, 1.5, 3.9, fw.y) : step(0., up) * step(up, storey * 3.) * band(q.y, .42, storey, fw.y);
         float hole = band(q.x, -.72, .72, fw.x) * tall;
         float spandrel = band(q.x, -.72, .72, fw.x) * step(0., up) * step(up, storey * 3.) * (1. - tall);
-        float bars = band(abs(q.x), .05, .66, fw.x) * band(fract(q.y / 1.2) * 1.2, .05, 1.2, fw.y);
+        // 유리는 벽에서 .35m 들어가 있다. 비스듬히 보면 옆벽과 윗벽의 돌이 보인다
+        vec3 look = normalize(vNightPosition - cameraPosition), T = normalize(vec3(nightNormal.z, 0., -nightNormal.x) + 1e-5);
+        float side = dFdx(vAt.x) * dot(dFdx(vNightPosition), T) + dFdy(vAt.x) * dot(dFdy(vNightPosition), T) < 0. ? -1. : 1., into = max(-dot(look, nightNormal), .12);
+        vec2 deep = q + vec2(dot(look, T) * side, look.y) / into * .35;
+        float low = base ? 1.5 : .42, high = base ? 3.9 : storey, near = clamp(1.6 - fw.x * 5., 0., 1.);
+        float pane = mix(1., band(deep.x, -.70, .70, fw.x) * band(deep.y, low, high - .02, fw.y), near);
+        q = mix(q, deep, near);
+        // 창살: 가운데 기둥과 가로살 셋, 바깥 틀. 짙은 청동색이다
+        float bars = band(abs(q.x), .045, .62, fw.x) * band(mod(q.y - low, (high - low) / 3.), .05, (high - low) / 3. - .02, fw.y);
         float pier = band(abs(q.x), 1.0, 1.6, fw.x) * (base ? 0. : 1.);
-        float on = step(.58, hash12(vec2(floor(vAt.x / 3.2), row + 5.)));
+        vec3 pick = hash32(vec2(floor(vAt.x / 3.2), row + 5.));
+        float on = pick.x < .45 ? mix(.02, .10, pick.y) : mix(.35, 1.25, pick.y);
         vec2 s = masonry(vAt, base ? vec2(1.4, .7) : vec2(1.1, .55), base ? .03 : .01, fw);
         paint *= mix(.72, 1., s.x) * mix(.9, 1.06, s.y) * mix(.88, 1.06, grain) * (1. + .22 * pier - .28 * spandrel);
-        nightGlow = vec3(1., .80, .55) * hole * bars * on * mix(.2, .5, noise(vAt * vec2(1.3, .8)));
-        paint = mix(paint, vec3(.03, .035, .04), hole * mix(.6, 1., bars));
-        nightRoughness = mix(.8, .15, hole);
+        // 방: 위쪽 천장등이 밝고 아래로 책장이 어둡다. 몇 칸은 블라인드를 내렸다
+        float up_ = (q.y - low) / (high - low), blind = step(1. - .55 * pick.z, up_) * step(.55, pick.z);
+        vec3 room = mix(vec3(1., .74, .46), vec3(1., .90, .74), pick.z) * mix(mix(.10, .52, smoothstep(.15, .95, up_)) * mix(.7, 1.2, noise(vAt * vec2(2.3, 1.1) + pick.xy * 9.)), .24, blind);
+        // 아래에서 비추는 조명: 층띠 위에 놓은 등이 벽기둥마다 위로 벌어지는 빛을 올린다
+        float h = vAt.y - (base ? .2 : 4.9), beam = (1.6 - abs(fract(vAt.x / 3.2) * 3.2 - 1.6)) / (.42 + .10 * h);
+        vec3 wash = vec3(1., .74, .46) * step(0., h) * exp(-h / (base ? 2.2 : 5.5)) * (.18 + exp(-beam * beam)) * (base ? .55 : 1.15);
+        nightGlow = paint * wash * (1. - hole);
+        nightGlow = mix(nightGlow, paint * (.10 + .35 * wash), hole * (1. - pane));                 // 창 둘레의 돌
+        nightGlow += room * hole * pane * bars * on;
+        paint = mix(paint, mix(vec3(.05, .042, .035), vec3(.02, .024, .03), bars), hole * pane);
+        paint *= mix(1., .45, hole * (1. - pane));
+        nightGlow += duskSky(reflect(look, nightNormal)) * hole * pane * bars * (.05 + .6 * pow(1. - into, 5.));
+        nightRoughness = mix(.8, .15, hole * pane);
       } else { // 불 켜진 유리문
         vec2 q = vAt / vec2(1.4, 2.6);
         float line = band(fract(q.x) * 1.4, .05, 1.35, fw.x) * band(fract(q.y) * 2.6, .04, 2.56, fw.y);
@@ -192,16 +255,27 @@ export async function createLandmarks(): Promise<THREE.Group> {
         paint = mix(vec3(.05), vec3(.02), line);
         nightRoughness = .1;
       }
+      if ((vKind < 1.5 || vKind > 4.5 && vKind < 5.5 || vKind > 6.5 && vKind < 8.5 || vKind > 13.5 && vKind < 14.5) && nightRoughness > .1 && length(fwidth(vNightPosition)) < .12) {
+        // 돌과 칠한 벽: 쪼아 낸 결과 알갱이. 선 면의 위쪽에서 빗물이 흘러내려 군데군데 젖어 있다
+        vec3 n = nightNormal, side = abs(n), T = side.y > .7 ? vec3(1., 0., 0.) : normalize(vec3(n.z, 0., -n.x)), up = side.y > .7 ? vec3(0., 0., 1.) : vec3(0., 1., 0.);
+        vec2 at = vec2(dot(vNightPosition, T), dot(vNightPosition, up)), tilt;
+        vec4 skin = wallFinish(0., at, vec2(0.), vec2(1.), vec2(length(fwidth(vNightPosition)) * .7), tilt);
+        float run = side.y > .7 ? 0. : wetRun(at, 9., 0.) * .7;
+        paint *= skin.rgb * clamp(1. + tilt.x * .7 + tilt.y * 1.3, .4, 1.6) * (1. - .30 * run);
+        nightRoughness = mix(nightRoughness, .24, run * .8);
+        nightNormal = normalize(n + T * tilt.x + up * tilt.y);
+      }
       diffuseColor.rgb = paint;`,
     // 투광은 정점에 구웠다. 거리의 빛은 바닥등이 닿지 않는 곳에도 옅게 남는다.
     light: 'reflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseColor) * ((vKind > 9.5 && vKind < 12.5 && abs(vKind - 11.) > .5 ? vec3(0.) : vFlood) + cityGlow(vNightPosition, nightNormal) * air) * nightShade;',
   });
-  const river: THREE.Mesh[] = [];
+  const river: THREE.Mesh[] = [], fronts: THREE.Mesh[] = [];
   scene.traverse((object) => {
     if (!(object instanceof THREE.Mesh) || object.userData.lamps) return;
     object.material = material;
     if (!object.name.startsWith('stream')) object.layers.enable(REFLECTED);
     else river.push(object);
+    if (object.name.startsWith('front_')) fronts.push(object);
   });
   // 길보다 낮은 청계천은 노면에 비치지 않고, 멀어지면 둘레의 건물과 난간에 가려 보이지 않는다.
   for (const mesh of river) {
@@ -209,6 +283,15 @@ export async function createLandmarks(): Promise<THREE.Group> {
     near.position.copy(mesh.position);
     mesh.position.set(0, 0, 0);
     scene.add(near.addLevel(mesh).addLevel(new THREE.Object3D(), RIVER_FAR));
+  }
+  scene.updateMatrixWorld();
+  for (const mesh of fronts) {
+    mesh.geometry.computeBoundingSphere();
+    const { center, radius } = mesh.geometry.boundingSphere!.clone().applyMatrix4(mesh.matrixWorld), near = new THREE.LOD();
+    near.position.copy(center);
+    near.layers.enable(REFLECTED); // 반사 카메라도 거리를 재야 반사가 한 프레임 늦지 않는다
+    mesh.position.sub(center);
+    scene.add(near.addLevel(mesh).addLevel(new THREE.Object3D(), radius + FRONT_FAR));
   }
   await dressStatues(scene);
   scene.name = 'landmarks';

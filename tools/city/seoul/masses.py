@@ -329,10 +329,10 @@ def samsung_fire(shape, high, parts):
     """삼성화재 을지로 건물: 가장자리에만 액자처럼 두른 흰 돌 틀, 그 안에서 끊기지 않고 이어지는 가로 띠창, 아래는 짙은 필로티와 기둥, 옥상의 원통 탑."""
     shape = box(237.2, 391, 270.5, 411.2).union(box(253.6, 378, 270.5, 411.2))   # 좁게 팬 모서리를 메운 곧은 벽
     c = np.array(shape.exterior.coords)
-    posts = shapely.union_all([pilasters(a, b, 5.2, 1.1, 1.4) for a, b in zip(c, c[1:]) if math.dist(a, b) > 12])
+    posts = shapely.union_all([pilasters(a, b, 5.6, .95, 1.0) for a, b in zip(c, c[1:]) if math.dist(a, b) > 12])
     drum = Point(252, 402)
     return {'': [(shape, 10, high - 2)], 'white': [(corners(shape, 1.8, .5), 0, high), (skin(shape, shape.buffer(3), .5), high - 2, high), (skin(shape, shape.buffer(3), .5), 9, 10.4), (posts, 0, 10)],
-            'black': [(shape.buffer(-1.6, join_style='mitre'), 0, 10)], 'graphite': [(drum.buffer(6.4, quad_segs=5), high - 2, high + 9)], 'metal': [(drum.buffer(6.8, quad_segs=5), high + 9, high + 9.7)], 'cement': [(box(255, 383, 268, 398), high - 2, high + 5)]}
+            'black': [(shape.buffer(-2.4, join_style='mitre'), 0, 10)], 'graphite': [(drum.buffer(6.4, quad_segs=5), high - 2, high + 9)], 'metal': [(drum.buffer(6.8, quad_segs=5), high + 9, high + 9.7)], 'cement': [(box(255, 383, 268, 398), high - 2, high + 5)]}
 
 
 def zigzag(shape, high, parts):

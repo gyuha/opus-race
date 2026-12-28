@@ -17,6 +17,24 @@ float nightPuddle;
 float nightWet;
 float nightGap;
 float detailGrain;
+/** 돌마다 다른 거칠기의 배율. */
+float nightHone;
+
+#ifdef DUSK
+/** 빗방울이 고인 물에 그리는 동그란 파문의 기울기. 칸마다 한 방울이 0.7초 동안 퍼지며 잦아들고, 다음에는 다른 자리에 떨어진다. */
+vec2 rainRings(vec2 at, float wide) {
+  vec2 sum = vec2(0.);
+  for (int i = 0; i < 3; i++) {
+    vec2 q = at / .52 + float(i) * vec2(.37, .71), cell = floor(q);
+    float shift = hash12(cell + float(i) * 17.), turn = uTime / .7 + shift;
+    vec3 r = hash32(cell + floor(turn) * 7.3 + float(i) * 31.);
+    vec2 d = (fract(q) - .5 - (r.xy - .5) * .3) * .52;
+    float age = fract(turn), far = length(d), front = age * .20, wave = far - front;
+    sum += d / max(far, 1e-3) * sin(wave * 120.) * exp(-wave * wave * 1500.) * (1. - age) * smoothstep(.25, .17, far) * step(.35, r.z);
+  }
+  return sum * clamp(1.35 - wide * 9., 0., 1.);
+}
+#endif
 
 /** 가장 가까운 차의 바닥 둘레까지의 거리(m). 가까운 것일수록 젖은 노면에 또렷하게 비친다. */
 float carGap(vec3 p) {
@@ -62,8 +80,8 @@ vec3 wetReflection(vec3 p, vec3 n, float roughness) {
   uv += vec2(n.x * viewMatrix[0][0] + n.z * viewMatrix[2][0], (n.x * v.x + n.z * v.z)) * vec2(-.29, .58) * min(1., 8. / dist);
   float spread = roughness * .62;
   if (spread < .015) return textureLod(uReflection, uv, 0.).rgb;
-  float jitter = hash12(gl_FragCoord.xy + 17.) - .5;
-  float side = (hash12(gl_FragCoord.yx + 5.) - .5) * spread * .1;
+  float jitter = (hash12(gl_FragCoord.xy + 17.) - .5) * SCATTER;
+  float side = (hash12(gl_FragCoord.yx + 5.) - .5) * spread * .1 * SCATTER;
   float lod = clamp(log2(spread * 60.), 0., 4.);
   vec3 sum = vec3(0.);
   float total = 0.;
@@ -107,13 +125,17 @@ const surface = ({ tile, tint, rough, puddles, extra = '', plane = 'vNightPositi
   float pool = noise(at * .15 + 3.) * .72 + noise(at * .34 + 9.) * .28;
   nightPuddle = smoothstep(${(0.6 - puddles * 0.2).toFixed(3)}, ${(0.86 - puddles * 0.2).toFixed(3)}, pool + (.5 - detail.b) * .05) * smoothstep(.95, .985, vNightNormal.y); // 비탈에는 물이 고이지 않는다
   nightWet = mix(.88, 1., smoothstep(.3, .6, pool));
+  nightHone = 1.;
   ${extra}
   diffuseColor.rgb *= mix(1., .48, nightWet);
   float slope = mix(.55, .0, nightPuddle);
   vec2 bump = (detail.rg * 2. - 1.) * slope;
   vec2 ripple = (vec2(noise(at * 1.7 + uTime * .5), noise(at * 1.7 + 40. - uTime * .4)) - .5) * .005 * nightPuddle;
+  #ifdef DUSK
+    if (uRain > 0. && nightPuddle > .02) ripple += rainRings(at, fwidth(at.x) + fwidth(at.y)) * .12 * nightPuddle * uRain;
+  #endif
   nightNormal = normalize(nightNormal + vec3(bump.x + ripple.x, 0., -bump.y + ripple.y));
-  nightRoughness = mix(${rough.toFixed(3)} * mix(1.25, .85, nightWet), .05, nightPuddle);
+  nightRoughness = mix(${rough.toFixed(3)} * mix(1.25, .85, nightWet) * nightHone, .05, nightPuddle);
   detailGrain = mix(detail.b, 1., nightPuddle);
   nightGap = carGap(vNightPosition);
   nightRoughness *= mix(.5, 1., smoothstep(.2, 1.6, nightGap));
@@ -127,6 +149,10 @@ const wetLight = (ambient = '.95, .88, .92') => /* glsl */ `
     float fresnel = .022 + .978 * pow(1. - facing, 5.);
     vec3 flatNormal = vec3(nightNormal.x, 0., nightNormal.z) * mix(.22, 1., nightPuddle);
     vec3 mirrored = wetReflection(vNightPosition, flatNormal, nightRoughness);
+    #ifdef DUSK
+      // 거친 자리의 반사는 골재의 젖은 꼭대기에서만 나와 알갱이로 부서진다
+      mirrored *= mix(mix(1., .30 + 1.4 * grit, stones), 1., nightPuddle);
+    #endif
     // 거친 면은 골이 서로 가려 비스듬한 각도의 반사가 약하다.
     float rough = clamp(nightRoughness * 1.6, 0., 1.);
     reflectedLight.indirectSpecular = mirrored * mix(fresnel, fresnel * .85 + .03, rough) * mix(nightShade, 1., .12) * nightWet * smoothstep(.88, .98, vNightNormal.y);
@@ -154,16 +180,61 @@ const worn = (amount: number, paint = '1.3, 1.28, 1.22') => `float scuff = smoot
   float worn = 1. - ${amount.toFixed(2)} * scuff - .06 * noise(at * 5.);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${paint}), worn * .86);`;
 
-/** 서울의 칠은 uv의 가로가 색을 고른다(tools/city/seoul/paint.py). 흰색, 노랑, 버스전용차로의 파랑, 유도선의 분홍, 점자 블록, 물받이 콘크리트. */
-const PAINTS = `vec3 tone = vPaintKind < .5 ? vec3(1.3, 1.28, 1.22) : vPaintKind < 1.5 ? vec3(1.25, .72, .08) : vPaintKind < 2.5 ? vec3(.16, .62, 1.15) : vPaintKind < 3.5 ? vec3(1.2, .42, .5) : vPaintKind < 4.5 ? vec3(.82, .5, .07) : vPaintKind < 5.5 ? vec3(.42, .41, .39) : vec3(.62, .13, .09);
-  if (vPaintKind > 3.5 && vPaintKind < 5.5) {
-    // 점자 블록: 0.3m 판마다 줄 모양의 돌기. 물받이는 1m마다의 이음매만 있다
-    vec2 cell = vPaintKind < 4.5 ? vec2(.3) : vec2(1.), f = fract(at / cell) * cell, w = max(vec2(fwidth(at.x), fwidth(at.y)), 1e-4);
-    float seen = clamp(1.4 - max(w.x, w.y) / cell.x * 2., 0., 1.);
-    tone *= mix(1., mix(.6, 1., band(f.x, .006, cell.x - .006, w.x) * band(f.y, .006, cell.y - .006, w.y)), seen) * mix(.85, 1.08, blotch);
-    if (vPaintKind < 4.5) tone *= mix(1., .82 + .3 * band(fract(at.x / .075) * .075, .018, .057, w.x), clamp(1.4 - w.x * 40., 0., 1.));
+/** 길의 방향 번호(tools/city/seoul/paint.py의 bearing, 3도 단위)로 돌린 바닥 좌표. */
+const TURNED = `vec2 turned(vec2 at, float index) { float a = floor(index + .5) * ${(Math.PI / 60).toFixed(8)}; return vec2(at.x * cos(a) + at.y * sin(a), at.y * cos(a) - at.x * sin(a)); }\n`;
+
+/** 서울의 칠은 uv의 가로가 색을 고른다(tools/city/seoul/paint.py). 흰색, 노랑, 버스전용차로의 파랑, 유도선의 분홍, 점자 블록(줄), 물받이 콘크리트, 붉은 자전거도로, 둥근 맨홀, 네모 덮개, 빗물받이, 점자 블록(점). uv의 세로는 길의 방향이다. */
+const PAINTS = `vec3 tone = vPaintKind < .5 ? vec3(1.3, 1.28, 1.22) : vPaintKind < 1.5 ? vec3(1.25, .72, .08) : vPaintKind < 2.5 ? vec3(.16, .62, 1.15) : vPaintKind < 3.5 ? vec3(1.2, .42, .5) : vPaintKind < 4.5 || vPaintKind > 9.5 ? vec3(.80, .49, .075) : vPaintKind < 5.5 ? vec3(.42, .41, .39) : vPaintKind < 6.5 ? vec3(.62, .13, .09) : vec3(.075, .072, .07);
+  if (vPaintKind > 3.5 && vPaintKind < 5.5 || vPaintKind > 6.5) {
+    vec2 p = turned(at, vPaintTurn), w = max(vec2(length(vec2(dFdx(p.x), dFdy(p.x))), length(vec2(dFdx(p.y), dFdy(p.y)))), 1e-4);
+    bool gutter = vPaintKind > 4.5 && vPaintKind < 5.5;
+    if (vPaintKind < 5.5 || vPaintKind > 9.5) {
+      // 점자 블록: 0.3m 판마다 길을 따라 난 네 줄이나 서른여섯 개의 점. 물받이는 1m마다의 이음매만 있다
+      vec2 cell = gutter ? vec2(1.) : vec2(.3), f = fract(p / cell) * cell, seen = clamp(1.4 - w / cell * 2., 0., 1.);
+      tone *= mix(1., mix(.55, 1., band(f.x, .006, cell.x - .006, w.x)), seen.x) * mix(1., mix(.55, 1., gutter ? 1. : band(f.y, .006, cell.y - .006, w.y)), seen.y) * mix(.85, 1.08, blotch);
+      if (!gutter) {
+        tone *= .9 + .16 * hash12(floor(p / .3)) * seen.x;
+        // 돌기: 윗면은 닳아 밝고 둘레에는 때와 물이 고인다
+        vec2 g = vPaintKind < 4.5 ? vec2(0., (fract(f.y / .075) - .5) * .075) : (fract(f / .05) - .5) * .05;
+        if (vPaintKind < 4.5) g.x = max(abs(f.x - .15) - .125, 0.);
+        float r = length(g), wide = max(w.x, w.y), knob = smoothstep(.019 + wide * .5, .013 - wide * .5, r), fine = clamp(1.5 - w.y * 34., 0., 1.);
+        tone *= mix(1., mix(.60, 1.22, knob), fine);
+        nightNormal = normalize(nightNormal + vec3(g.x, 0., g.y) * 22. * step(.010, r) * step(r, .020) * clamp(1.3 - wide * 90., 0., 1.));
+      }
+    } else {
+      // 주철 덮개: 테두리, 미끄럼 막는 돌기, 손잡이 구멍. 빗물받이는 살이다
+      vec2 f = fract(p) - .5;
+      float wide = max(w.x, w.y), fine = clamp(1.4 - wide * 26., 0., 1.);
+      if (vPaintKind < 8.5) {
+        float rim = vPaintKind < 7.5 ? length(f) - .33 : max(abs(f.x), abs(f.y)) - .42;
+        vec2 knob = abs(fract(p / .06 + .5 * mod(floor(p.y / .06), 2.) * vec2(1., 0.)) - .5);
+        tone *= mix(1., mix(.62, 1.5, smoothstep(.36, .28, max(knob.x, knob.y))), fine);
+        tone = mix(vec3(.21, .205, .195), tone, smoothstep(-.045 + wide, -.045 - wide, rim));
+        tone *= 1. - .75 * smoothstep(.012 + wide, .004, abs(rim + .05)) * clamp(1.3 - wide * 12., 0., 1.);
+        if (vPaintKind > 7.5) tone *= 1. - .6 * smoothstep(.010 + wide, .003, abs(f.x)) * clamp(1.3 - wide * 14., 0., 1.);
+      } else tone *= mix(.55, mix(.10, 1.7, band(fract(p.x / .05) * .05, .012, .038, w.x)), clamp(1.4 - w.x * 34., 0., 1.));
+      nightPuddle *= .2;
+    }
   }
   ${worn(0.4, 'tone')}`;
+
+/**
+ * 서울의 차도. 물이 얕게 깔린 자리 사이로 거친 아스팔트가 드러난다: 골재의 윗면은 물 밖으로 나와 빛을 흩고, 바퀴가 지나는 자리는 닳아 매끈하다.
+ * 군데군데 네모나게 덧씌운 자국은 바탕과 색과 거칠기가 조금 다르다.
+ */
+const ASPHALT = /* glsl */ `
+  {
+    nightPuddle = smoothstep(.30, .72, nightPuddle);
+    float dry = smoothstep(.40, .66, noise(at * .11 + 20.) * .55 + noise(at * .31 + 31.) * .30 + noise(at * 1.3 + 5.) * .15) * (1. - nightPuddle);
+    vec2 yard = at / vec2(5.2, 7.6), lot = floor(yard), inside = abs(fract(yard) - .5);
+    vec3 pick = hash32(lot + 3.);
+    float mend = step(.80, pick.x) * step(max(inside.x - .16 - .14 * pick.y, inside.y - .18 - .16 * pick.z), 0.);
+    diffuseColor.rgb *= mix(1., 1.35, dry) * mix(1., .86, mend);
+    nightWet *= mix(1., .86, dry);
+    nightHone = mix(1., 1.25, dry) * mix(1., .8, mend);
+    detail.rg = mix(vec2(.5), detail.rg, mix(1.15, 1.7, dry));
+    nightPuddle *= 1. - .3 * mend;
+  }`;
 
 export interface WetMaterials {
   road: THREE.MeshStandardMaterial;
@@ -177,27 +248,37 @@ export interface WetMaterials {
 }
 
 /**
- * 서울의 바닥돌. 광화문광장, 서울광장, 청계광장은 밝고 큰 화강석 판(1.2×0.6m), 보도는 작은 회색 블록(0.3×0.15m)이다.
+ * 서울의 바닥돌. 광화문광장, 서울광장, 청계광장은 밝고 큰 화강석 판(1.2×0.6m), 보도는 길을 따라 놓은 회색 판석(0.6×0.3m)이다.
  * 줄눈이 화소보다 가늘어지면 그만큼 옅어지고, 판이 몇 화소로 줄면 판마다의 차이도 평균으로 섞인다.
  */
 const GRANITE = /* glsl */ `
   {
     float plaza = max(max(max(band(at.x, -80., 13., .5) * band(at.y, -640., -20., .5), band(at.x, -62., 70., .5) * band(at.y, -668., -606., .5)), max(band(at.x, 38., 112., .5) * band(at.y, 45., 92., .5), band(at.x, 570., 620., .5) * band(at.y, -25., 40., .5))), band(at.x, 30., 160., .5) * band(at.y, 372., 560., .5));
-    vec2 size = plaza > .5 ? vec2(1.2, .6) : vec2(.3, .15), q = at / size, w = max(vec2(length(vec2(dFdx(at.x), dFdy(at.x))), length(vec2(dFdx(at.y), dFdy(at.y)))), 1e-4);
+    vec2 size = plaza > .5 ? vec2(1.2, .6) : vec2(.6, .3), p = turned(at, vWalkTurn), q = p / size, w = max(vec2(length(vec2(dFdx(p.x), dFdy(p.x))), length(vec2(dFdx(p.y), dFdy(p.y)))), 1e-4);
     q.x += .5 * mod(floor(q.y), 2.);
-    vec2 f = fract(q) * size;
-    float gap = plaza > .5 ? .006 : .004;
-    float open = band(f.x, gap, size.x - gap, w.x) * band(f.y, gap, size.y - gap, w.y);
-    float seen = smoothstep(.55, .12, max(w.x / size.x, w.y / size.y));
+    vec2 f = fract(q) * size, clear = smoothstep(vec2(.6), vec2(.14), w / size);
+    float gap = plaza > .5 ? .006 : .005;
+    // 줄눈은 가로와 세로를 따로 흐린다. 비스듬히 보면 길을 가로지르는 줄눈이 먼저 사라진다
+    float open = mix(.96, band(f.x, gap, size.x - gap, w.x), clear.x) * mix(.94, band(f.y, gap, size.y - gap, w.y), clear.y);
+    float seen = min(clear.x, clear.y);
     vec3 stone = hash32(floor(q));
     vec3 granite = mix(vec3(.40, .395, .385), vec3(.52, .51, .49), mix(.5, stone.x, seen)) * mix(vec3(1.), vec3(1.04, .985, .93), stone.y * seen);
-    // 보도의 블록은 어두운 회색 두세 가지가 섞이고, 몇 m마다 밝은 줄이 지난다
-    if (plaza < .5) granite = mix(vec3(.25, .247, .24), vec3(.36, .35, .335), mix(.5, stone.x, seen)) * mix(1., 1.35, band(fract(at.x / 4.8) * 4.8, 0., .3, w.x) * .5);
+    // 보도의 판석은 회색 두세 가지가 섞이고 몇 장은 짙거나 붉다. 4.8m마다 짙은 띠가 건너간다
+    if (plaza < .5) {
+      granite = mix(vec3(.265, .26, .25), vec3(.375, .365, .35), mix(.5, stone.x, seen)) * mix(vec3(1.), stone.y < .12 ? vec3(.74, .75, .78) : stone.y > .9 ? vec3(1.06, .98, .93) : vec3(1.), seen);
+      granite *= 1. - .30 * band(fract(p.x / 4.8) * 4.8, 0., .3, w.x);
+      // 껌 자국과 얼룩
+      vec2 spot = floor(p / .45); vec3 k = hash32(spot + 31.);
+      granite *= 1. - .35 * step(.86, k.z) * smoothstep(.022, .014, length((fract(p / .45) - .2 - .6 * k.xy) * .45)) * clamp(1.4 - w.y * 40., 0., 1.);
+    }
+    nightNormal = normalize(nightNormal + vec3(stone.z - .5, 0., stone.x - .5) * .035 * seen);        // 판마다 아주 조금씩 기울어 반사가 갈린다
+    detail.rg = mix(vec2(.5), detail.rg, .22);                                                       // 아스팔트의 거친 결은 돌에 없다
     // 감사의 정원 둘레의 줄무늬: 기둥마다 짙고 밝은 띠가 동서로 지난다
     float lines = band(at.x, -52., -14., .3) * band(at.y, -384., -353., .3);
     granite *= mix(1., mix(.62, 1.12, band(fract(at.y / 2.04) * 2.04, 0., 1.02, w.y)), lines);
-    granite *= mix(1., .8 + .4 * grit, stones) * mix(.86, 1.06, blotch);
-    diffuseColor.rgb = granite * mix(.95, mix(.42, 1., open), seen);
+    granite *= mix(1., .9 + .2 * grit, stones) * mix(.86, 1.06, blotch);
+    diffuseColor.rgb = granite * mix(.42, 1., open);
+    nightHone = mix(1., mix(.62, 1.45, stone.z), seen);                                              // 닳아 매끈한 돌과 거친 돌
     nightPuddle *= mix(.4 * noise(at * .8), .12, plaza);
     nightWet *= mix(.8, .55, plaza);                          // 광장의 밝은 판석은 거의 말랐다
   }`;
@@ -220,7 +301,8 @@ const YARD = /* glsl */ `
     // 골목은 아스팔트와 콘크리트 판이 섞인다
     vec3 slab = alley && pick.x < .55 ? diffuseColor.rgb * 1.6 : alley ? vec3(.27, .265, .25) : paving;
     float joint = alley && pick.x < .55 ? 1. : mix(.95, mix(.45, 1., open), seen);
-    diffuseColor.rgb = slab * joint * mix(1., .8 + .4 * grit, stones) * mix(.78, 1.08, blotch);
+    diffuseColor.rgb = slab * joint * mix(1., .88 + .24 * grit, stones) * mix(.78, 1.08, blotch);
+    if (!alley) detail.rg = mix(vec2(.5), detail.rg, .3);
     nightWet *= .7;
     nightPuddle *= .25;
   }`;
@@ -236,15 +318,16 @@ export async function createWetMaterials(id: CourseId): Promise<WetMaterials> {
       key: `wet-${options.key}${seoul ? '-seoul' : ''}`,
       uniforms: { ...reflection, uColorMap: { value: paving ? pavingColor : asphaltColor }, uDetailMap: { value: paving ? pavingDetail : asphaltDetail } },
       ...(options.vertex && { vertexHead: options.vertex[0], vertexMain: options.vertex[1] }),
-      fragmentHead: (options.vertex ? options.vertex[0] : '') + (options.extra === GRANITE || options.vertex ? HEAD + BAND : HEAD),
+      fragmentHead: (options.vertex ? options.vertex[0] : '') + `#define SCATTER ${options.extra === GRANITE || options.extra === YARD ? '.3' : seoul ? '.6' : '1.'}\n` + (options.extra === GRANITE || options.vertex ? HEAD + BAND + TURNED : HEAD),
       surface: surface(options),
-      street: options.extra === GRANITE ? 2 : 1,
-      light: options.key.startsWith('marking') || options.key === 'lettering' ? (seoul ? wetLight('.66, .61, .64') : LIGHT) + SOFT_PAINT : options.extra === GRANITE ? wetLight('.46, .44, .46') : LIGHT, // 광장은 가로등 밑이 가장 밝다
+      street: options.extra === GRANITE ? 2 : seoul ? 1.7 : 1,
+      light: options.key.startsWith('marking') || options.key === 'lettering' ? (seoul ? wetLight('.22, .24, .30') : LIGHT) + SOFT_PAINT : options.extra === GRANITE ? wetLight('.07, .085, .12') : options.extra === ASPHALT ? wetLight('.33, .36, .44') : seoul ? wetLight('.20, .23, .31') : LIGHT, // 광장은 가로등 밑이 가장 밝다
     });
+  const road = seoul ? { extra: ASPHALT } : {};
   return {
-    road: make({ key: 'road', tile: 2.6, tint: '2.1', rough: 0.3, puddles: 0.5 }),
-    carriageway: make({ key: 'carriageway', tile: 2.6, tint: '2.2', rough: 0.32, puddles: 0.45 }),
-    sidewalk: seoul ? make({ key: 'granite', tile: 2.6, tint: '1.', rough: 0.34, puddles: 0.2, extra: GRANITE }) : make({ key: 'sidewalk', tile: 2.4, tint: '.8, .76, .72', rough: 0.36, puddles: 0.25 }, true),
+    road: make({ key: 'road', tile: 2.6, tint: '2.1', rough: 0.3, puddles: 0.5, ...road }),
+    carriageway: make({ key: 'carriageway', tile: 2.6, tint: '2.2', rough: 0.32, puddles: 0.45, ...road }),
+    sidewalk: seoul ? make({ key: 'granite', tile: 2.6, tint: '1.', rough: 0.34, puddles: 0.2, extra: GRANITE, vertex: ['flat varying float vWalkTurn;\n', 'vWalkTurn = uv.x;'] }) : make({ key: 'sidewalk', tile: 2.4, tint: '.8, .76, .72', rough: 0.36, puddles: 0.25 }, true),
     ground: make({ key: 'ground', tile: 3.1, tint: seoul ? '2.3' : '.9', rough: 0.45, puddles: seoul ? 0.02 : 0.2, ...(seoul && { extra: YARD, vertex: ['flat varying float vYardKind;\n', 'vYardKind = uv.x;'] as [string, string] }) }),
     // 연석: 옆면은 길이 방향과 높이로 펴고, 0.6m마다 이음매를 둔다.
     curb: make({
@@ -254,7 +337,7 @@ export async function createWetMaterials(id: CourseId): Promise<WetMaterials> {
         diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.33))), diffuseColor.rgb, .3);`,
     }),
     // 도색은 군데군데 닳아 아스팔트가 드러난다. 노면 글자는 읽히도록 물이 고이지 않게 한다.
-    marking: make({ key: 'marking', tile: 2.6, tint: '1.', rough: 0.24, puddles: 0.12, ...(seoul ? { extra: PAINTS, vertex: ['flat varying float vPaintKind;\n', 'vPaintKind = uv.x;'] } : { extra: worn(0.45) }) }, false, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
+    marking: make({ key: 'marking', tile: 2.6, tint: '1.', rough: 0.24, puddles: 0.12, ...(seoul ? { extra: PAINTS, vertex: ['flat varying float vPaintKind;\nflat varying float vPaintTurn;\n', 'vPaintKind = uv.x; vPaintTurn = uv.y;'] } : { extra: worn(0.45) }) }, false, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
     marking_yellow: make({ key: 'marking_yellow', tile: 2.6, tint: '1.', rough: 0.24, puddles: 0.12, extra: worn(0.35, '1.25, .72, .08') }, false, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
     lettering: make({ key: 'lettering', tile: 2.6, tint: '1.', rough: 0.34, puddles: -2, extra: `${worn(0.3)}
       // 글자의 가장자리를 화소 한 개 반 폭으로 편다. 밝은 칠은 톤매핑을 거치면 반쯤 투명해도 하얘지므로 제곱해 고르게 옅어지게 한다.

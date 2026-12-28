@@ -6,7 +6,7 @@ import type { CourseId } from '../core/course';
  */
 export const TOTAL_BYTES: Record<CourseId, number> = {
   shibuya: 23_948_246,
-  gwanghwamun: 21_280_113,
+  gwanghwamun: 25_095_813,
 };
 
 /** 빌드가 gzip으로 묶어 내보내는 파일(vite.config.ts). 이름은 그대로라 받은 쪽에서 푼다. */

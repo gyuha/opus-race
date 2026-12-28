@@ -4,10 +4,12 @@ import type { RaceState } from '../core/race';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
 import { Post } from '../effects/post';
 import { GroundReflection } from '../effects/reflection';
+import { createRain } from '../effects/rain';
 import { createSpray } from '../effects/spray';
 import { loadCity, type CitySurface } from './city';
 import { trackDownloads } from './download';
 import { bakeLightMap, createDress } from './dress';
+import { mood } from './dusk';
 import { dressCity } from './facade';
 import { lightByNight, loadedTextures, MAX_CARS, night, type Patch, REFLECTED, rest } from './night';
 import { createMountains } from './mountains';
@@ -89,16 +91,55 @@ const CAR_PAINT: Patch = {
 };
 
 /**
- * 광화문의 도장. 길이 넓어 구운 환경에는 하늘과 노면만 어둡게 담긴다. 길 양옆 가로등 줄과 불 켜진 문의 빛 띠를
+ * 광화문의 도장. 저녁 하늘의 밝은 지평선과 건물의 윤곽이 윗면에 또렷하게 비치도록 바탕은 어둡게, 클리어코트는 세게 한다. 길 양옆 가로등 줄과 불 켜진 문의 빛 띠를
  * 차에 비치는 환경에만 더한다. 띠는 지평선 조금 위에 있어 옆면과 보닛의 굽은 곳에 걸리고, 달리면 28m마다 등이 지나간다.
  */
 const SEOUL_PAINT: Patch = {
   ...CAR_PAINT,
   key: 'car-paint-seoul',
-  fragmentHead: CAR_PAINT.fragmentHead!.replace('return getIBLRadiance', `float wide = .13 + .4 * roughness, rise = (abs(d.y) - .2) / wide;
+  vertexHead: 'varying vec3 vBody;\nvarying vec3 vShell;',
+  vertexMain: 'vBody = mat3(modelMatrix) * transformed; vShell = transformed * length(modelMatrix[0].xyz);',
+  // 바퀴가 튀긴 흙탕물이 마르다 만 아래쪽은 거칠고 탁하다
+  surface: `${CAR_PAINT.surface}
+    float mist = smoothstep(.62, .18, vBody.y) * (.35 + .65 * noise(vec2(vBody.x + vBody.z, vBody.y * 2.) * 6.));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .070, .064), .40 * mist);
+    nightRoughness = mix(nightRoughness, .6, mist);
+    // 빗방울이 맺힌 윗면. 방울마다 둘레의 빛을 볼록하게 모은다. 화소보다 작아지면 사라진다
+    float close = clamp(1.6 - length(fwidth(vShell)) * 34., 0., 1.) * uRain * smoothstep(.1, .6, nightNormal.y + .25);
+    if (close > 0.) {
+      vec3 side = abs(normalize(cross(dFdx(vShell), dFdy(vShell))));
+      vec2 at = side.y > .6 ? vShell.xz : side.x > side.z ? vShell.zy : vShell.xy;
+      for (int i = 0; i < 2; i++) {
+        vec2 q = at / (i == 0 ? .031 : .019) + float(i) * 7.7, cell = floor(q);
+        vec3 r = hash32(cell + float(i) * 13.);
+        vec2 off = fract(q) - .5 - (r.xy - .5) * .5;
+        float wide = .14 + .20 * r.z, rim = length(off) / wide;
+        if (rim < 1. && r.x + r.y > .75) nightNormal = normalize(nightNormal + vec3(off.x, 0., off.y) / wide * close * .5);
+      }
+    }`,
+  fragmentHead: 'varying vec3 vShell;\n' + CAR_PAINT.fragmentHead!.replace('return getIBLRadiance', `float wide = .13 + .4 * roughness, rise = (abs(d.y) - .2) / wide;
       float lamps = pow(max(.5 + .5 * cos(atan(d.z, d.x + 1e-5) * 6. + (vNightPosition.x + vNightPosition.z) * .2244), 1e-4), mix(5., 1., min(roughness * 2., 1.)));
       vec3 row = vec3(1., .86, .68) * exp(-rise * rise) * (.08 + .2 * lamps) * mix(1., .55, down);
       return row + getIBLRadiance`),
+  light: CAR_PAINT.light!
+    .replace('mix(streetGlow(bounce, .36), streetGlow(bounce, .7), .5)', 'mix(streetGlow(bounce, .2), streetGlow(bounce, .6), .55)')
+    .replace('mix(vec3(glow), base, .3) * mix(.95, 2., smoothstep(.02, .5, glow))', 'mix(vec3(glow), base, .62) * mix(.95, 1.55, smoothstep(.03, .55, glow))')
+    .replace('(base + .06)', '(base * 1.3 + .016)')
+    .replace('mix(.06, .6, fold)', 'mix(.06, .6, max(fold, mist))')
+    .replace('(.04 + .96 * pow(1. - facing, 5.)) * mix(1., 3., smoothstep(.15, 1.2', '(.075 + .925 * pow(1. - facing, 4.)) * mix(1.15, 2.2, smoothstep(.15, 1.2'),
+};
+
+/** 광화문의 차창. 짙은 유리에 하늘과 길 양옆의 불빛이 굽은 면을 따라 흐른다. */
+const SEOUL_GLASS: Patch = {
+  ...SEOUL_PAINT,
+  key: 'car-glass-seoul',
+  surface: 'nightRoughness = .05;',
+  light: /* glsl */ `
+    {
+      vec3 bounce = normalize(vBody * vec3(1.5, 1., 1.) - vec3(0., 1.6, 0.) + reflect(normalize(vNightPosition - cameraPosition), nightNormal) * 3.2);
+      float facing = saturate(dot(nightNormal, normalize(cameraPosition - vNightPosition)));
+      reflectedLight.indirectSpecular = streetGlow(bounce, .07) * (.13 + .87 * pow(1. - facing, 4.)) * nightShade;
+    }`,
 };
 
 /** 도시를 다 읽고 그릴 준비가 되면 이행된다. */
@@ -124,6 +165,7 @@ const TIRE: Patch = {
 export async function createStage({ renderer, camera, courseId, course, state, onProgress }: StageOptions): Promise<Stage> {
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.info.autoReset = false;
+  mood.dusk = courseId === 'gwanghwamun';
   const scene = new THREE.Scene();
   trackDownloads(courseId, (ratio) => onProgress(ratio * 0.8));
   const [city, wet, skyline, seoul] = await Promise.all([
@@ -146,13 +188,13 @@ export async function createStage({ renderer, camera, courseId, course, state, o
     if (['road', 'carriageway', 'sidewalk', 'ground', 'lawn', 'far_ground'].includes(name)) ground.push(object);
   });
 
-  scene.fog = new THREE.FogExp2(seoul ? '#14233a' : '#1a151f', 0.0011);
+  scene.fog = new THREE.FogExp2(seoul ? '#7f8ea0' : '#1a151f', 0.0011);
   scene.background = null;
   scene.add(city.root, dress.root, createSky(courseId), skyline);
   if (seoul) scene.add(...seoul);
 
   scene.updateMatrixWorld(true);
-  await bakeLightMap(renderer, course, ground, dress.lights);
+  await bakeLightMap(renderer, course, ground, dress.lights, seoul && { solid: [city.root, seoul[1]], contacts: dress.contacts });
 
   renderer.setClearColor(seoul ? '#081424' : '#0c0a14', 1);
   for (const [i, texture] of loadedTextures.entries()) {
@@ -182,17 +224,11 @@ export async function createStage({ renderer, camera, courseId, course, state, o
 
   const reflections = new GroundReflection(course);
   const post = new Post();
-  if (seoul) {
-    // 후처리 셰이더 셋을 첫 프레임에 한꺼번에 만들면 화면이 멈춘다. 불러오는 화면 뒤에서 하나씩 만든다.
-    for (const [quad, target] of [[post['down'], post.scene], [post['up'], post.scene], [post['grade'], null]] as const) {
-      renderer.setRenderTarget(target);
-      quad.render(renderer);
-      await rest(renderer);
-    }
-    renderer.setRenderTarget(null);
-  }
+  if (seoul) await post.prepare(renderer, () => rest(renderer));
   const spray = createSpray();
   scene.add(spray.mesh);
+  const rain = seoul && createRain(dress.eaves);
+  if (rain) scene.add(rain.mesh);
 
   /** main이 넣은 차량처럼 나중에 들어온 재질에도 거리의 빛을 입힌다. */
   const seen = new Set<THREE.Object3D>(scene.children);
@@ -215,11 +251,12 @@ export async function createStage({ renderer, camera, courseId, course, state, o
           material.depthWrite = false;
         }
         if (material.name === 'paint') lightByNight(material, courseId === 'gwanghwamun' ? SEOUL_PAINT : CAR_PAINT);
+        else if (material.name === 'glass' && courseId === 'gwanghwamun') lightByNight(material, SEOUL_GLASS);
         else if (material.name === 'tire') lightByNight(material, TIRE);
         else lightByNight(material, {
-          key: material.name === 'badge' ? 'car-badge' : 'car', street: 0.3,
+          key: material.name === 'badge' ? 'car-badge' : material.name === 'taillight' && seoul ? 'car-taillight' : 'car', street: 0.3,
           // 한 화소보다 얇은 획은 섞이면서 옅어지므로 진하게 한다.
-          surface: material.name === 'badge' ? 'diffuseColor.a = min(diffuseColor.a * 2., 1.);' : '',
+          surface: material.name === 'badge' ? 'diffuseColor.a = min(diffuseColor.a * 2., 1.);' : material.name === 'taillight' && seoul ? 'nightGlow = totalEmissiveRadiance * 3.;' : '',
           // 비에 젖은 차체라 간판이 또렷하게 비친다.
           // 범퍼 밑의 검은 부품도 둘레의 매장과 젖은 노면에서 되비친 빛으로 모양이 읽힌다.
           light: `reflectedLight.indirectSpecular *= 2.2;
@@ -262,12 +299,13 @@ export async function createStage({ renderer, camera, courseId, course, state, o
       followCars();
       dress.update(camera.position, state.time, camera.getWorldDirection(look), camera.aspect, camera.fov);
       spray.update(player, state.time, camera);
+      if (rain) rain.update(camera, player.velocity, renderer.domElement.height);
       probes.update(renderer, player.progress);
       reflections.render(renderer, scene, camera);
       renderer.setRenderTarget(post.scene);
       renderer.clear();
       renderer.render(scene, camera);
-      post.render(renderer);
+      post.render(renderer, camera);
     },
     resize(width, height) {
       const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(MAX_PIXELS / (width * height)));

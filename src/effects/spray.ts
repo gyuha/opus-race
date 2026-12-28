@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { VehicleState } from '../core/race';
 import { VEHICLE_SPECS } from '../core/vehicleSpecs';
+import { mood } from '../world/dusk';
 import { lightByNight } from '../world/night';
 
 const COUNT = 900;
@@ -48,7 +49,7 @@ export function createSpray(): { mesh: THREE.InstancedMesh; update(car: VehicleS
         const size = (0.1 + age * (1.6 + r(6) * 1.4)) * (0.6 + strength * 0.5);
         mesh.setMatrixAt(i, matrix.compose(p, camera.quaternion, scale.setScalar(size)));
         // 카메라 바로 앞을 지나는 물방울은 화면을 하얗게 덮으므로 거둔다.
-        alpha.setX(i, 0.048 * Math.min(strength, 1.2) * (1 - age / LIFE) * Math.min(1, age * 14) * THREE.MathUtils.smoothstep(p.distanceTo(camera.position), 1.5, 5));
+        alpha.setX(i, (mood.dusk ? 0.075 : 0.048) * Math.min(strength, 1.2) * (1 - age / LIFE) * Math.min(1, age * 14) * THREE.MathUtils.smoothstep(p.distanceTo(camera.position), 1.5, 5));
       }
       mesh.instanceMatrix.needsUpdate = alpha.needsUpdate = true;
     },

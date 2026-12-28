@@ -34,24 +34,32 @@ def signal(lit):
     for c in (-8.0, -4.2):
         p.add(box(c, 5.95, .1, 1.72, .46, .2), '#17191b', rough=.6)
         p.add(rod((c, 6.4, .05), (c, 6.62, .02), .03), pole, **STEEL)
+        for y, tall in ((5.93, .03), (6.40, .03)):                                                   # 함을 두른 테와 뒤뚜껑의 이음, 걸쇠
+            p.add(box(c, y, .1, 1.78, tall, .24), '#4b5054', rough=.4)
+        for i in range(4):
+            p.add(box(c - .63 + i * .42, 6.0, -.012, .37, .36, .02), '#30343a', rough=.35)
+            p.add(box(c - .47 + i * .42, 6.15, -.03, .03, .07, .02), '#6f7476', **STEEL)
         for i, (name, on, off) in enumerate((('r', '#ff1c10', '#2a0705'), ('y', '#ffb01a', '#2a1c04'), ('a', '#12f0a0', '#06281f'), ('g', '#12f0a0', '#06281f'))):
             x, y = c - .63 + i * .42, 6.18
             here = name == lit
-            p.add(rod((x, y, .2), (x, y, .215), .15, sides=18), on if here else off, glow=1.0 if here else 0, rough=.25)
+            p.add(rod((x, y, .2), (x, y, .215), .15, sides=18), on if here else off, glow=.42 if here else 0, rough=.25)
             a = np.radians(np.arange(0, 181, 20))
             for t, u in zip(a, a[1:]):  # 차양
                 q = [np.array([x + .175 * math.cos(v), y + .175 * math.sin(v), z]) for v, z in ((t, .2), (u, .2), (u, .23 + .24 * math.sin(u)), (t, .23 + .24 * math.sin(t)))]
                 p.add(np.array([[q[0], q[1], q[2]], [q[0], q[2], q[3]]]), '#17191b', rough=.7)
     # 팔에 단 둥근 지시 표지와 네모 표지
-    p.add(rod((-6.1, 6.28, .10), (-6.1, 6.28, .13), .34, sides=18), '#f2f4f6', glow=.10, rough=.4)
-    p.add(rod((-6.1, 6.28, .13), (-6.1, 6.28, .14), .30, sides=18), '#1450a8', glow=.22, rough=.4)
-    p.add(box(-6.1, 6.10, .142, .07, .26, .01), '#f2f4f6', glow=.25)
-    p.add(box(-6.1, 6.33, .142, .24, .07, .01), '#f2f4f6', glow=.25)
+    p.add(rod((-6.1, 6.28, .04), (-6.1, 6.28, .10), .34, sides=18), '#73797e', **STEEL)           # 표지의 뒷면은 칠하지 않은 금속판이다. 겹친 판은 3cm씩 띄워 멀리서도 얼룩지지 않는다
+    p.add(rod((-6.1, 6.28, .10), (-6.1, 6.28, .13), .335, sides=18), '#f2f4f6', glow=.05, rough=.4)
+    p.add(rod((-6.1, 6.28, .12), (-6.1, 6.28, .16), .30, sides=18), '#1450a8', glow=.16, rough=.4)
+    for y in (6.14, 6.42):
+        p.add(box(-6.1, y - .02, .03, .5, .04, .03), '#6f7476', **STEEL)
+    p.add(box(-6.1, 6.10, .17, .07, .26, .04), '#f2f4f6', glow=.25)
+    p.add(box(-6.1, 6.33, .17, .24, .07, .04), '#f2f4f6', glow=.25)
     # 보행 신호: 세로 두 칸
     go = lit != 'r'
     p.add(box(-.02, 2.5, .24, .34, .78, .2), '#17191b')
-    p.add(box(-.02, 2.92, .345, .25, .28, .015), '#ff2a1a' if go else '#2a0705', glow=.9 if go else 0)
-    p.add(box(-.02, 2.56, .345, .25, .28, .015), '#06281f' if go else '#1af0a0', glow=0 if go else .9)
+    p.add(box(-.02, 2.92, .345, .25, .28, .015), '#ff2a1a' if go else '#2a0705', glow=.3 if go else 0)
+    p.add(box(-.02, 2.56, .345, .25, .28, .015), '#06281f' if go else '#1af0a0', glow=0 if go else .3)
     p.add(box(.17, 1.0, 0, .12, .24, .16), '#e0a020')
     return p
 
@@ -103,13 +111,13 @@ def barrier(color):
     section = [(-.24, 0), (-.24, .22), (-.13, .36), (-.09, .8), (.09, .8), (.13, .36), (.24, .22), (.24, 0)]
     for (z0, y0), (z1, y1) in zip(section, section[1:]):
         a, b, c, d = (-.59, y0, z0), (.59, y0, z0), (.59, y1, z1), (-.59, y1, z1)
-        p.add(np.array([[a, c, b], [a, d, c]]), color, glow=.028, rough=.4)
+        p.add(np.array([[a, c, b], [a, d, c]]), color, glow=.006, rough=.4)
     for s in (-1, 1):
         fan = [np.array([s * .59, y, z]) for z, y in section]
         tri = np.array([[fan[0], fan[i], fan[i + 1]] for i in range(1, 7)])
-        p.add(tri if s < 0 else tri[:, ::-1], color, glow=.028, rough=.4)
+        p.add(tri if s < 0 else tri[:, ::-1], color, glow=.006, rough=.4)
     for x in (-.3, .3):
-        p.add(box(x, .5, .1, .34, .13, .05), '#f4f2ea' if color != '#f0eee6' else '#e8590c', glow=.05, rough=.2)
+        p.add(box(x, .5, .1, .34, .13, .05), '#f4f2ea' if color != '#f0eee6' else '#e8590c', glow=.03, rough=.2)
     p.add(rod((0, .79, 0), (0, .84, 0), .05), '#2a2c2e')
     return p
 
@@ -118,7 +126,10 @@ def beacon():
     """방호벽 위의 경고등."""
     p = Prop()
     p.add(box(0, .8, 0, .16, .12, .1), '#e0b020')
-    p.add(rod((0, 1.02, -.05), (0, 1.02, .05), .1, sides=14), '#ff9a1a', glow=.9)
+    p.add(rod((0, 1.02, -.045), (0, 1.02, .045), .105, sides=14), '#3a3428', rough=.5)               # 검은 테 안의 주황 렌즈
+    for z in (-.05, .05):
+        p.add(rod((0, 1.02, z - .008), (0, 1.02, z + .008), .085, sides=14), '#ff6a00', glow=.055, rough=.2)
+        p.add(rod((0, 1.02, z - .014), (0, 1.02, z + .014), .035, sides=10), '#ff8a10', glow=.16, rough=.2)
     return p
 
 
@@ -201,6 +212,40 @@ def jet():
     return p
 
 
+def grate():
+    """가로수 밑동의 주철 보호판(1.4m 사각): 테, 네모난 고리를 따라 뚫린 긴 구멍, 가운데의 흙."""
+    p, y = Prop(), .022
+    flat = lambda x0, x1, z0, z1, y, color, **k: p.add(np.array([[(x0, y, z0), (x1, y, z1), (x1, y, z0)], [(x0, y, z0), (x0, y, z1), (x1, y, z1)]], float), color, **k)
+    flat(-.7, .7, -.7, .7, y, '#5a5650', rough=.5, metal=.5)
+    for r in (.64, .54, .44):                                # 고리마다 긴 구멍이 네 변을 돈다
+        n = int(r * 2 / .22)
+        for i in range(n):
+            a, b = -r + 2 * r * (i + .12) / n, -r + 2 * r * (i + .88) / n
+            for s in (-1, 1):
+                flat(a, b, s * r - .018, s * r + .018, y + .004, '#0a0a0a', rough=.9)
+                flat(s * r - .018, s * r + .018, a, b, y + .004, '#0a0a0a', rough=.9)
+    flat(-.34, .34, -.34, .34, y + .004, '#2a2018', rough=.95)
+    for s in (-1, 1):
+        flat(-.7, .7, s * .7 - .02, s * .7 + .02, y + .006, '#8a857c', rough=.4, metal=.6)
+        flat(s * .7 - .02, s * .7 + .02, -.7, .7, y + .006, '#8a857c', rough=.4, metal=.6)
+    flat(-.006, .006, .34, .7, y + .005, '#0a0a0a', rough=.9)
+    flat(-.006, .006, -.7, -.34, y + .005, '#0a0a0a', rough=.9)
+    return p
+
+
+def stakes():
+    """어린 나무의 지지대: 통나무 네 개가 위에서 가로대로 묶인다."""
+    p, wood = Prop(), '#7a6248'
+    for x in (-1, 1):
+        for z in (-1, 1):
+            p.add(rod((x * .55, 0, z * .55), (x * .26, 1.75, z * .26), .038, sides=6), wood, rough=.85)
+    for s in (-1, 1):
+        p.add(rod((-.42, 1.55, s * .29), (.42, 1.55, s * .29), .03, sides=6), wood, rough=.85)
+        p.add(rod((s * .29, 1.62, -.42), (s * .29, 1.62, .42), .03, sides=6), wood, rough=.85)
+    p.add(rod((0, 1.5, 0), (0, 1.68, 0), .19, sides=10), '#3c4a34', rough=.9)
+    return p
+
+
 def skybeam():
     """감사의 정원의 기둥에서 하늘로 오르는 빛. 위로 옅어지는 것은 dress.ts의 셰이더가 그린다(정점 색의 초록이 1)."""
     p = Prop()
@@ -242,4 +287,4 @@ def write(props):
 
 if __name__ == '__main__':
     write({'lamp': lamp(), 'lamp_arm': lamp_arm(), 'signal_go': signal('g'), 'signal_stop': signal('r'), 'mast': mast(), 'barrier_orange': barrier('#f2660f'), 'barrier_white': barrier('#f0eee6'),
-           'warning': beacon(), 'stand': stand(), 'nameplate': nameplate(), 'subway': subway(), 'subway_glass': subway_glass(), 'jet': jet(), 'skybeam': skybeam()})
+           'warning': beacon(), 'stand': stand(), 'nameplate': nameplate(), 'subway': subway(), 'subway_glass': subway_glass(), 'jet': jet(), 'grate': grate(), 'stakes': stakes(), 'skybeam': skybeam()})

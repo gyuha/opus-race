@@ -44,7 +44,7 @@ OLD_HALLS = (471352768,)  # 우정총국: 궁 밖의 기와 전각
 GREENS = (PLAZA, 424080008, 26268329, 223157536)  # 태그는 다르지만 잔디로 덮인 곳: 서울광장, 열린송현, 의정부 터, 세종로공원
 GATE_YARD = shapely.box(-32, -668, 0, -610)  # 월대
 PAVED = (shapely.box(-64, -606, 12, -60), shapely.box(-79, -440, 12, -235), shapely.box(30, 405, 160, 560), shapely.box(38, 48, 112, 86),
-         shapely.box(-90, -668, 70, -606), shapely.box(570, -25, 620, 40))  # OSM에 면이 없는 돌바닥: 2022년에 서쪽으로 넓어진 광화문광장, 서울광장, 청계광장, 월대와 해태 둘레, 보신각 둘레
+         shapely.box(-90, -668, 70, -606), shapely.box(570, -25, 620, 40), shapely.box(100, 354, 182, 412))  # OSM에 면이 없는 돌바닥: 2022년에 서쪽으로 넓어진 광화문광장, 서울광장, 청계광장, 월대와 해태 둘레, 보신각 둘레, 신청사 앞
 SOGONG = ((52.6, 538.2), (52.6, 557.0))  # 소공로의 횡단보도. OSM에는 점만 있다(11199667170)
 PARK = shapely.box(-79, -575, 12, -60)  # 광화문광장
 COURT = 380883708  # 해치마당. 바닥을 파고 plaza.py가 내려가는 마당을 넣는다
@@ -221,6 +221,8 @@ def front_beds(named, strip, drive, river):
             bed = shapely.ops.substring(ring, d, d + 9).buffer(.9, cap_style='flat')
             if not bed.intersects(clear):
                 out.append(bed)
+    # 신청사와 서울도서관의 앞: 드나드는 길 양쪽의 화단. 사진을 보고 어림했다
+    out += [shapely.box(x, z, x + 9, z + 1.9) for x, z in ((122, 382), (122, 388), (155, 378), (155, 384), (166, 390), (155, 396), (122, 396), (134, 402), (46, 409.6), (57, 409.6), (90, 409.6), (101, 409.6))]
     return shapely.union_all(out)
 
 
@@ -368,11 +370,18 @@ def main():
     mesh = Mesh()
     road_mesh(mesh, course)
     flat = lambda t: t[:, :, [0, 2]]
+
+    def along(tri):
+        """보도의 판석이 따라 놓이는 길의 방향(paint.py의 bearing). 광장은 동서남북으로 놓는다."""
+        at = flat(tri).mean(1)
+        turn = np.where(shapely.contains_xy(shapely.union_all(PAVED), *at.T), 0, paint.bearing(course, at))
+        return np.repeat(np.stack([turn, 0 * turn], -1)[:, None], 3, 1)
+
     for name, shape, up in (('carriageway', drive, 0.0), ('sidewalk', paved, CURB), ('curb', curb, CURB), ('ground', ground, 0.0)):
         # 지면은 uv의 가로가 포장을 고른다(wetGround.ts): 0 이면 골목과 주차 마당, 1 보도에서 이어진 판석, 2 건물을 두른 화강석
         for kind, part in enumerate((shape.difference(shapely.union_all([near_walk, skirts])), near_walk.intersection(shape).difference(skirts), skirts.intersection(shape)) if name == 'ground' else (shape,)):
             tri = lift(gridded(part, GRID), lambda q, r=up: terrain(q) + r)
-            mesh.add(name, tri, np.full((len(tri), 3, 2), [kind, 0.]) if name == 'ground' else flat(tri))
+            mesh.add(name, tri, np.full((len(tri), 3, 2), [kind, 0.]) if name == 'ground' else along(tri) if name == 'sidewalk' else flat(tri))
     for part in shapely.get_parts(walk):
         for line in (part.exterior, *part.interiors):
             c = np.array(shapely.segmentize(line, GRID).coords)
@@ -444,11 +453,13 @@ def main():
     cycle = shapely.union_all(cycle, grid_size=.01).intersection(outside).difference(shapely.union_all(others))
     painted[paint.WHITE] = [v for v in shapely.difference(painted[paint.WHITE], cycle) if not v.is_empty] + [cycle.difference(cycle.buffer(-.1))]
     painted[paint.RED] = [cycle.buffer(-.1)]
-    for color, shapes in painted.items():
+    on_walk, on_road = paint.covers(course, value(course.half), paved, junctions, crossings, lawn)
+    for color, shapes, raised_ in [(k, v, k in paint.ON_WALK) for k, v in painted.items()] + [(k, v, True) for k, v in on_walk.items()] + [(k, v, False) for k, v in on_road.items()]:
         polygons = shapely.multipolygons([q for part in shapes for q in shapely.get_parts(part) if q.geom_type == 'Polygon'])
-        up = CURB if color == paint.TACTILE else 0
+        up = CURB if raised_ else 0
         tri = lift(gridded(polygons, GRID / 2), lambda q: terrain(q) + up + MARK - .004 * (color == paint.GUTTER))
-        mesh.add('marking', tri, np.broadcast_to([color, 0.0], (len(tri), 3, 2)))
+        turn = paint.bearing(course, flat(tri).mean(1)) if color >= paint.TACTILE else np.zeros(len(tri))
+        mesh.add('marking', tri, np.repeat(np.stack([np.full(len(tri), color), turn], -1)[:, None], 3, 1).astype(float))
 
     x, z = lonlat_to_xz([FAR_BOX[0], FAR_BOX[2]], [FAR_BOX[3], FAR_BOX[1]])
     near = [b for b in buildings if b['near']]

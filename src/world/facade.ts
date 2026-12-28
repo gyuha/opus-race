@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { coursePath, type CourseData, type CourseId } from '../core/course';
 import type { City } from './city';
 import { download } from './download';
-import { BAND, lightByNight, loadTexture, loadTextureArray } from './night';
+import { finishUniforms } from './finish';
+import { BAND, lightByNight, loadTexture } from './night';
 import { CITY_GLOW, SEOUL_FACADE, seoulLook } from './seoulFacade';
 
 /** 코스의 buildings.json. 타일 메시의 _feature가 배열 번호다. */
@@ -308,34 +309,32 @@ const FAR_SEOUL = /* glsl */ `
   vec3 wall = kind < .3 ? mix(vec3(.44, .43, .41), vec3(.56, .54, .50), tone) : kind < .55 ? mix(vec3(.42, .35, .27), vec3(.52, .45, .36), tone) : kind < .74 ? mix(vec3(.36, .27, .23), vec3(.40, .39, .39), tone) : mix(vec3(.13, .20, .25), vec3(.22, .27, .29), tone);
   vec3 pane = glassy ? mix(vec3(.05, .10, .15), vec3(.08, .13, .15), tone) : vec3(.05, .065, .08);
   diffuseColor.rgb = mix(wall * mix(.88, 1.06, noise(vWallUv * vec2(.35, .12) + vSeed * 40.)), pane, window);
-  nightGlow = mix(vec3(1., .78, .5), vec3(.82, .92, 1.), step(.5, row.y)) * window * on * mix(.16, .5, r.y) * smoothstep(1., 6., vWallUv.y);
+  nightGlow = mix(vec3(1., .78, .5), vec3(.82, .92, 1.), step(.5, row.y)) * window * on * mix(.3, .95, r.y) * smoothstep(1., 6., vWallUv.y);
   nightRoughness = mix(.9, .25, window);
   nightGlow += vec3(.018, .03, .045) * window * (glassy ? 1. : .5);     // 꺼진 유리도 하늘을 받는다
-  float haze = 1. - exp(-length(vNightPosition - cameraPosition) / 3200.);
 `;
 
 /** 방 그림은 가게 안을 그리는 데도 쓰도록 돌려준다. */
 export async function dressCity(id: CourseId, city: City, course: CourseData): Promise<THREE.Texture> {
   const seoul = id === 'gwanghwamun';
-  const [buildings, rooms, wallColor, wallDetail] = await Promise.all([
+  const [buildings, rooms, walls] = await Promise.all([
     download(coursePath(id, 'buildings.json')).then((r) => r.json() as Promise<Buildings>),
-    loadTexture('rooms.webp', { srgb: true }), seoul ? null : loadTextureArray('walls_c.webp', true), seoul ? null : loadTextureArray('walls_n.webp', false),
+    loadTexture('rooms.webp', { srgb: true }), finishUniforms(),
   ]);
-  const uniforms = { uRooms: { value: rooms }, uWallColor: { value: wallColor }, uWallDetail: { value: wallDetail } };
+  const uniforms = { uRooms: { value: rooms }, ...walls };
 
   // 높이 등은 0.02m가 아니라 1/64m 단위 정수로 들어 있다(tools/city/city.py).
   const wall = city.materials.get('building_wall')!;
   wall.color.set('#fff');
   lightByNight(wall, {
-    ...(seoul ? { ...SEOUL_FACADE, uniforms: { uLook: { value: SEOUL_FACADE.looks } } } : { key: 'facade', uniforms, fragmentHead: HEAD, surface: SURFACE }), vertexHead: VERTEX_HEAD,
+    ...(seoul ? { ...SEOUL_FACADE, uniforms: { uLook: { value: SEOUL_FACADE.looks }, ...walls } } : { key: 'facade', uniforms, fragmentHead: HEAD, surface: SURFACE }), vertexHead: VERTEX_HEAD,
     vertexMain: 'vWallUv = uv; vWall = vec4(_wall.xyz / 64. - vec3(0., 16., 0.), _wall.w); vStyle = aStyle;',
   });
-  city.materials.get('far_wall')!.fog = false;
+  city.materials.get('far_wall')!.fog = seoul;
   lightByNight(city.materials.get('far_wall')!, {
     ...(seoul ? {
       key: 'far-seoul', fragmentHead: FAR_HEAD + BAND + CITY_GLOW, surface: FAR_SEOUL,
-      light: `reflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseColor) * cityGlow(vNightPosition, nightNormal) * 1.25;
-        reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(.03, .045, .075), haze); totalEmissiveRadiance *= 1. - haze * .6;`,
+      light: `reflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseColor) * cityGlow(vNightPosition, nightNormal) * .6; reflectedLight.indirectDiffuse *= .5;`,
     } : { key: 'far', fragmentHead: FAR_HEAD, surface: FAR_SURFACE }), vertexHead: 'attribute float _feature;\nvarying vec2 vWallUv;\nflat varying float vSeed;',
     vertexMain: 'vWallUv = uv; vSeed = fract(sin(_feature * 12.9898 + modelMatrix[3].x * .37) * 43758.5453);',
   });
@@ -372,18 +371,17 @@ export async function dressCity(id: CourseId, city: City, course: CourseData): P
   if (seoul) {
     // 생략한 낮은 동네. 지붕의 결과 드문 창빛을 땅에 그려, 멀리 선 건물이 검은 바탕에 떠 보이지 않게 한다.
     const ground = city.materials.get('far_ground')!;
-    ground.fog = false;
     lightByNight(ground, {
       key: 'low-town', street: 0,
       surface: /* glsl */ `
         vec2 at = vNightPosition.xz / 13., cell = floor(at), f = fract(at);
         vec3 r = hash32(cell);
         float w = max(fwidth(at.x), fwidth(at.y)), seen = clamp(1.4 - w * 1.6, 0., 1.);
-        float dist = length(vNightPosition - cameraPosition), town = smoothstep(.25, .6, noise(vNightPosition.xz / 170.));
+        float town = smoothstep(.25, .6, noise(vNightPosition.xz / 170.));
         float roof = mix(1., mix(.55, 1.25, r.x), seen);
         vec3 window = mix(vec3(1., .72, .4), vec3(.8, .9, 1.), step(.7, r.y)) * smoothstep(.16, .06, length(f - .2 - .6 * r.yz)) * step(.45, r.x);
         diffuseColor.rgb = vec3(0.);
-        nightGlow = mix(vec3(.021, .023, .029) * roof + town * mix(vec3(.011, .0105, .011), window * .5, seen), vec3(.05, .04, .046), 1. - exp(-dist / 7000.));
+        nightGlow = vec3(.021, .023, .029) * roof + town * mix(vec3(.011, .0105, .011), window * .5, seen);
         nightRoughness = 1.;`,
       light: 'reflectedLight.indirectDiffuse *= 0.; reflectedLight.indirectSpecular *= 0.;',
     });

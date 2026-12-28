@@ -262,9 +262,9 @@ describe('소리 그래프', () => {
         reverbMax = Math.max(reverbMax, send.gain.value);
       }
     }
-    // 광화문에는 낮은 배경음 하나만 남는다. 바람은 주행 갈래에서 두 코스 모두 난다.
+    // 광화문에는 낮은 배경음 하나와 비(쏴 소리 2, 물방울 2, 지붕 2)만 있다. 바람은 주행 갈래에서 두 코스 모두 난다.
     if (places) expect(cityMax).toBeGreaterThanOrEqual(8);
-    else expect(cityMax).toBe(1);
+    else expect(cityMax).toBe(7);
     expect(reverbMax > 0).toBe(places);
     expect(own.filter((source) => reaches(source, scape.buses.drive)).length).toBeGreaterThan(5);
   });

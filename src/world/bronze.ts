@@ -64,6 +64,7 @@ export async function dressStatues(scene: THREE.Object3D): Promise<void> {
     for (const mesh of [near, far, plates]) mesh.layers.enable(REFLECTED);
     const statue = new THREE.LOD();
     statue.position.copy(near.position);
+    statue.layers.enable(REFLECTED);
     far.position.sub(near.position);
     near.position.set(0, 0, 0);
     scene.add(statue.addLevel(near).addLevel(far, FAR));

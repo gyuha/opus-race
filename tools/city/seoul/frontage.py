@@ -11,7 +11,7 @@ import shapely
 import place  # noqa: F401
 import plaza
 from common import WORK
-from kit import GLOW, GRANITE, LEAF, PLAIN, Model, box, rod
+from kit import GLOW, GRANITE, LEAF, PLAIN, WOOD, Model, beam, box, rod
 from landmarks import OUT
 from street import Surface
 
@@ -86,7 +86,7 @@ def unit(m, u, rng):
     if u['kind'] in ('entry', 'lobby', 'hall'):
         head = 3.3 if u['market'] or u['kind'] == 'hall' else 3.9
         add(panel(-h + .2, h - .2, head, top, .12), '#3c4043')
-        add(panel(-h + .3, h - .3, head + .03, head + .08, .15), WARM, GLOW)
+        add(panel(-h + .3, h - .3, head + .02, head + .11, .15), '#c9a878', GLOW)
         door(add, 0, 2.6 if u['kind'] == 'entry' else 1.7)
         if u['kind'] == 'entry' and not u['bare']:                             # 현관: 떠 있는 처마와 두 기둥, 화분
             e = min(h, 3.4)
@@ -94,7 +94,7 @@ def unit(m, u, rng):
             add(box(0, 3.02, deep / 2 + .1, e * 2, .22, deep), DARK, light=.04)
             add(quad((-e + .15, 3.01, .2), (e - .15, 3.01, .2), (e - .15, 3.01, deep - .05), (-e + .15, 3.01, deep - .05)), '#6b655a', light=1.4)
             for z in (.6, 1.5):
-                add(box(0, 2.985, z, e * 1.6, .02, .07), WARM, GLOW)
+                add(box(0, 2.985, z, e * 1.6, .03, .11), '#c9a878', GLOW)
             for s in (-1, 1):
                 add(box(s * (e - .3), 0, deep - .15, .16, 3.02, .16), METAL)
                 add(box(s * (e + .1), 0, .75, .7, .55, .7), '#55585a', GRANITE)
@@ -104,8 +104,9 @@ def unit(m, u, rng):
     door(add, (h - 1.3) * (1 if tone > .5 else -1), 1.5, 2.35)
     if u['bare']:                                             # 바로 앞에 승차대 지붕이 있다
         return
-    if (tone * 7) % 1 < (.55 if u['market'] else .4):
+    if (tone * 7) % 1 < (.3 if u['market'] else .2):
         a, b = AWNING[int(tone * 97) % 5]
+        b = b if (tone * 23) % 1 < .35 else a                 # 줄무늬는 셋 가운데 하나, 나머지는 한 색
         n, deep = max(6, int(w / .45)), .95
         x = np.linspace(-h + .25, h - .25, n + 1)
         for i in range(n):
@@ -125,6 +126,157 @@ def unit(m, u, rng):
         else:
             add(box(c, 0, .6, .45, .42, .45), '#6d4a36')
             add(box(c, .4, .6, .5, .6, .5), '#3a5a24', LEAF)
+
+
+def wall(m, w, rng):
+    """상가 건물의 벽에 붙은 것: 옥상 난간벽과 난간, 층 띠, 창턱과 창 위의 눈썹, 홈통, 실외기, 배기관, 밖으로 나온 계단실, 계량기함."""
+    at, h, top, tone = np.array(w['at']), w['wide'] / 2, w['top'], w['tone']
+    add = lambda shape, color, kind=PLAIN, light=.07: m.add(place_at(m, shape, at, w['yaw']), color, kind, light=light)
+    pick = lambda k: (tone * k) % 1
+    trim = ('#8c867b', '#6f7173', '#a39a8a', '#55585b', '#7a6656')[int(pick(97) * 5)]
+    add(box(0, top - .12, -.02, w['wide'] + .16, .42, .46), trim, GRANITE)                            # 난간벽의 갓돌
+    add(panel(-h, h, top - .55, top - .45, .10), trim, GRANITE)
+    if pick(13) < .55:
+        for y in (.72, 1.02):
+            add(box(0, top + y, -.22, w['wide'] - .3, .045, .045), METAL)
+        for x in np.linspace(-h + .2, h - .2, max(2, int(w['wide'] / 1.8) + 1)):
+            add(box(x, top + .3, -.22, .045, .74, .045), METAL)
+    add(panel(-h, h, w['first'] - .18, w['first'] + .10, .17), trim, GRANITE)
+    levels = [k for k in range(int((top - w['first']) / w['storey'] + .1)) if w['first'] + (k + 1) * w['storey'] < top - .5]
+    sill, tall = w['storey'] * (1 - w['up']) * .55, w['storey'] * w['up']
+    bay, glass = w['bay'], w['bay'] * w['across']
+    column = lambda j: (j + .5) * bay - h
+    stair = None
+    if w['wide'] > 9 and pick(29) < .45:                      # 계단실: 벽보다 앞으로 나와 옥상 위까지 솟고 층마다 불 켜진 좁은 창이 있다
+        stair = 0 if pick(31) < .5 else w['bays'] - 1
+        x, half = column(stair), min(bay * .5, 1.35)
+        add(box(x, w['first'] + .1, -.6, half * 2, top + 2.3 - w['first'], 1.9), trim, GRANITE)
+        add(box(x, top + 2.4, -.6, half * 2 + .2, .14, 2.1), '#4a4d50')
+        for k in levels:
+            y = w['first'] + (k + .55) * w['storey']
+            add(panel(x - .42, x + .42, y - .08, y + 1.35, .40, .3), '#3a3d40')
+            add(quad((x - .35, y, .41), (x + .35, y, .41), (x + .35, y + 1.28, .41), (x - .35, y + 1.28, .41)), '#e8d9b4', GLOW, 0 if pick(7) < .7 else .02)
+    brow = pick(41) < .4
+    for k in levels:
+        y = w['first'] + k * w['storey'] + sill
+        if w['punched']:
+            for j in range(w['bays']):
+                if j != stair:
+                    add(panel(column(j) - glass / 2 - .08, column(j) + glass / 2 + .08, y - .11, y, .15), trim, GRANITE)
+                    if brow:
+                        add(panel(column(j) - glass / 2 - .08, column(j) + glass / 2 + .08, y + tall, y + tall + .09, .24), trim, GRANITE)
+        elif k:
+            add(panel(-h, h, y - sill * .5 - .06, y - sill * .5 + .06, .09), trim, GRANITE)
+    for s in (-1, 1):                                        # 홈통과 고리
+        if s < 0 or w['wide'] > 12:
+            x = s * (h - .28)
+            add(rod((x, .15, .12), (x, top - .1, .12), .055, sides=5)[0], '#7d8184')
+            add(box(x, top - .42, .12, .26, .24, .2), '#7d8184')
+            for y in np.arange(1.6, top - 1, 2.8):
+                add(box(x, y, .09, .17, .05, .16), '#5d6164')
+    for _ in range(int(rng.integers(1, 3 + w['bays'] // 2)) if levels else 0):                          # 실외기와 받침, 내려가는 배관
+        j, k = int(rng.integers(w['bays'])), int(rng.choice(levels))
+        if j == stair:
+            continue
+        x, y = column(j) + rng.uniform(-.2, .2) * glass, w['first'] + k * w['storey'] + sill - .86
+        if y < max(w['first'], 4.5) + .12:                    # 1층 간판과 처마 띠를 가리지 않게 위층으로 올린다
+            y += w['storey'] * math.ceil((max(w['first'], 4.5) + .12 - y) / w['storey'])
+        if y > top - 1.2:
+            continue
+        add(box(x, y, .29, .84, .62, .32), '#b4b2aa')
+        t = np.arange(9) * math.pi / 4
+        fan = np.stack([x - .14 + .23 * np.cos(t), y + .31 + .23 * np.sin(t), np.full(9, .455)], -1)
+        add(np.stack([np.repeat([[x - .14, y + .31, .455]], 8, 0), fan[:-1], fan[1:]], 1), '#34383b')
+        add(box(x, y - .05, .24, .9, .05, .46), '#44484b')
+        add(box(x + .48, y - .4, .05, .05, .8, .07), '#d5d2c8')
+    if w['market'] and pick(53) < .4 and levels:             # 음식점의 배기관
+        x = -h + .75
+        add(rod((x, 3.3, .3), (x, top + .9, .3), .15, sides=8)[0], '#a7abad')
+        for y in np.arange(3.6, top, 1.5):
+            add(rod((x, y, .3), (x, y + .05, .3), .175, sides=8)[0], '#6f7376')
+        add(rod((x, top + .9, .3), (x, top + 1.05, .65), .17, sides=8)[0], '#a7abad')
+    x = h - .75
+    add(box(x, 1.25, .1, .36, .5, .16), '#8d9194')
+    add(box(x, 1.75, .06, .04, min(w['first'], 4) - 1.9, .05), '#8d9194')
+
+
+BIKES = ('#3a6b4a', '#8a8f92', '#9a3a30', '#2f4a6a', '#c9ccca')
+
+
+def thing(m, o):
+    """보도의 시설물. +Z가 차도 쪽이다."""
+    at, tone = np.array(o['at']), o['tone']
+    add = lambda shape, color, kind=PLAIN, light=.06: m.add(place_at(m, shape[0] if isinstance(shape, tuple) else shape, at, o['yaw']), color, kind, light=light)
+    pick = lambda k: (tone * k) % 1
+    if o['kind'] == 'bollard':
+        add(rod((0, -.05, 0), (0, .82, 0), .06, sides=8), '#9a9ea0')
+        add(rod((0, .80, 0), (0, .86, 0), .068, .045, 8), '#6d7275')
+        for y in (.60, .72):
+            add(rod((0, y, 0), (0, y + .045, 0), .063, sides=8), '#d8a020')
+        add(rod((0, 0, 0), (0, .04, 0), .11, sides=8), '#55595c')
+    elif o['kind'] == 'planter':
+        stone = pick(7) < .5
+        add(box(0, 0, 0, 1.8, .46, .62), '#8f8c85' if stone else '#5a4634', GRANITE if stone else WOOD)
+        for y, h in ((-.02, .07), (.42, .06)):
+            add(box(0, y, 0, 1.88, h, .70), '#77746d' if stone else '#3c3f41', GRANITE if stone else PLAIN)
+        if not stone:
+            for x in (-.86, 0, .86):
+                add(box(x, 0, 0, .07, .46, .66), '#3c3f41')
+        bloom = ('#c8a030', '#a8487a', '#48602a', '#b8602a')[int(pick(13) * 4)]
+        for i in range(5):
+            plaza.bush(-.68 + i * .34, .44, .05 * math.sin(tone * 40 + i * 2), .24, .30 + .14 * pick(17 + i * 5), '#3a5a24' if (i + int(tone * 9)) % 2 else bloom, add, i)
+    elif o['kind'] == 'rack':
+        for x in (-.95, -.32, .32, .95):                      # ㄷ자 거치대
+            for z in (-.32, .32):
+                add(rod((x, 0, z), (x, .72, z), .024, sides=6), '#a4a8aa')
+            add(rod((x, .72, -.33), (x, .72, .33), .024, sides=6), '#a4a8aa')
+        for i, x in enumerate((-.75, -.12, .52)):             # 세워 둔 자전거: 바퀴 둘, 뼈대, 안장, 손잡이, 바구니
+            if pick(19 + i * 7) > .62:
+                continue
+            paint, lean = BIKES[int(pick(23 + i * 11) * 5)], .05 * math.sin(tone * 50 + i)
+            spot = lambda z, y: (x + lean * y, y, z)
+            for z in (-.52, .52):
+                a = np.arange(13) * math.tau / 12
+                for p, q in zip(a, a[1:]):
+                    add(beam(spot(z + .32 * math.cos(p), .34 + .32 * math.sin(p)), spot(z + .32 * math.cos(q), .34 + .32 * math.sin(q)), .035, .04), '#17191b')
+                for p in a[:6:2]:
+                    add(beam(spot(z - .3 * math.cos(p), .34 - .3 * math.sin(p)), spot(z + .3 * math.cos(p), .34 + .3 * math.sin(p)), .008, .008), '#9a9ea0')
+            for a, b in (((-.52, .34), (-.08, .30)), ((-.08, .30), (-.24, .82)), ((-.52, .34), (-.21, .70)), ((-.08, .30), (.40, .74)), ((-.21, .70), (.38, .84)), ((.52, .34), (.36, .98))):
+                add(beam(spot(*a), spot(*b), .035, .035), paint)
+            add(box(x + lean * .8, .82, -.25, .13, .06, .26), '#1b1d1f')
+            add(box(x + lean, .97, .34, .52, .03, .03), '#1b1d1f')
+            add(box(x + lean * .8, .70, .60, .32, .24, .24), '#6d7275')
+    elif o['kind'] == 'bin':
+        for x, lid in ((-.24, '#3f6b8a'), (.24, '#4a4d50')):   # 일반과 재활용
+            add(box(x, .06, 0, .44, .84, .44), '#7d8285')
+            add(box(x, .90, 0, .47, .09, .47, taper=.86), lid)
+            add(box(x, .66, .222, .28, .13, .012), '#101214')
+            add(box(x, .22, .222, .30, .30, .012), '#989c9e')
+            add(box(x, 0, 0, .36, .08, .36), '#33373a')
+    elif o['kind'] == 'cabinet':
+        wide, high = (1.15, 1.35) if pick(11) < .6 else (.75, 1.15)
+        body = ('#7f8a84', '#8d9194', '#75807a')[int(pick(29) * 3)]
+        add(box(0, -.02, 0, wide + .12, .14, .60), '#8a877f', GRANITE)
+        add(box(0, .12, 0, wide, high, .48), body)
+        add(box(0, .12 + high, 0, wide + .08, .06, .56), '#676e6b')
+        for z in (-1, 1):
+            f = z * .243
+            add(box(0, .20, f, .014, high - .16, .012), '#3a3f3d')
+            for x in (-wide / 4, wide / 4):
+                for k in range(4):                            # 바람 빠지는 살
+                    add(box(x, high - .16 + k * .055, f, wide * .32, .022, .014), '#454b49')
+                add(box(x, .30 + k * 0, f, wide * .34, .010, .012), '#59605d')
+            add(box(wide * .06, .72, f, .03, .16, .03), '#2c302f')
+    else:                                                     # 지하철 환기구: 화강석 턱과 쇠살
+        w, d, h = 4.0, 1.5, .42
+        for x, z, a, b in ((0, d / 2, w, .2), (0, -d / 2, w, .2), (w / 2 - .1, 0, .2, d), (-w / 2 + .1, 0, .2, d)):
+            add(box(x, -.05, z, a, h, b), '#8f8c85', GRANITE)
+            add(box(x, h - .05, z, a + .06, .06, b + .06), '#a5a29b', GRANITE)
+        add(quad((-w / 2, .18, d / 2), (w / 2, .18, d / 2), (w / 2, .18, -d / 2), (-w / 2, .18, -d / 2)), '#0b0c0d', light=.0)
+        for x in np.arange(-w / 2 + .25, w / 2 - .2, .10):
+            add(box(x, h - .09, 0, .022, .07, d - .2), '#8b9093')
+        for z in (-.25, .25):
+            add(box(0, h - .08, z, w - .3, .05, .03), '#73787b')
 
 
 def rooftop(m, r, rng, tops, taken):
@@ -188,6 +340,10 @@ def main():
     model = lambda s: groups.setdefault(int(s // REGION), Model(f'front_{int(s // REGION)}', .01))
     for u in data['units']:
         grand(model(u['s']), u) if u['kind'] == 'grand' else unit(model(u['s']), u, rng)
+    for w in data['walls']:
+        wall(model(w['s']), w, rng)
+    for o in data['things']:
+        thing(model(o['s']), o)
     tops, taken = Surface(('building_roof',)), []
     for r in data['roofs']:
         if r['wide'] > 5:

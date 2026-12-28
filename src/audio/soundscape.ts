@@ -9,7 +9,7 @@ import type { GameEvents } from '../core/events';
 import type { DeepReadonly, RaceState, VehicleState } from '../core/race';
 import type { VehicleModelId } from '../core/vehicle';
 import { createTrains } from '../world/trains';
-import { babble, crossingSignal, railClacks, splashes, underpassImpulse, } from './buffers';
+import { babble, crossingSignal, railClacks, raindrops, splashes, underpassImpulse, } from './buffers';
 import { MENU_LEVEL } from './music';
 import { createOutput } from './output';
 import {
@@ -47,6 +47,9 @@ const ENGINE_WAVES: Record<CombustionModel, number[]> = {
 const MAX_HITS = 6;
 const LOW_RATE = 16_000;
 const SPLASH_RATE = 48_000;
+const DROP_RATE = 24_000;
+/** 광화문의 약한 비 전체 음량. 엔진과 충돌음 뒤에 깔리게 둔다. */
+const RAIN_LEVEL = 0.1;
 
 /** 만드는 데 오래 걸리는 음원. context 없이 만들 수 있다. 음원마다, 그리고 웅성임은 도중에도 yield한다. */
 function* makeSamples() {
@@ -279,6 +282,32 @@ export function createSoundscape(
   }
   const places = courseId === 'shibuya' ? shibuya() : null;
 
+  /** 광화문의 약한 비를 만들고, 프레임마다 부를 갱신 함수를 돌려준다. */
+  function gwanghwamun(): (phase: RaceState['phase'], speed: number) => void {
+    const out = gainNode(0, buses.city);
+    // 넓게 깔리는 쏴 소리. 빠르기를 달리한 두 겹이라 3초짜리 잡음의 되풀이가 드러나지 않는다.
+    const wash = filter('highpass', 900, filter('lowpass', 6500, gainNode(0.3, out)));
+    loop(noise, wash, 0.4);
+    loop(noise, wash, 2.1).playbackRate.value = 0.83;
+    // 가까이 떨어지는 물방울(좌우)과 차 지붕의 타닥임. 길이가 서로 다른 음원을 겹친다.
+    const drops = (seconds: number, count: number, hz: [number, number], decay: number, stream: string, to: AudioNode) =>
+      loop(buffer(raindrops(DROP_RATE, seconds, count, hz, decay, stream), DROP_RATE), to);
+    drops(11, 50, [1500, 4200], 0.006, 'drop-left', panned(out, -0.6));
+    drops(13, 60, [1500, 4200], 0.006, 'drop-right', panned(out, 0.6));
+    const roof = gainNode(0, out);
+    drops(7.3, 150, [350, 1300], 0.003, 'roof-front', panned(roof, -0.2));
+    drops(9.7, 190, [350, 1300], 0.003, 'roof-back', panned(roof, 0.2));
+    // 젖은 노면의 물 가르는 소리는 있는 것을 키운다. 빠르기를 달리한 한 겹을 더해 되풀이도 가린다.
+    loop(splash, splashGain, 1.4).playbackRate.value = 0.83;
+
+    return (phase, speed) => {
+      // 빨리 달릴수록 바람과 물소리에 묻힌다.
+      set(out.gain, RAIN_LEVEL * (1 - 0.6 * clamp01(Math.abs(speed) / 45)), 0.3);
+      // 메뉴의 카메라는 차 밖이다.
+      set(roof.gain, phase === 'menu' ? 0 : 1, 0.15);
+    };
+  }
+  const rain = courseId === 'gwanghwamun' ? gwanghwamun() : null;
 
   // 한 번 내고 끝나는 소리
   const shots = new Set<{ out: GainNode; sources: AudioScheduledSourceNode[] }>();
@@ -515,6 +544,7 @@ export function createSoundscape(
     }
 
     places?.(here, yaw, state.time);
+    rain?.(phase, player.speed);
   }
 
   return {

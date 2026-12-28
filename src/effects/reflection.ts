@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { CourseData } from '../core/course';
-import { REFLECTED } from '../world/night';
+import { night, REFLECTED } from '../world/night';
 import { reflection } from '../world/wetGround';
 
 /** 화면보다 이만큼 넓게 그린다. 노면의 물결과 경사가 화면 바로 바깥의 것을 비출 수 있기 때문이다. */
@@ -80,7 +80,10 @@ export class GroundReflection {
 
     renderer.setRenderTarget(this.target);
     renderer.clear();
+    const shoulder = night.uShoulder.value;
+    night.uShoulder.value = 0; // 젖은 노면에 번지는 등은 세기가 그대로여야 길게 늘어진다
     renderer.render(scene, virtual);
+    night.uShoulder.value = shoulder;
     renderer.setRenderTarget(null);
   }
 

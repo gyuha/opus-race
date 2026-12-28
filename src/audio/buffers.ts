@@ -133,3 +133,24 @@ export function underpassImpulse(rate: number, rng: Rng = createRng(1, 'impulse'
   for (const [at, level] of [[0.011, 0.9], [0.019, 0.7], [0.033, 0.55], [0.047, 0.4]]) data[Math.round(at * rate)] += level;
   return data;
 }
+
+/**
+ * 빗방울이 하나씩 떨어지는 소리. 짧게 사라지는 음에 잡음을 섞어 count개를 흩뿌린다.
+ * hz는 음높이의 범위, decay는 사라지는 시간(초)이다.
+ */
+export function raindrops(rate: number, seconds: number, count: number, hz: [number, number], decay: number, stream: string): Float32Array<ArrayBuffer> {
+  const rng = createRng(1, stream);
+  const data = new Float32Array(Math.round(rate * seconds));
+  const length = Math.floor(rate * decay * 5);
+  for (let n = 0; n < count; n++) {
+    const start = Math.floor(rng() * data.length);
+    const pitch = (2 * Math.PI * (hz[0] + rng() * (hz[1] - hz[0]))) / rate;
+    const level = 0.15 + rng() ** 3 * 0.85;
+    for (let i = 0; i < length; i++) {
+      // 첫 몇 표본은 서서히 올려 딸깍거리지 않게 한다.
+      const envelope = Math.min(1, i / 8) * Math.exp(-i / (rate * decay));
+      data[(start + i) % data.length] += (Math.sin(pitch * i) + (rng() - 0.5) * 0.8) * envelope * level;
+    }
+  }
+  return normalize(data, 0.9);
+}

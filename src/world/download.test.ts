@@ -3,8 +3,8 @@ import { expect, it } from 'vitest';
 import { coursePath, COURSE_IDS } from '../core/course';
 import { TOTAL_BYTES } from './download';
 
-/** 광화문에서는 받지 않는 시부야의 간판, 화면, 보도와 벽 텍스처 */
-const SHIBUYA_ONLY = /(signs|screens|paving_.|walls_.)\.webp$/;
+/** 광화문에서는 받지 않는 시부야의 간판, 화면, 보도 텍스처 */
+const SHIBUYA_ONLY = /(signs|screens|paving_.)\.webp$/;
 
 it.each(COURSE_IDS)('%s: 진행률의 분모가 실제로 받는 파일의 크기와 2% 안에서 맞는다', (course) => {
   const files = globSync([
