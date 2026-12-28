@@ -184,9 +184,9 @@ test('리타이어를 끄면 세게 박아도 느려지기만 하고, 다시 켜
   expect(h.events('wreck')).toHaveLength(1);
 });
 
-test('따로 고르지 않으면 3초다', () => {
-  expect(DEFAULT_WRECK_SECONDS).toBe(3);
-  expect(createHarness(synthetic).race.state.wreckSeconds).toBe(3);
+test('따로 고르지 않으면 1초다', () => {
+  expect(DEFAULT_WRECK_SECONDS).toBe(1);
+  expect(createHarness(synthetic).race.state.wreckSeconds).toBe(1);
 });
 
 /** 벽에 박은 뒤 다시 조작할 수 있을 때까지 달리며, 코스로 되돌아온 시각과 끝난 시각(초)을 잰다. */

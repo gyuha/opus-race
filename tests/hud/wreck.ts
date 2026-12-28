@@ -1,6 +1,6 @@
 /**
- * 리타이어를 실제 키보드로 낸다. 두 코스에서 가속만 해 벽에 부딪힌 뒤, 화면 표시·R 연타·복귀 뒤 주행·소리를 본다.
- * 이어서 메뉴에서 리타이어를 끄고 같은 식으로 부딪혀, 리타이어 없이 계속 달리는지 본다. `node tests/hud/wreck.ts`
+ * 리타이어를 실제 키보드로 낸다. 두 코스에서 가속만 해 벽에 부딪힌 뒤, 기본값(1초)으로 화면 표시·복귀 뒤 주행·소리를 본다.
+ * R 연타는 누를 시간이 있게 메뉴에서 5초를 골라 본다. 이어서 메뉴에서 리타이어를 끄고 같은 식으로 부딪혀, 리타이어 없이 계속 달리는지 본다. `node tests/hud/wreck.ts`
  */
 import { join } from 'node:path';
 import type { Page } from 'playwright-core';
@@ -68,6 +68,35 @@ async function start(course: CourseId) {
   return opened;
 }
 
+/** 메뉴에서 5초를 골라 부딪힌 뒤 R을 0.1초마다 누른다. 남은 시간은 경기 시간만큼만 줄어야 하고, 복귀는 한 번뿐이어야 한다. */
+async function mashed(course: CourseId) {
+  const { page, context, errors } = await start(course);
+  await page.locator('.menu .wreck-choice input[value="5"]').click();
+  await page.locator('.start').click();
+  await phase(page, 'racing', 30_000);
+  await page.keyboard.down('ArrowUp');
+  await page.waitForFunction(() => window.__qa!.read().vehicles[0].wreckTime > 0, undefined, { timeout: 90_000, polling: 'raf' }).catch(() => {});
+  await page.keyboard.up('ArrowUp');
+  const hit = await read(page);
+  let drift = 0;
+  let last = hit;
+  let presses = 0;
+  while (last.wreckTime > 0.3) {
+    await page.keyboard.press('KeyR');
+    presses++;
+    await page.waitForTimeout(100);
+    const now = await read(page);
+    if (now.wreckTime > 0) drift = Math.max(drift, Math.abs(hit.wreckTime - now.wreckTime - (now.raceTime - hit.raceTime)));
+    last = now;
+  }
+  await page.waitForFunction(() => window.__qa!.read().vehicles[0].wreckTime === 0, undefined, { timeout: 10_000, polling: 'raf' });
+  const commands = await page.evaluate(() => ((window as any).__log as [string, number?][]).filter(([n, v]) => n === 'event:respawn' && v === undefined).length);
+  const respawns = (await count(page, 'event:respawn')) - commands;
+  note(course, 'R 연타에도 시간이 줄지 않음', presses > 20 && drift < 0.05 && respawns === 1, `R ${presses}회, 경기 시간과의 차이 최대 ${drift.toFixed(3)}초, respawn ${respawns}회`);
+  note(course, '5초: 콘솔 오류·경고 0건', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await context.close();
+}
+
 /** 메뉴에서 끄고 출발해, 리타이어 기준을 넘게 부딪힌 뒤에도 그대로 달리는지 본다. */
 async function disabled(course: CourseId) {
   const { page, context, errors } = await start(course);
@@ -109,6 +138,8 @@ const browser = await launch({ headless: true });
 try {
   for (const course of COURSE_IDS) {
     const { page, context, errors } = await start(course);
+    const chosen = await page.evaluate(() => [window.__qa!.read().wreckSeconds, document.querySelector<HTMLInputElement>('.menu .wreck-choice input:checked')?.value]);
+    note(course, '저장한 설정이 없으면 1초', chosen[0] === 1 && chosen[1] === '1', `wreckSeconds ${chosen[0]}, 메뉴 선택 ${chosen[1]}`);
 
     await page.keyboard.press('Enter');
     await phase(page, 'racing', 30_000);
@@ -127,19 +158,6 @@ try {
     await page.screenshot({ path: `${dir('wreck')}/${course}.png` });
     note(course, '사고음·비상등', (await count(page, 'sound:crash')) === 1 && hit.hazard, `crash ${await count(page, 'sound:crash')}회, 비상등 ${hit.hazard}`);
 
-    // R을 0.1초마다 누른다. 남은 시간은 경기 시간만큼만 줄어야 하고, 복귀는 미끄러짐이 끝날 때 한 번뿐이어야 한다.
-    let drift = 0;
-    let last = hit;
-    let presses = 0;
-    while (last.wreckTime > 0.3) {
-      await page.keyboard.press('KeyR');
-      presses++;
-      await page.waitForTimeout(100);
-      const now = await read(page);
-      if (now.wreckTime > 0) drift = Math.max(drift, Math.abs(hit.wreckTime - now.wreckTime - (now.raceTime - hit.raceTime)));
-      last = now;
-    }
-    note(course, 'R 연타에도 시간이 줄지 않음', presses > 20 && drift < 0.05, `R ${presses}회, 경기 시간과의 차이 최대 ${drift.toFixed(3)}초`);
     await page.keyboard.down('ArrowUp');
     await page.waitForFunction(() => window.__qa!.read().vehicles[0].wreckTime === 0, undefined, { timeout: 10_000, polling: 'raf' });
     await page.keyboard.up('ArrowUp');
@@ -161,6 +179,7 @@ try {
     note(course, '복귀 뒤 정상 주행', driven.progress > gas.progress + 100 && driven.wreckTime === 0 && driven.phase === 'racing', `12초에 ${(driven.progress - gas.progress).toFixed(0)}m`);
     note(course, '콘솔 오류·경고 0건', errors.length === 0, errors.slice(0, 3).join(' | '));
     await context.close();
+    await mashed(course);
     await disabled(course);
   }
 } finally {
@@ -169,4 +188,4 @@ try {
   await server.close();
 }
 console.log('실패', results.filter((r) => !r.ok).length);
-if (results.length !== 26 || results.some((r) => !r.ok)) process.exitCode = 1;
+if (results.length !== 32 || results.some((r) => !r.ok)) process.exitCode = 1;

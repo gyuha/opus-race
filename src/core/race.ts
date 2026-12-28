@@ -12,7 +12,7 @@ export type RacePhase = 'menu' | 'countdown' | 'racing' | 'finished';
 /** 고를 수 있는 일시 리타이어 시간(초). 0은 끔. */
 export type WreckSeconds = 0 | 1 | 3 | 5;
 export const WRECK_SECONDS: readonly WreckSeconds[] = [0, 1, 3, 5];
-export const DEFAULT_WRECK_SECONDS: WreckSeconds = 3;
+export const DEFAULT_WRECK_SECONDS: WreckSeconds = 1;
 
 /** 시뮬레이션(core)만 이 타입으로 상태를 바꾼다. 다른 역할은 RaceState를 쓴다. */
 export interface MutableRaceState {

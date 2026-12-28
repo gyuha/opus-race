@@ -55,6 +55,8 @@ function trial(course: CourseData, model: VehicleModelId, style: Style, rivals: 
   const playerInput = styledDriver(track, new RacingLine(track), model, style);
   const { race, commands, log } = createHarness(course, { seed, model, playerInput });
   const { state } = race;
+  // 기본값인 1초는 쉬운 설정이라 무제동으로 1위를 할 수도 있다(시부야 ioniq6). 벽 타기가 손해인지는 3초로 잰다.
+  commands.emit('setWreckSeconds', { seconds: 3 });
   commands.emit('start');
   if (!rivals) state.vehicles.length = 1;
   while (state.phase !== 'finished' && state.time < 600) race.step();
@@ -91,7 +93,7 @@ export function testWallRiding(id: CourseId): void {
     expect(expert).toMatchObject({ wrecks: 0, touches: 0 });
 
     const flat = FLAT.map((style) => trial(course, model, style, false)).sort((a, b) => a.time - b.time)[0];
-    // 여유를 5%만 둔다. 전의 10%는 리타이어가 5초일 때 정한 값이고, 사용자 요청으로 기본값이 3초가 됐다.
+    // 여유를 5%만 둔다. 전의 10%는 리타이어가 5초일 때 정한 값이고, 여기서는 3초로 잰다.
     expect(flat.time).toBeGreaterThan(average.time * 1.05);
 
     // 벽에 거의 닿지 않고 돈 것은 잘 몬 것이므로, 한 랩에 네 번 이상 닿은 운전만 본다.
