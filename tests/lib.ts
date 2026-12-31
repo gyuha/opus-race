@@ -1,6 +1,8 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { loadavg, cpus } from 'node:os';
-import { join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { loadavg, cpus, tmpdir } from 'node:os';
+import { basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { build, preview } from 'vite';
@@ -34,12 +36,18 @@ export function courseOption(value: string): { id: CourseId; query: string; suff
   return { id, query: `&course=${id}`, suffix: id === 'shibuya' ? '' : `-${id}` };
 }
 
-/** 프로덕션 빌드를 만들어 5400번대 포트로 연다. 검사끼리 겹치지 않게 출력 폴더를 나눈다. */
-export async function serve(name: string, port: number, input?: string): Promise<{ url: string; close: () => Promise<void> }> {
-  const outDir = join(RESULTS, `dist-${name}`);
-  await build({ root: ROOT, logLevel: 'error', build: { outDir, emptyOutDir: true, ...(input ? { rollupOptions: { input: join(ROOT, input) } } : {}) } });
+/** 이 프로세스가 지금 열어 둔 빌드 폴더. */
+const serving = new Set<string>();
+
+/** 프로덕션 빌드를 만들어 5400번대 포트로 연다. 검사끼리 겹치지 않게 출력 폴더를 나눈다. dist를 주면 빌드하지 않고 그 폴더를 연다. */
+export async function serve(name: string, port: number, input?: string, dist?: string): Promise<{ url: string; close: () => Promise<void> }> {
+  let outDir = dist ?? join(RESULTS, `dist-${name}`);
+  // 열어 둔 폴더에 다시 빌드하면 먼저 연 주소도 새 빌드를 내보낸다.
+  for (let i = 2; !dist && serving.has(outDir); i++) outDir = join(RESULTS, `dist-${name}-${i}`);
+  serving.add(outDir);
+  if (!dist) await build({ root: ROOT, logLevel: 'error', build: { outDir, emptyOutDir: true, ...(input ? { rollupOptions: { input: join(ROOT, input) } } : {}) } });
   const server = await preview({ root: ROOT, logLevel: 'error', build: { outDir }, preview: { port, host: '127.0.0.1' } });
-  return { url: server.resolvedUrls!.local[0], close: () => server.close() };
+  return { url: server.resolvedUrls!.local[0], close: () => server.close().finally(() => serving.delete(outDir)) };
 }
 
 export interface LaunchOptions {
@@ -136,4 +144,56 @@ export function writeResult(name: string, result: object): string {
   const file = join(RESULTS, `${name}.json`);
   writeFileSync(file, JSON.stringify({ at: new Date().toISOString(), fault: FAULT || null, ...result }, null, 2));
   return file;
+}
+
+export const JUDGE_MODEL = 'claude-opus-5-6';
+
+export interface JudgeCall<T> { answer: T | null; error?: string; raw: string; seconds: number; reads: string[]; init: unknown; costUsd: number | null }
+
+/**
+ * 저장소 밖의 새 폴더에 무작위 이름의 이미지만 두고, 설정·지침·메모리·MCP·훅 없이 `claude -p`를 한 번 부른다.
+ * prompt는 바뀐 이름(images와 같은 순서)을 받는다. 모든 이미지를 읽지 않은 답은 실패다.
+ */
+export function judgeImages<T>(images: string[], prompt: (names: string[]) => string, system: string, schema: object, model = JUDGE_MODEL): Promise<JudgeCall<T>> {
+  const room = mkdtempSync(join(tmpdir(), 'img-'));
+  const names = images.map((image) => {
+    const name = `${randomBytes(8).toString('hex')}${extname(image)}`;
+    copyFileSync(image, join(room, name));
+    return name;
+  });
+  const args = [
+    '-p', prompt(names), '--model', model, '--system-prompt', system,
+    '--safe-mode', '--restricted', '--strict-mcp-config', '--no-session-persistence', '--permission-prompts', 'none',
+    '--json-schema', JSON.stringify(schema), '--output-format', 'stream-json', '--verbose', '--tools', 'Read', '--allowedTools', 'Read',
+  ];
+  // 부모 세션의 환경 변수를 물려주지 않는다. 로그인에 필요한 것만 남긴다.
+  const env = { HOME: process.env.HOME, PATH: process.env.PATH, USER: process.env.USER, TMPDIR: process.env.TMPDIR, CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' };
+  const started = Date.now();
+  return new Promise((done) => {
+    const child = execFile('claude', args, { cwd: room, env, timeout: 300_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
+      rmSync(room, { recursive: true, force: true });
+      const events = stdout.split('\n').flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } });
+      const init = events.find((e) => e.type === 'system' && e.subtype === 'init');
+      const result = events.find((e) => e.type === 'result');
+      const reads = events.filter((e) => e.type === 'assistant').flatMap((e) => e.message.content)
+        .filter((c) => c.type === 'tool_use' && c.name === 'Read').map((c) => basename(String(c.input.file_path)));
+      const tools: string[] = init?.tools ?? [];
+      const problem = error || !result || result.is_error
+        ? String(result?.result ?? (stderr.trim() || error?.message)).slice(0, 300)
+        : !String(init?.model).startsWith(JUDGE_MODEL) ? `다른 모델이 답했습니다: ${init?.model}`
+        : init.mcp_servers.length || tools.some((t) => t !== 'Read' && t !== 'StructuredOutput') ? `격리가 깨졌습니다: tools ${tools.join(',')}`
+        : names.some((name) => !reads.includes(name)) ? '이미지를 읽지 않고 답했습니다'
+        : !result.structured_output ? 'JSON 답이 없습니다' : null;
+      done({
+        answer: problem ? null : (result.structured_output as T),
+        ...(problem ? { error: problem } : {}),
+        raw: result ? String(result.structured_output ? JSON.stringify(result.structured_output) : result.result) : stderr.slice(0, 2000),
+        seconds: +((Date.now() - started) / 1000).toFixed(1),
+        reads,
+        init: init && { model: init.model, tools: init.tools, mcp_servers: init.mcp_servers },
+        costUsd: result?.total_cost_usd ?? null,
+      });
+    });
+    child.stdin?.end();
+  });
 }

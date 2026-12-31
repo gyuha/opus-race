@@ -30,14 +30,15 @@ PEOPLE = {
     'man_jacket': ('male', .80, 'pants', .10, 'short', None),
     'man_coat': ('male', .52, 'pants', .10, 'short', 'briefcase'),
     'man_hood': ('male', .76, 'pants', .10, 'hood', 'backpack'),
-    'woman_coat': ('female', .45, 'pants', .30, 'long', 'tote'),
+    'woman_coat': ('female', .45, 'pants', .10, 'long', 'tote'),
     'woman_skirt': ('female', .82, 'skirt', .42, 'bob', 'tote'),
     'woman_jacket': ('female', .78, 'pants', .10, 'long', 'backpack'),
 }
 WALKERS = ['man_jacket', 'man_coat', 'woman_coat', 'woman_skirt']
 # 우산을 쓰고 걷는 사람. 나머지는 두 팔을 흔든다.
 SHELTERED = {'man_coat', 'woman_coat'}
-IDLE = {'man_jacket': 'cheer', 'man_coat': 'pocket', 'man_hood': 'clap', 'woman_coat': 'talk', 'woman_skirt': 'phone', 'woman_jacket': 'film'}
+IDLE = {'man_jacket': 'wait', 'man_coat': 'pocket', 'man_hood': 'strap', 'woman_coat': 'talk', 'woman_skirt': 'phone', 'woman_jacket': 'film'}
+HOLDING = {'man_coat': 'umbrella_phone', 'woman_jacket': 'umbrella_phone', 'man_hood': 'umbrella_pocket', 'woman_coat': 'umbrella_pocket'}  # 나머지는 'umbrella'
 
 
 def body(kind):
@@ -157,16 +158,19 @@ def person(name, triangles):
     leg = (z <= .95) & ~arm & (z > cuff)
     grow = np.zeros(len(v))
     grow[torso] = .024 if kind == 'male' else .02
-    grow[torso & arm] = .02
+    grow[torso & arm] = .026
     if lower == 'pants':
-        grow[leg & ~torso] = .017
-        grow[leg & (z < .5)] = .024
+        grow[leg & ~torso] = .024
+        grow[leg & (z < .5)] = .036
     head_top = (z > j['neck'] + .175) | ((y > -.045) & (z > j['neck'] + .06))
     grow[head_top] = .018
     grow[z < .09] = np.maximum(grow[z < .09], .008)
     for i, p in enumerate(base.data.vertices):
         p.co = Vector(v[i] + normals[i] * grow[i])
     shells = [base]
+    if hem >= .75:  # 겉옷은 몸에 달라붙지 않고 어깨에서 밑단까지 곧게 떨어진다
+        k = 1 if kind == 'male' else .9
+        shells.append(make('jacket', *ring_solid([(hem, .185 * k, .145 * k, .0), (hem + .1, .19 * k, .15 * k, .0), (1.05, .185 * k, .148 * k, -.005), (1.2, .18 * k, .142 * k, -.005), (j['neck'] - .1, .15 * k, .105 * k, .015)])))
     if hem < .75:
         shells.append(make('skirt', *ring_solid([(hem, .235, .175, .0), (.7, .205, .16, .0), (.95, .165, .13, .0), (1.12, .15, .115, -.02)])))
     if lower == 'skirt':
@@ -211,7 +215,7 @@ def person(name, triangles):
     bottom = np.where(arm, 0, soft(hem - z) * soft(z - cuff))
     skin = np.maximum(hand, face)
     if cuff > .15:
-        skin = np.maximum(skin, np.where(arm, 0, soft(cuff - z) * soft(z - .1)) * (.55 if lower == 'skirt' else 1))
+        skin = np.maximum(skin, np.where(arm, 0, soft(cuff - z) * soft(z - .1)) * (.2 if lower == 'skirt' else 1))
     kind_ = np.where((z < .13) & ~arm, .5, 0)
     if prop == 'backpack':
         kind_ = np.where((y > .1) & (z > .94) & (z < neck + .02) & (x < .18), 1, kind_)
@@ -238,19 +242,22 @@ def d(x, y, z):
 # 손을 어깨 앞에 두어 우산대가 거의 곧게 서고 갓이 머리 위에 온다.
 UMBRELLA = {'armR': d(-.3, -.05, -1), 'foreR': d(.02, -.6, .8), 'handR': d(.02, -.35, .94)}
 STANDS = {
-    'umbrella': {**UMBRELLA, 'armL': d(.12, .05, -1), 'foreL': d(.05, -.18, -1), 'thighL': d(.05, 0, -1), 'shinL': d(.03, .05, -1), 'thighR': d(-.08, -.05, -1), 'shinR': d(-.03, .08, -1)},
-    'phone': {'armL': d(.16, -.12, -1), 'foreL': d(-.25, -.85, .35), 'handL': d(-.3, -.7, .5), 'armR': d(-.12, .02, -1), 'foreR': d(-.02, -.2, -1),
-              'thighL': d(.07, -.06, -1), 'shinL': d(.03, .1, -1), 'thighR': d(-.04, .0, -1), 'shinR': d(-.02, .04, -1), 'head': d(0, -.42, 1)},
-    'pocket': {'armL': d(.34, .2, -1), 'foreL': d(-.3, -.5, -1), 'handL': d(-.35, -.35, -1), 'armR': d(-.1, .04, -1), 'foreR': d(-.02, -.16, -1),
-               'thighL': d(.1, -.1, -1), 'shinL': d(.05, .06, -1), 'thighR': d(-.03, .02, -1), 'shinR': d(-.01, .03, -1), 'head': d(.12, -.1, 1)},
-    'talk': {'armL': d(.22, -.05, -1), 'foreL': d(.12, -.95, .1), 'handL': d(.25, -.9, .3), 'armR': d(-.12, .06, -1), 'foreR': d(.02, -.28, -1),
-             'thighL': d(.04, .02, -1), 'shinL': d(.02, .05, -1), 'thighR': d(-.09, -.08, -1), 'shinR': d(-.04, .1, -1), 'head': d(-.1, -.12, 1)},
-    # 경주를 보는 사람: 한 팔을 들어 응원하고, 손뼉을 치고, 두 손으로 전화기를 들어 찍는다
-    'cheer': {'armR': d(-.55, -.22, .62), 'foreR': d(-.05, -.18, 1), 'handR': d(.05, -.2, 1), 'armL': d(.24, -.1, -1), 'foreL': d(-.1, -.95, .35), 'handL': d(-.1, -.8, .6),
-              'thighL': d(.12, -.04, -1), 'shinL': d(.06, .08, -1), 'thighR': d(-.1, .02, -1), 'shinR': d(-.05, .05, -1), 'head': d(.03, -.1, 1)},
-    'clap': {'armL': d(.16, -.32, -1), 'foreL': d(-.42, -.85, .42), 'handL': d(-.3, -.75, .55), 'armR': d(-.16, -.32, -1), 'foreR': d(.42, -.85, .30), 'handR': d(.3, -.8, .4),
-             'thighL': d(.07, .0, -1), 'shinL': d(.03, .05, -1), 'thighR': d(-.08, -.05, -1), 'shinR': d(-.03, .08, -1), 'head': d(-.04, -.08, 1)},
-    'film': {'armL': d(.16, -.72, -.62), 'foreL': d(-.58, -.62, .85), 'handL': d(-.2, -.35, .9), 'armR': d(-.16, -.72, -.62), 'foreR': d(.58, -.62, .85), 'handR': d(.2, -.35, .9),
+    'umbrella': {**UMBRELLA, 'armL': d(.12, .05, -1), 'foreL': d(.05, -.18, -1), 'thighL': d(.02, .02, -1), 'shinL': d(.01, .03, -1), 'thighR': d(-.15, -.18, -1), 'shinR': d(-.02, .16, -1), 'head': d(.06, -.1, 1)},
+    # 우산을 쓴 채 왼손의 전화기를 내려다보는 사람, 왼손을 주머니에 넣고 옆을 보는 사람. 오른팔은 'umbrella'와 같아야 우산대가 손에 맞는다
+    'umbrella_phone': {**UMBRELLA, 'armL': d(.14, -.10, -1), 'foreL': d(-.22, -.88, .38), 'handL': d(-.28, -.7, .5), 'thighR': d(-.03, .02, -1), 'shinR': d(-.02, .04, -1), 'thighL': d(.17, -.20, -1), 'shinL': d(.03, .17, -1), 'head': d(.04, -.40, 1)},
+    'umbrella_pocket': {**UMBRELLA, 'armL': d(.33, .2, -1), 'foreL': d(-.28, -.5, -1), 'handL': d(-.33, -.35, -1), 'thighL': d(.0, .03, -1), 'shinL': d(.0, .03, -1), 'thighR': d(-.20, -.10, -1), 'shinR': d(-.06, .14, -1), 'head': d(-.20, -.12, 1)},
+    'phone': {'pelvis': d(-.05, 0, 1), 'chest': d(.05, -.05, 1), 'armL': d(.16, -.12, -1), 'foreL': d(-.25, -.85, .35), 'handL': d(-.3, -.7, .5), 'armR': d(-.12, .02, -1), 'foreR': d(-.02, -.2, -1),
+              'thighL': d(.15, -.15, -1), 'shinL': d(.03, .16, -1), 'thighR': d(-.02, .02, -1), 'shinR': d(-.02, .04, -1), 'head': d(0, -.42, 1)},
+    'pocket': {'pelvis': d(-.06, 0, 1), 'chest': d(.07, .05, 1), 'armL': d(.34, .2, -1), 'foreL': d(-.3, -.5, -1), 'handL': d(-.35, -.35, -1), 'armR': d(-.1, .04, -1), 'foreR': d(-.02, -.16, -1),
+               'thighL': d(.17, -.2, -1), 'shinL': d(.04, .15, -1), 'thighR': d(-.03, .02, -1), 'shinR': d(-.01, .03, -1), 'head': d(.12, -.1, 1)},
+    'talk': {'pelvis': d(.06, 0, 1), 'chest': d(-.07, .02, 1), 'armL': d(.22, -.05, -1), 'foreL': d(.12, -.95, .1), 'handL': d(.25, -.9, .3), 'armR': d(-.12, .06, -1), 'foreR': d(.02, -.28, -1),
+             'thighL': d(.04, .02, -1), 'shinL': d(.02, .05, -1), 'thighR': d(-.17, -.17, -1), 'shinR': d(-.03, .16, -1), 'head': d(-.1, -.12, 1)},
+    # 한쪽 다리에 체중을 싣고 두 손을 주머니에 넣은 사람, 가방끈을 쥔 사람, 두 손으로 전화기를 들어 찍는 사람
+    'wait': {'pelvis': d(.07, 0, 1), 'chest': d(-.09, .05, 1), 'armL': d(.30, .24, -1), 'foreL': d(-.24, -.5, -1), 'handL': d(-.3, -.35, -1), 'armR': d(-.34, .14, -1), 'foreR': d(.30, -.42, -1), 'handR': d(.35, -.3, -1),
+             'thighL': d(.0, .03, -1), 'shinL': d(.0, .02, -1), 'thighR': d(-.18, -.22, -1), 'shinR': d(-.03, .17, -1), 'head': d(.10, -.2, 1)},
+    'strap': {'pelvis': d(-.05, 0, 1), 'chest': d(.06, .04, 1), 'armR': d(-.24, -.02, -1), 'foreR': d(.42, -.62, .72), 'handR': d(.35, -.1, .9), 'armL': d(.14, .06, -1), 'foreL': d(.03, -.24, -1),
+              'thighR': d(.0, .02, -1), 'shinR': d(-.01, .03, -1), 'thighL': d(.16, -.16, -1), 'shinL': d(.03, .14, -1), 'head': d(-.12, -.05, 1)},
+    'film': {'pelvis': d(.05, 0, 1), 'chest': d(-.03, .08, 1), 'armL': d(.16, -.72, -.62), 'foreL': d(-.58, -.62, .85), 'handL': d(-.2, -.35, .9), 'armR': d(-.16, -.72, -.62), 'foreR': d(.58, -.62, .85), 'handR': d(.2, -.35, .9),
              'thighL': d(.08, -.05, -1), 'shinL': d(.04, .08, -1), 'thighR': d(-.06, .02, -1), 'shinR': d(-.02, .05, -1), 'head': d(0, -.06, 1)},
 }
 
@@ -320,7 +327,7 @@ for name, triangles in [(n, t) for n in PEOPLE for t in (3600, 900)]:
     base, p, f, color, w, names, bones, prop = person(name, triangles)
     detailed = triangles > 1000
     neck = JOINTS[PEOPLE[name][0]]['neck']
-    for stand, directions in (('umbrella', STANDS['umbrella']), ('idle', STANDS[IDLE[name]])):
+    for stand, directions in (('umbrella', STANDS[HOLDING.get(name, 'umbrella')]), ('idle', STANDS[IDLE[name]])):
         q = pose(p, w, names, bones, directions)
         q[:, 2] -= q[:, 2].min()
         o = finish(f'{name}_{stand}' + ('' if detailed else '_lod'), q, f, color, p, neck)

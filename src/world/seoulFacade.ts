@@ -364,7 +364,7 @@ export const SEOUL_FACADE: Pick<Patch, 'key' | 'fragmentHead' | 'surface' | 'lig
       // 세입자마다 등의 색과 밝기가 다르다. 불 켜진 곳의 셋 가운데 하나는 비상등이나 안쪽 방의 빛만 남았다
       vec3 tenant = hash32(vec2(suite * 3.1 + seed * 131., level * 5.3 + 2.));
       float power = lobby > 0. || mezzanine ? 1. : tenant.x < .34 ? mix(.07, .24, tenant.x / .34) : mix(.38, 1.25, pow((tenant.x - .34) / .66, 1.6));
-      float tint = clamp(lamp.x * .6 + (lobby > 0. ? .45 : 0.) + (tenant.y - .32) * 1.15 + (cell.y - .5) * .12, 0., 1.);
+      float tint = clamp(lamp.x * .6 + (lobby > 0. ? .45 : 0.) + (tenant.y - .32) * 1.15 + (cell.y - .5) * .34, 0., 1.);
       vec3 light = tint < .5 ? mix(vec3(.74, .88, 1.10), vec3(1., .95, .86), tint * 2.) : mix(vec3(1., .95, .86), vec3(1.05, .68, .36), tint * 2. - 1.);
       vec2 room = vec2(bay, grid.y);
       vec3 inside = officeRoom(vec2(x + mod(column, 4.) * bay, y), room, ray, fract(tenant.z + suite * .37), light);
@@ -375,11 +375,15 @@ export const SEOUL_FACADE: Pick<Patch, 'key' | 'fragmentHead' | 'surface' | 'lig
       }
       if (stairs) inside = light * (.5 + .4 * step(.5, fract((y / grid.y + x / bay * (mod(level, 2.) < .5 ? 1. : -1.)))));
       // 멀면 방의 모양은 화소보다 작다. 평균만 남긴다.
-      inside = mix(inside, light * (lobby > 0. ? .3 : .5), clamp(max(fw.x, fw.y) * 1.8 - .4, 0., 1.));
+      inside = mix(inside, light * (lobby > 0. ? .3 : .5 * mix(.45, 1.45, smoothstep(sill, head, y))), clamp(max(fw.x, fw.y) * 1.8 - .4, 0., 1.));
       if (lobby <= 0. && !stairs) {
         // 블라인드와 커튼: 층마다 내린 정도가 비슷하고 몇 칸만 다르다
         float drop = cell.z > .8 ? fract(cell.x * 9.) : row.z > .45 ? row.x * .6 : 0., line = head - (head - sill) * drop;
         inside = mix(inside, light * .30 * (.85 + .15 * sin(y * 60.) * clamp(1.5 - fw.y * 40., 0., 1.)), step(line, y) * step(.02, drop));
+        // 같은 층에서도 칸마다 켠 등의 수가 다르고 몇 칸은 꺼져 있다. 다섯에 하나는 얇은 커튼을 쳤다
+        float own = fract(cell.x * 5.3 + cell.y * 3.1);
+        if (own > .80) inside = light * mix(vec3(.34, .28, .20), vec3(.26, .27, .27), fract(own * 31.)) * (.75 + .25 * sin(x * 26.) * clamp(1.5 - fw.x * 14., 0., 1.));
+        inside *= own < .15 ? .12 : mix(.45, 1.35, fract(own * 7.));
       }
       if (mode > 9.5 && lobby <= 0. && !mezzanine) inside = light * .75 * band(y, head - .62, head - .12, fw.y) + inside * .06;   // 핀 사이로는 층마다 천장의 가는 띠만 샌다
       float frame = lobby > 0. || mezzanine || mode > 9.5 ? 0. : max(1. - band(x, side + .05, bay - side - .05, fw.x), grid.x > 2. && lamp.z <= 0. ? band(x, bay * .5 - .03, bay * .5 + .03, fw.x) : 0.);
@@ -398,7 +402,7 @@ export const SEOUL_FACADE: Pick<Patch, 'key' | 'fragmentHead' | 'surface' | 'lig
         glass *= 1. - reveal;
       }
       // 유리에 비친 저녁: 하늘의 그러데이션과 맞은편 건물의 곧고 흐린 윤곽. 판마다 아주 조금 기울어 상이 살짝 어긋난다
-      vec3 away = reflect(view, normalize(N + (cell - .5) * vec3(.012, .020, .012)));
+      vec3 away = reflect(view, normalize(N + (cell - .5) * vec3(.030, .040, .030)));
       vec3 across = vNightPosition + away * (38. / max(length(away.xz), .05));
       float block = dot(across.xz, vec2(-N.z, N.x)) / 23., id = floor(block), here = fract(block), soft_ = max(fwidth(across.y), .6), side_ = max(fwidth(block), .02);
       float roof = mix(9. + 44. * hash12(vec2(id, floor(seed * 7.))), 9. + 44. * hash12(vec2(id + 1., floor(seed * 7.))), smoothstep(1. - side_, 1., here));

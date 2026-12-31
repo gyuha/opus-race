@@ -5,16 +5,15 @@
  * 종료 코드 1: 도쿄 응답 8장 미만, 심각 결함 1건 이상, AI 호출 실패.
  * 질문(PROMPT)은 고정이다. 결과를 보고 고치지 않는다.
  */
-import { execFile, spawnSync } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { type Answer, type Judged, verdict } from './blindVerdict.ts';
-import { FAULT, RESULTS, ROOT, writeResult } from './lib.ts';
+import { FAULT, type JudgeCall, JUDGE_MODEL, judgeImages, RESULTS, ROOT, writeResult } from './lib.ts';
 
-const MODEL = FAULT === 'judge-fail' ? 'claude-no-such-model' : 'claude-opus-5-6';
+const MODEL = FAULT === 'judge-fail' ? 'claude-no-such-model' : JUDGE_MODEL;
 const SYSTEM = 'You are looking at one image file in the current folder.';
 const PROMPT = `Read the image file {file} in the current folder and look at it carefully. Answer two questions about what you see.
 
@@ -52,47 +51,11 @@ if (values.images) {
 const files = readdirSync(shots).filter((f) => f.endsWith('.png')).sort();
 if (!files.length) throw new Error(`판정할 PNG가 없습니다: ${values.images}`);
 
-interface Call { judged: Judged; raw: string; seconds: number; reads: string[]; init: unknown; costUsd: number | null }
+type Call = Omit<JudgeCall<Answer>, 'answer' | 'error'> & { judged: Judged };
 
-/** 저장소 밖의 새 폴더에 무작위 이름의 이미지 한 장만 두고, 설정·지침·메모리·MCP·훅 없이 한 번 부른다. */
-function judge(file: string): Promise<Call> {
-  const room = mkdtempSync(join(tmpdir(), 'img-'));
-  const name = `${randomBytes(8).toString('hex')}.png`;
-  copyFileSync(join(shots, file), join(room, name));
-  const args = [
-    '-p', PROMPT.replace('{file}', name), '--model', MODEL, '--system-prompt', SYSTEM,
-    '--safe-mode', '--restricted', '--strict-mcp-config', '--no-session-persistence', '--permission-prompts', 'none',
-    '--json-schema', JSON.stringify(SCHEMA), '--output-format', 'stream-json', '--verbose', '--tools', 'Read', '--allowedTools', 'Read',
-  ];
-  // 부모 세션의 환경 변수를 물려주지 않는다. 로그인에 필요한 것만 남긴다.
-  const env = { HOME: process.env.HOME, PATH: process.env.PATH, USER: process.env.USER, TMPDIR: process.env.TMPDIR, CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' };
-  const started = Date.now();
-  return new Promise((done) => {
-    const child = execFile('claude', args, { cwd: room, env, timeout: 300_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
-      rmSync(room, { recursive: true, force: true });
-      const events = stdout.split('\n').flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } });
-      const init = events.find((e) => e.type === 'system' && e.subtype === 'init');
-      const result = events.find((e) => e.type === 'result');
-      const reads = events.filter((e) => e.type === 'assistant').flatMap((e) => e.message.content)
-        .filter((c) => c.type === 'tool_use' && c.name === 'Read').map((c) => basename(String(c.input.file_path)));
-      const tools: string[] = init?.tools ?? [];
-      const problem = error || !result || result.is_error
-        ? String(result?.result ?? (stderr.trim() || error?.message)).slice(0, 300)
-        : !String(init?.model).startsWith('claude-opus-5-6') ? `다른 모델이 답했습니다: ${init?.model}`
-        : init.mcp_servers.length || tools.some((t) => t !== 'Read' && t !== 'StructuredOutput') ? `격리가 깨졌습니다: tools ${tools.join(',')}`
-        : !reads.includes(name) ? '이미지를 읽지 않고 답했습니다'
-        : !result.structured_output ? 'JSON 답이 없습니다' : null;
-      done({
-        judged: { file, answer: problem ? null : (result.structured_output as Answer), ...(problem ? { error: problem } : {}) },
-        raw: result ? String(result.structured_output ? JSON.stringify(result.structured_output) : result.result) : stderr.slice(0, 2000),
-        seconds: +((Date.now() - started) / 1000).toFixed(1),
-        reads,
-        init: init && { model: init.model, tools: init.tools, mcp_servers: init.mcp_servers },
-        costUsd: result?.total_cost_usd ?? null,
-      });
-    });
-    child.stdin?.end();
-  });
+async function judge(file: string): Promise<Call> {
+  const { answer, error, ...call } = await judgeImages<Answer>([join(shots, file)], ([name]) => PROMPT.replace('{file}', name), SYSTEM, SCHEMA, MODEL);
+  return { judged: { file, answer, ...(error ? { error } : {}) }, ...call };
 }
 
 const calls = new Array<Call>(files.length);

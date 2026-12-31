@@ -14,6 +14,8 @@ const FOV = 58;
 const FOV_AT_SPEED = 70;
 /** 이 속력(m/s)에서 거리와 시야각이 최대가 된다. */
 const FULL_SPEED = 45;
+/** 가속도 1m/s²마다 카메라가 처지는 거리(m). 급출발과 급제동에서 40cm쯤이다. */
+const ACCEL_LAG = 0.05;
 /** 카메라와 벽 사이에 남기는 거리(m). 화면 앞쪽 절단면이 벽을 뚫지 않을 만큼 둔다. */
 export const CAMERA_CLEARANCE = 0.6;
 /** 차가 화면 위아래 가장자리에서 떨어지는 최소 각도(rad)와, 차를 담으려고 숙이는 최대 각도(rad). */
@@ -46,14 +48,16 @@ export class ChaseCamera {
     this.pose = this.update(car, track);
   }
 
-  update(car: VehicleState, track: Track): CameraPose {
+  /** lag이면 가속할 때 조금 처지고 제동할 때 조금 다가온다. */
+  update(car: VehicleState, track: Track, lag = false): CameraPose {
     const heading = yawFromQuat(car.orientation);
     // 미끄러질 때는 차가 향한 쪽과 실제 진행 방향의 중간을 본다.
     const travel = car.speed > 3 ? wrapAngle(Math.atan2(-car.velocity.x, -car.velocity.z) - heading) : 0;
     this.yaw += wrapAngle(heading + travel * 0.5 - this.yaw) * ease(6);
     this.pace += (clamp(Math.abs(car.speed) / FULL_SPEED, 0, 1) - this.pace) * ease(2.5);
 
-    const wanted = DISTANCE + (DISTANCE_AT_SPEED - DISTANCE) * this.pace;
+    const behind = lag ? car.accelForward * ACCEL_LAG : 0;
+    const wanted = Math.min(DISTANCE + (DISTANCE_AT_SPEED - DISTANCE) * this.pace + behind, DISTANCE_AT_SPEED);
     const backX = Math.sin(this.yaw);
     const backZ = Math.cos(this.yaw);
     const open = openDistance(track, car.position, backX, backZ, wanted);

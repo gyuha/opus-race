@@ -43,7 +43,10 @@ export function createSpray(course: CourseData, state: RaceState, events?: Event
     from.setXYZW(i, random(i, 1), random(i, 2), random(i, 3), random(i, 4));
     kind.setXYZ(i, i % (DROPS + MIST) < DROPS ? DROP : FOG, Math.floor(i / (DROPS + MIST)), 0);
   }
-  for (let i = wheels; i < fumes; i++) from.setW(i, -1e6);
+  for (let i = wheels; i < fumes; i++) {
+    from.setW(i, -1e6);
+    kind.setX(i, SPARK); // 0(물방울)으로 두면 아직 쓰지 않은 수백 개가 한 자리에 겹쳐 흰 점이 된다
+  }
   for (let i = fumes; i < count; i++) {
     from.setXYZW(i, random(i, 1), random(i, 2), random(i, 3), random(i, 4));
     kind.setXYZ(i, FUME, Math.floor((i - fumes) / EXHAUST), 0);
@@ -116,8 +119,8 @@ export function createSpray(course: CourseData, state: RaceState, events?: Event
           vec3 r = hash(vec3(aFrom.yz * 97., floor(turn))), right = normalize(vec3(-ahead.z, 0., ahead.x));
           vec3 start = moving.xyz * .55 - ahead.xyz * (.7 + 1.8 * pipe.x) + right * (r.x - .5) * .5 + vec3(0., .22 + .35 * r.y, 0.);
           p = at.xyz - ahead.xyz * pipe.y + right * (aFrom.w < .5 ? -.62 : .62) * moving.w + vec3(0., .30, 0.) - moving.xyz * age + start * gone;
-          size = .14 + (1.05 + .02 * speed) * t;
-          level = pipe.x * smoothstep(0., .08, t) * (1. - t) * (1. - t) * .15;
+          size = .24 + (1.05 + .02 * speed) * t;
+          level = pipe.x * smoothstep(0., .25, t) * (1. - t) * (1. - t) * .08;
         } else if (aKind.x > 5.5) {
           float age = uTime - aFrom.w, seed = fract(aKind.y * 97.);
           level = 0.;

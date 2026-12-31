@@ -72,7 +72,7 @@ async function selection(page: Page, vehicle: string, check: (name: string, ok: 
     page.evaluate(() => {
       const state = window.__qa!.read();
       const { model, color } = state.vehicles[state.playerIndex];
-      const checked = [...document.querySelectorAll<HTMLInputElement>('[data-screen="menu"] input:checked')].map((i) => i.value);
+      const checked = [...document.querySelectorAll<HTMLInputElement>('[data-screen="menu"] input[name="model"]:checked, [data-screen="menu"] input[name="color"]:checked')].map((i) => i.value);
       return { phase: state.phase, car: `${model} ${color}`, checked: checked.join(' ') };
     });
   const expect = async (name: string, wanted: string, phase = 'menu') => {
@@ -133,7 +133,7 @@ async function courseFlow(browser: Browser, url: string, vehicle: string, check:
     page.evaluate(() => {
       const state = window.__qa!.read();
       const { model, color } = state.vehicles[state.playerIndex];
-      const checked = [...document.querySelectorAll<HTMLInputElement>('[data-screen="menu"] input:checked')].map((i) => i.value);
+      const checked = [...document.querySelectorAll<HTMLInputElement>('[data-screen="menu"] input[name="model"]:checked, [data-screen="menu"] input[name="color"]:checked')].map((i) => i.value);
       return { car: `${model} ${color}`, checked: checked.join(' '), phase: state.phase, pending: state.startPending, progress: state.loadProgress };
     });
   const shows = async (name: string, id: CourseId) => {

@@ -11,7 +11,7 @@ const course = createSyntheticCourse();
 const track = new Track(course);
 const TICKS = 3600;
 
-test('추격 카메라는 마구 부딪히며 달려도 벽과 간격을 두고, 차와 카메라 사이에 벽이 없다', () => {
+test.each([false, true])('추격 카메라는 마구 부딪히며 달려도 벽과 간격을 두고, 차와 카메라 사이에 벽이 없다(가속 지연 %s)', (lag) => {
   let ticks = 0;
   let blocked = 0;
   let badView = 0;
@@ -24,7 +24,7 @@ test('추격 카메라는 마구 부딪히며 달려도 벽과 간격을 두고,
     const camera = new ChaseCamera(car, track);
     for (let i = 0; i < TICKS; i++, ticks++) {
       race.step();
-      const { position, target, fov } = camera.update(car, track);
+      const { position, target, fov } = camera.update(car, track, lag);
       for (const wall of track.wallsNear(position.x, position.z, 10)) {
         const wx = wall.bx - wall.ax;
         const wz = wall.bz - wall.az;
@@ -41,6 +41,27 @@ test('추격 카메라는 마구 부딪히며 달려도 벽과 간격을 두고,
   expect(nearest).toBeGreaterThan(CAMERA_CLEARANCE - 0.01);
   expect(farthest).toBeLessThanOrEqual(8.8);
 }, 30_000);
+
+test('급가속하면 조금 처지고 급제동하면 조금 다가오며, 힘이 빠지면 평소 거리로 돌아온다', () => {
+  const { race } = createHarness(course);
+  const distances = (accelForward: number, lag: boolean) => {
+    const car = { ...race.state.vehicles[0], accelForward };
+    const camera = new ChaseCamera(car, track);
+    const measure = () => {
+      for (let i = 0; i < 240; i++) camera.update(car, track, lag);
+      return Math.hypot(camera.pose.position.x - car.position.x, camera.pose.position.z - car.position.z);
+    };
+    const pushed = measure();
+    car.accelForward = 0;
+    return [pushed, measure()];
+  };
+  const [accelerating, settled] = distances(8, true);
+  expect(accelerating).toBeCloseTo(7.4 + 0.4, 2);
+  expect(settled).toBeCloseTo(7.4, 2);
+  expect(distances(-8, true)[0]).toBeCloseTo(7.4 - 0.4, 2);
+  // 끄면 가속도를 보지 않는다.
+  expect(distances(8, false)[0]).toBe(distances(0, false)[0]);
+});
 
 test('카메라와 플레이어 사이에 낀 차만 비친다', () => {
   // 북쪽(−Z)을 보는 플레이어와 8m 뒤의 카메라.

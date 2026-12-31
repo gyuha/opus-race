@@ -98,7 +98,7 @@ export function createRain(eaves: number[][], vents: number[][]): { mesh: THREE.
         if (aKind.x < .5) {
           vec3 fall = vec3(1.3, -8.4 - aSeed.w * 1.6, .8), middle = uEye + uLook * size * .42;
           p = mod(aSeed.xyz * size + fall * uTime - middle, size) - size * .5 + middle;
-          run = (fall - uVelocity * .8) * (.017 + .012 * uRush);         // 셔터가 열린 동안 카메라에서 본 길이와 기울기. 빠를수록 길게 눕는다
+          run = (fall - uVelocity * .8) * (.026 + .010 * uRush);         // 셔터가 열린 동안 카메라에서 본 길이와 기울기. 빠를수록 길게 눕는다
           vec3 rim = abs(p - middle) / size;
           dim = smoothstep(.5, .38, max(rim.x, max(rim.y, rim.z))) * pow(.16 / length(run), mix(1.25, .8, uRush));   // 길어진 만큼 옅다
         } else if (aKind.x < 1.5) {
@@ -127,12 +127,14 @@ export function createRain(eaves: number[][], vents: number[][]): { mesh: THREE.
         // 물방울은 둘레의 빛을 고루 모아 거의 제 색이 없다. 등에서 먼 빗줄기는 하늘빛으로만 옅게 보인다
         float glare = dot(light, vec3(.3, .5, .2));
         light = mix(vec3(.80, .93, 1.1) * glare, light, ${mood.dusk ? '.30' : '.75'}) * smoothstep(.0, 1.6, glare) * .9 / (1. + glare * .12);
-        light += carLights(p, ray);
+        vec3 beam = carLights(p, ray);
+        light += beam * (beam.r > beam.g * 3. ? .25 : 1.);              // 후미등에 물든 줄기는 드물다
         // 화소보다 가는 줄은 한 화소로 그리되 그만큼 옅게 한다
-        float shown = max(width, uPixel * far * 1.15);
+        // 카메라 코앞의 줄기는 초점이 맞지 않아 굵고 옅게 풀린다
+        float shown = max(width + (aKind.x < .5 ? max(4.5 - far, 0.) * .0042 : 0.), uPixel * far * 1.15);
         dim *= min(width / shown, 1.) * smoothstep(.5, 1.6, far);
         vec3 aside = normalize(cross(run, ray) + 1e-6);
-        vLight = light * dim * (vSplash > .5 ? .075 : .20);
+        vLight = light * dim * (vSplash > .5 ? .075 : .165);
         gl_Position = projectionMatrix * viewMatrix * vec4(p + run * position.y + aside * shown * position.x * (vSplash > .5 ? 1. : 1.6), 1.);
       }`,
     fragmentShader: /* glsl */ `
@@ -150,7 +152,7 @@ export function createRain(eaves: number[][], vents: number[][]): { mesh: THREE.
           return;
         }
         // 빗줄기는 가운데가 밝고 양 끝이 풀린다. 튄 물은 바닥의 납작한 물거품과 그 위로 튀어 오른 물알 셋이다
-        float line = (1. - abs(vAt.x)) * (1. - vAt.y * vAt.y);
+        float line = (1. - vAt.x * vAt.x) * (1. - abs(vAt.x)) * (1. - vAt.y * vAt.y) * 1.2;
         vec2 foam = vec2(vAt.x, (vAt.y + .7) * 3.4), a = vAt - vec2(-.55, .15), b = vAt - vec2(.1, .6), c = vAt - vec2(.62, -.05);
         float crown = .7 * exp(-dot(foam, foam) * 3.) + exp(-dot(a, a) * 40.) + exp(-dot(b, b) * 40.) + exp(-dot(c, c) * 40.);
         gl_FragColor = vec4(vLight * (vSplash > .5 ? crown : line), 0.);

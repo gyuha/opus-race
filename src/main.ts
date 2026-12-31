@@ -7,8 +7,10 @@ import { FixedLoop } from './core/loop';
 import type { VehicleSelection } from './core/race';
 import { parseUrlParams, searchForCourseChoice } from './core/urlParams';
 import type { VehicleModelId } from './core/vehicle';
+import { CameraShake } from './gameplay/cameraShake';
 import { blocksView, ChaseCamera, type CameraPose } from './gameplay/chaseCamera';
 import { Garage } from './gameplay/garage';
+import { HitStop } from './gameplay/hitStop';
 import { MENU_SPOTS, menuPose } from './gameplay/menuCamera';
 import { createPlayerInput } from './gameplay/playerInput';
 import { createVehicle, Race } from './gameplay/race';
@@ -196,10 +198,14 @@ interface Snapshot {
   cars: { position: Vec3; orientation: Quat }[];
   camera: CameraPose;
 }
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const shaking = () => graphics.cameraShake && !reducedMotion.matches;
 let chase = new ChaseCamera(player, track);
+let shake = new CameraShake();
+let hitStop = new HitStop();
 const snapshot = (): Snapshot => ({
   cars: state.vehicles.map(({ position, orientation }) => ({ position: { ...position }, orientation })),
-  camera: chase.pose,
+  camera: shaking() ? shake.apply(chase.pose, player) : chase.pose,
 });
 let previous = snapshot();
 let current = previous;
@@ -215,7 +221,8 @@ const loop = new FixedLoop(() => {
   };
   const teleported = state.vehicles.some((car) => moved(car.index) > TELEPORT_DISTANCE);
   if (moved(player.index) > TELEPORT_DISTANCE) chase = new ChaseCamera(player, track);
-  else if (!state.paused) chase.update(player, track);
+  else if (!state.paused) chase.update(player, track, shaking());
+  if (!state.paused) shake.update();
   previous = current;
   current = snapshot();
   if (teleported) previous = current;
@@ -225,14 +232,27 @@ const loop = new FixedLoop(() => {
 events.on('phase', ({ phase }) => {
   if (phase !== 'menu' && phase !== 'countdown') return;
   chase = new ChaseCamera(player, track);
+  shake = new CameraShake();
+  hitStop = new HitStop();
   previous = current = snapshot();
+});
+
+events.on('collision', ({ vehicle, other, impactSpeed }) => {
+  // 리타이어한 차가 미끄러지며 다시 부딪히는 것은 세지 않는다.
+  if ((vehicle !== player.index && other !== player.index) || player.wreckTime > 0) return;
+  hitStop.hit(impactSpeed);
+  shake.hit(impactSpeed);
+});
+events.on('wreck', ({ vehicle, impactSpeed }) => {
+  if (vehicle !== player.index) return;
+  hitStop.hit(impactSpeed, true);
+  shake.hit(impactSpeed);
 });
 
 const position = new THREE.Vector3();
 const nextPosition = new THREE.Vector3();
 const rotation = new THREE.Quaternion();
 const nextRotation = new THREE.Quaternion();
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 /** viewAt은 메뉴 단계에서도 추격 카메라로 그린다. */
 let menuCamera = true;
 
@@ -285,7 +305,8 @@ renderer.setAnimationLoop((now) => {
   timer.update(now);
   // 로딩 끝의 긴 작업에 밀린 첫 프레임은 옛 시각을 들고 와 간격이 음수가 된다. 그대로 쌓으면 그만큼 게임이 멈춰 있다.
   const dt = params.time === null && state.loadProgress === 1 ? Math.max(0, timer.getDelta()) : 0;
-  placeModels(params.time === null ? loop.advance(dt) : 1);
+  const slowing = graphics.hitStop && !reducedMotion.matches && state.phase === 'racing' && !state.paused;
+  placeModels(params.time === null ? loop.advance(slowing ? hitStop.scale(dt) : dt) : 1);
   updateStartReady();
   updateUi();
   stage.render(dt);

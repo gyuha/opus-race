@@ -259,6 +259,13 @@ const SURFACE = /* glsl */ `
     }
     // 창이 몇 화소로 줄면 천장의 밝은 띠와 아래의 어두운 사무실만 남는다
     inside = mix(inside, light * (office ? .42 : .30) * mix(.35, 1.65, smoothstep(.2, .95, y / rooms.y)) * mix(.7, 1.25, cellRandom.y), blur_);
+    // 같은 층에서도 칸마다 켠 등의 수와 색이 다르고, 몇 칸은 꺼져 있다. 넷 가운데 하나는 얇은 커튼을 쳐 빛이 천에 고르게 번진다
+    if (!lobby) {
+      float own = fract(cellRandom.x * 5.3 + cellRandom.y * 3.1);
+      inside *= own < .16 ? .10 : mix(.42, 1.35, fract(own * 7.)) ;
+      inside *= mix(vec3(1.08, .92, .74), vec3(.90, 1., 1.10), fract(own * 13.));
+      if (own > .74) inside = light * mix(vec3(.30, .25, .18), vec3(.24, .25, .25), fract(own * 31.)) * (.72 + .28 * sin(x * 26. + 3. * noise(vec2(x * 3., seed * 9.))) * clamp(1.5 - fw.x * 14., 0., 1.)) * mix(.75, 1.2, smoothstep(sill, head, y));
+    }
     float power = lobby ? 1.7 : !on ? .012 : tenant_.x < .26 ? mix(.08, .26, tenant_.x / .26) : mix(.45, 1.3, tenant_.x) * (kind < 1.5 ? 1.15 : .72);
     // 걷어 둔 커튼이 세입자마다 창의 양옆에 주름져 있다
     float gather = smoothstep(.36, .28, min(x - margin, bay - margin - x)) * step(.4, tenant_.z) * (lobby ? 0. : 1.);
@@ -287,10 +294,18 @@ const SURFACE = /* glsl */ `
     vec4 street_ = textureLod(uLightMap, (across.xz - uLightRect.xy) * uLightRect.zw, 0.);
     float high = across.y - street_.a, stripes = .35 + 1.1 * smoothstep(.45, .8, noise(vec2(dot(across.xz, vec2(-N.z, N.x)) * .42, high * .16)));
     vec3 opposite = street_.rgb / (1. + dot(street_.rgb, vec3(.3, .5, .2)) * .35) * stripes * exp(-max(high - 5., 0.) / 11.) * smoothstep(-1., 1., high);
-    nightGlow += (skyLight(away) + opposite * .22) * (.07 + .93 * pow(1. - max(-dot(view, N), 0.), 5.)) * glass * (1. - frame) * (lobby ? .3 : 1.);
+    nightGlow += (skyLight(away) + opposite * .42) * (.09 + .91 * pow(1. - max(-dot(view, N), 0.), 5.)) * glass * (1. - frame) * (lobby ? .3 : 1.);
     }
   }
 `;
+
+/** 가게 앞의 빛이 젖은 보도에서 되비쳐 벽의 아래쪽을 제 색으로 물들인다. 거리의 불빛이 닿지 않는 위층은 어둠에 잠긴다. */
+const BOUNCE = /* glsl */ `
+  {
+    vec3 spill = streetIrradiance(vNightPosition, nightNormal);
+    reflectedLight.indirectDiffuse *= mix(1., .55, smoothstep(5., 26., v));
+    reflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseColor) * spill * nightShade * 1.5 * exp(-max(v - 1., 0.) / 3.2) * (1. - glass);
+  }`;
 
 /** JR 고가 밑: 벽은 허리 높이 위까지 타일, 그 위는 거푸집 자국이 남은 콘크리트. 천장과 옆면은 강철 거더. */
 const UNDERPASS = /* glsl */ `
@@ -394,7 +409,7 @@ export async function dressCity(id: CourseId, city: City, course: CourseData): P
   const wall = city.materials.get('building_wall')!;
   wall.color.set('#fff');
   lightByNight(wall, {
-    ...(seoul ? { ...SEOUL_FACADE, uniforms: { uLook: { value: SEOUL_FACADE.looks }, ...walls } } : { key: 'facade', uniforms, fragmentHead: HEAD, surface: SURFACE }), vertexHead: VERTEX_HEAD,
+    ...(seoul ? { ...SEOUL_FACADE, uniforms: { uLook: { value: SEOUL_FACADE.looks }, ...walls } } : { key: 'facade', uniforms, fragmentHead: HEAD, surface: SURFACE, light: BOUNCE }), vertexHead: VERTEX_HEAD,
     vertexMain: 'vWallUv = uv; vWall = vec4(_wall.xyz / 64. - vec3(0., 16., 0.), _wall.w); vStyle = aStyle;',
   });
   lightByNight(city.materials.get('far_wall')!, {

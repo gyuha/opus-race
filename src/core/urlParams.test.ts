@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { graphics } from './graphics';
 import { parseUrlParams, searchForCourseChoice } from './urlParams';
 import { VEHICLE_SPECS } from './vehicleSpecs';
 
@@ -34,6 +35,12 @@ test('코스가 없으면 고르게 하고, 정해진 화면으로 바로 가거
 
 test('모든 차종을 받는다', () => {
   for (const id of Object.keys(VEHICLE_SPECS)) expect(parseUrlParams(`?vehicle=${id}`).vehicle).toBe(id);
+});
+
+test('모든 화면 효과를 이름으로 끌 수 있다', () => {
+  const names = Object.keys(graphics);
+  expect(names).toEqual(expect.arrayContaining(['ambientOcclusion', 'depthOfField', 'skidMarks', 'hitStop', 'cameraShake']));
+  expect(parseUrlParams(`?off=${names}`).off).toEqual(names);
 });
 
 test.each(['?seed=abc', '?seed=1.5', '?seed=-1', '?time=', '?time=-1', '?camera=1,2,3', '?camera=1,2,3,4,,6', '?hud=no', '?qa=true', '?vehicle=sonata', '?vehicle=toString', '?color=red', '?color=%23f26a1b', '?course=seoul', '?course=toString', '?off=glow', '?off='])(

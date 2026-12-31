@@ -62,7 +62,7 @@ vec3 tailGlow(vec3 p) {
       float along = dot(q, toEye), aside = dot(q, vec2(-toEye.y, toEye.x)) / (.17 + .06 * max(along, 0.));
       // 등은 뒤에서만 보인다.
       // 제동등이 아닌 미등은 노면을 옅게만 물들인다.
-      sum += (f.w > 3. ? f.w : f.w * .42) * exp(-aside * aside) * smoothstep(-.7, -.1, along) * exp(-max(along, 0.) * .5) * smoothstep(.1, .5, -dot(toEye, ahead));
+      sum += (f.w > 3. ? f.w * .55 : f.w * .42) * exp(-aside * aside) * smoothstep(-.7, -.1, along) * exp(-max(along, 0.) * .5) * smoothstep(.1, .5, -dot(toEye, ahead));
     }
   }
   // 젖은 골재의 꼭대기에만 맺혀 군데군데 끊긴다.
@@ -81,7 +81,7 @@ vec3 wetReflection(vec3 p, vec3 n, float roughness) {
   // 법선이 기운 만큼 비치는 곳이 옮겨간다.
   uv += vec2(n.x * viewMatrix[0][0] + n.z * viewMatrix[2][0], (n.x * v.x + n.z * v.z)) * vec2(-.29, .58) * min(1., 8. / dist);
   // 고인 물은 완전히 평평하지 않다. 비친 건물의 모서리가 자로 그은 듯 떨어지지 않게 옆으로 일렁인다
-  uv.x += (noise(p.xz * 1.1) - .5) * .008 * min(1., 8. / dist);
+  uv.x += (noise(p.xz * 2.7) - .5) * .003 * min(1., 8. / dist);
   roughness += .05 * smoothstep(12., 45., dist); // 먼 반사는 화소보다 잘아 어른거리므로 더 풀어 준다
   // 젖은 골재의 반사는 등에서 보는 쪽으로 길게 이어진 띠다. 화소마다 흩지 않고, 세로로 긴 표본(비등방 밉맵)을 이어 붙인다.
   float reach = .010 + roughness * .92, step_ = reach * 2. / 5.;
@@ -119,9 +119,17 @@ const surface = ({ tile, tint, rough, puddles, extra = '', plane = 'vNightPositi
   // 넓게 보면 되풀이되는 무늬가 드러나므로 큰 얼룩과 보수한 자국을 겹친다.
   float blotch = noise(at * .09);
   // 골재: 3cm 안팎의 알갱이마다 밝기가 조금씩 다르다. 멀어지면 평균만 남는다.
-  float stones = clamp(1.3 - fwidth(at.x + at.y) * 45., 0., 1.);
-  float grit = noise(at * 47.) * .6 + noise(at * 113.) * .4;
-  diffuseColor.rgb = base * vec3(${tint}) * mix(.95, 1.04, blotch) * mix(1., .62 + .76 * grit, stones);
+  // 무늬마다 한 화소보다 잘아지기 전에 거두어 달릴 때 지글거리지 않게 한다(1m에 드는 수 × 화소의 폭)
+  float dot_ = fwidth(at.x) + fwidth(at.y), stones = clamp(1.4 - dot_ * 28., 0., 1.);
+  float grit = .5;
+  if (stones > 0.) {
+    // 굵은 골재는 저마다 떨어진 알이다. 열에 넷만 밝은 돌이고 나머지는 역청에 묻혔다
+    vec2 bed = at * 28., pebble = floor(bed);
+    vec3 stone_ = hash32(pebble);
+    float size_ = .22 + .24 * stone_.z, edge_ = dot_ * 14. + .06, pebble_ = smoothstep(size_ + edge_, size_ - edge_, length(fract(bed) - .5 - (stone_.xy - .5) * .4));
+    grit = smoothstep(.2, .8, .5 + (noise(at * 59.) - .5) * .7 * clamp(1.3 - dot_ * 59., 0., 1.) + (pebble_ * (step(.6, fract(stone_.x * 7.)) * 1.5 - .5) - .06) * .32 * stones);
+  }
+  diffuseColor.rgb = base * vec3(${tint}) * mix(.95, 1.04, blotch) * mix(1., .70 + .60 * grit, stones);
   // 크고 완만한 얼룩만 써서 작은 조각이 외따로 생기지 않게 하고, 가장자리는 젖은 아스팔트로 넓게 풀어 준다.
   float pool = noise(at * .15 + 3.) * .72 + noise(at * .34 + 9.) * .28;
   nightPuddle = smoothstep(${(0.6 - puddles * 0.2).toFixed(3)}, ${(0.86 - puddles * 0.2).toFixed(3)}, pool + (.5 - detail.b) * .05) * smoothstep(.95, .985, vNightNormal.y); // 비탈에는 물이 고이지 않는다
@@ -132,7 +140,7 @@ const surface = ({ tile, tint, rough, puddles, extra = '', plane = 'vNightPositi
   diffuseColor.rgb *= mix(1., .48, nightWet);
   float slope = mix(.55, .0, nightPuddle);
   vec2 bump = (detail.rg * 2. - 1.) * slope;
-  vec2 ripple = (vec2(noise(at * 1.7 + uTime * .5), noise(at * 1.7 + 40. - uTime * .4)) - .5) * .005 * nightPuddle;
+  vec2 ripple = (vec2(noise(at * 3.7 + uTime * .5), noise(at * 3.7 + 40. - uTime * .4)) - .5) * .0025 * nightPuddle;
   if (uRain > 0. && nightPuddle > .02) ripple += rainRings(at, fwidth(at.x) + fwidth(at.y)) * .055 * nightPuddle * uRain;
   nightNormal = normalize(nightNormal + vec3(bump.x + ripple.x, 0., -bump.y + ripple.y));
   nightRoughness = mix(${rough.toFixed(3)} * mix(1.25, .85, nightWet) * nightHone, .09, nightPuddle);${graphics.roughnessMaps ? '' : `
@@ -154,9 +162,12 @@ const wetLight = (ambient: string) => /* glsl */ `
       mirrored = getIBLRadiance(geometryViewDir, normal, nightRoughness);
     #endif`}
     // 띠 안에는 굵은 골재와 얕은 굴곡 때문에 가로로 끊기는 밝은 결이 있다
-    float near_ = clamp(1.4 - fwidth(at.x + at.y) * 20., 0., 1.), ridge = near_ > 0. ? noise(at * 11.) * .45 + noise(at * 29. + 5.) * .55 : .5;
-    float broken = mix(mix(1., smoothstep(.25, .75, ridge) * .9 + .55, near_ * .8), 1., nightPuddle);
-    mirrored *= broken * mix(mix(1., .72 + .56 * grit, stones), 1., nightPuddle);
+    float near_ = clamp(1.6 - dot_ * 37., 0., 1.), ridge = near_ > 0. ? noise(at * 37.) * .6 + mix(.5, noise(at * 83. + 5.), clamp(1.6 - dot_ * 83., 0., 1.)) * .4 : .5;
+    float broken = mix(mix(1., smoothstep(.25, .75, ridge) * .6 + .70, near_ * .8), 1., nightPuddle);
+    // 젖은 골재는 꼭대기의 작은 물막만 반짝인다. 멀면 노면의 얕은 굴곡이 띠를 토막 낸다
+    vec3 waves = clamp(1.6 - dot_ * vec3(1.9, 5.3, 12.7), 0., 1.);
+    float swell = 1. + .60 * dot(waves * vec3(.35, .35, .30), vec3(noise(mat2(.8, .6, -.6, .8) * at * 1.9), noise(mat2(.6, -.8, .8, .6) * at * 5.3), noise(at * 12.7)) - .5);
+    mirrored *= broken * mix(swell * mix(1., .58 + .76 * grit * grit, stones), 1., nightPuddle);
     // 거친 면은 골이 서로 가려 비스듬한 각도의 반사가 약하다.
     float rough = clamp(nightRoughness * 1.6, 0., 1.);
     reflectedLight.indirectSpecular = mirrored * mix(fresnel, fresnel * .85 + .03, rough) * mix(nightShade, 1., .12) * nightWet * smoothstep(.88, .98, vNightNormal.y);
@@ -165,18 +176,18 @@ const wetLight = (ambient: string) => /* glsl */ `
     reflectedLight.indirectSpecular += tailGlow(vNightPosition) * mix(.026, .09, detailGrain) * broken * mix(1., .6 + .8 * grit, stones);
     // 구름에 되비친 도심의 빛. 가게와 가로등에서 먼 차로 가운데도 아스팔트의 결이 보인다.
     reflectedLight.indirectDiffuse += material.diffuseColor * vec3(${ambient}) * nightShade;
-    reflectedLight.indirectDiffuse *= mix(1., .55, nightPuddle);
+    reflectedLight.indirectDiffuse *= mix(1., .85, nightPuddle);
     ${graphics.softShadows ? `float lampless = lampShadow(vNightPosition);
     reflectedLight.indirectDiffuse *= 1. - lampless;
     reflectedLight.indirectSpecular *= 1. - .35 * lampless; // 젖은 막에 맺힌 등빛의 번짐` : ''}
   }
 `;
 
-/** 매장 앞의 흰 칠이 화면의 흰색을 훌쩍 넘으면 MSAA와 알파가 만든 중간값까지 하얘져 가장자리가 계단진다. 밝은 쪽만 누른다. */
+/** 매장 앞의 흰 칠이 화면의 흰색을 훌쩍 넘으면 MSAA와 알파가 만든 중간값까지 하얘져 가장자리가 계단진다. 칠의 얼룩은 남도록 받는 빛에서 밝은 쪽만 누른다. */
 const SOFT_PAINT = /* glsl */ `
   {
-    float peak = max(reflectedLight.indirectDiffuse.r, .4), over = peak - .4;
-    reflectedLight.indirectDiffuse *= (.4 + over / (1. + over * 2.4)) / peak;
+    float lit_ = max(reflectedLight.indirectDiffuse.r / max(material.diffuseColor.r, .01), .6), over = lit_ - .6;
+    reflectedLight.indirectDiffuse *= (.6 + over / (1. + over * 1.5)) / lit_;
   }
 `;
 
@@ -194,15 +205,17 @@ const WORN = `float scuff = smoothstep(.56, .8, noise(at * 1.7) * .45 + noise(at
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.3, 1.28, 1.22), worn * .86);`;
 
 /** 닳은 칠: 튀어나온 골재의 꼭대기부터 벗겨진다. 멀어지면 벗겨진 비율만 남는다. */
-const chipped = (amount: number, paint: string) => `float wear = clamp((noise(at * .55) * .5 + noise(at * 2.3) * .35 + noise(at * 7.) * .15 - .34) * ${(amount * 3.2).toFixed(2)}, .02, .85);
-  float top_ = noise(at * 34.) * .6 + noise(at * 70.) * .4, bare = mix(wear, smoothstep(-.09, .09, top_ - mix(.82, .30, wear)), clamp(1.5 - fwidth(at.x + at.y) * 30., 0., 1.));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${paint}) * mix(1., .86 + .28 * grit, stones), (1. - bare * .8) * .88);`;
+const chipped = (amount: number, paint: string) => `float wear = clamp((noise(at * .55) * .5 + noise(at * 2.3) * .35 + noise(at * 7.) * .15 - .34) * ${(amount * 11).toFixed(2)}, .03, .85);
+  float top_ = noise(at * 53.) * .6 + noise(at * 109.) * .4, bare = mix(wear, smoothstep(-.09, .09, top_ - mix(.82, .30, wear)), clamp(1.6 - dot_ * 62., 0., 1.));
+  // 바퀴의 고무와 흙탕물이 스며 얼룩덜룩하고, 칠 밑의 골재가 비쳐 오톨도톨하다
+  float grime = smoothstep(.22, .78, noise(at * .9 + 31.) * .45 + noise(at * 4.1) * .33 + noise(at * 15.) * .22);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${paint}) * mix(.46, .92, grime) * mix(1., .62 + .70 * grit, stones), (1. - bare * .9) * .92);`;
 
 /** 출발선: uv는 (옆으로, 진행 방향으로) 잰 거리(m). 반 미터 칸을 엇갈려 칠하고, 멀어져 칸이 화소보다 작아지면 평균색이 된다. */
 const CHECKER = `vec2 cell = vRoadAt / .5, wide_ = fwidth(cell), wave = clamp((abs(fract(cell * .5) * 2. - 1.) - .5) / max(wide_, .02) + .5, 0., 1.) * 2. - 1.;
   wave *= clamp(1.6 - wide_ * 1.3, 0., 1.);
   float white_ = .5 + .5 * wave.x * wave.y;
-  ${chipped(0.1, 'mix(vec3(.028), vec3(.92), white_)')}`;
+  ${chipped(0.16, 'mix(vec3(.028), vec3(.74), white_)')}`;
 
 /** 길의 방향 번호(tools/city/seoul/paint.py의 bearing, 3도 단위)로 돌린 바닥 좌표. */
 const TURNED = `vec2 turned(vec2 at, float index) { float a = floor(index + .5) * ${(Math.PI / 60).toFixed(8)}; return vec2(at.x * cos(a) + at.y * sin(a), at.y * cos(a) - at.x * sin(a)); }\n`;
@@ -250,11 +263,30 @@ const ruts = () => /* glsl */ `
     {
       vec3 px = dFdx(vNightPosition), py = dFdy(vNightPosition), across = dFdx(lane.x) * cross(py, vNightNormal) + dFdy(lane.x) * cross(vNightNormal, px);
       float turn = (lane.x / 3.2 * 2. + .5) * 6.2832, worn = .55 + .9 * noise(vec2(lane.x * .8, lane.y * .06) + 5.), fine = clamp(1.4 - fwidth(lane.x) * 2.5, 0., 1.);
-      ${graphics.normalMaps ? 'nightNormal = normalize(nightNormal - normalize(across + 1e-6) * sin(turn) * .014 * worn * fine);' : ''}
+      ${graphics.normalMaps ? 'nightNormal = normalize(nightNormal - normalize(across + 1e-6) * sin(turn) * .014 * worn * fine * (1. - .9 * nightPuddle));' : ''}
       // 타이어 폭의 줄: 가늘게 여러 번 겹쳐 지난 자국이라 결이 길을 따라 난다
       float tread = pow(rut, 5.) * worn * (.55 + .45 * noise(vec2(lane.x * 14., lane.y * .35))) * fine;
-      diffuseColor.rgb *= 1. - .34 * tread;
-      nightHone *= 1. - .30 * tread;
+      // 바퀴가 지나는 넓은 띠는 역청이 벗겨져 골재의 회색이 드러나고 반들거린다. 차로 가운데에는 떨어진 기름이 검게 남는다
+      float path = smoothstep(.45, .95, rut) * worn, oil = smoothstep(.10, .0, rut) * smoothstep(.3, .7, noise(vec2(lane.x * 1.7, lane.y * .11) + 33.));
+      diffuseColor.rgb *= (1. + .42 * path) * (1. - .38 * oil) * (1. - .30 * tread);
+      nightHone *= 1. - .22 * path - .20 * tread;
+    }`;
+
+/** 차로 가운데에 드문드문 난 주철 뚜껑. 테두리의 콘크리트와 미끄럼 막는 돌기가 있다. 서울의 뚜껑은 칠(PAINTS)이 그린다. */
+const MANHOLE = /* glsl */ `
+    {
+      vec2 span = vec2(3.2, 34.), slot = floor(lane / span);
+      vec3 luck = hash32(slot + 51.);
+      vec2 f = (fract(lane / span) - vec2(.5, .15 + .7 * luck.y)) * span - vec2((luck.z - .5) * 1.1, 0.);
+      if (luck.x < .55 && dot(f, f) < .6) {
+        float rim = length(f) - .33, wide = max(fwidth(rim), .003), lid = smoothstep(wide, -wide, rim), ring = smoothstep(.10 + wide, .10 - wide, rim) * (1. - lid), slit = smoothstep(.012 + wide, .004, abs(rim)) * min(1., .02 / wide);
+        vec2 knob = abs(fract(f / .06 + .5 * mod(floor(f.y / .06), 2.) * vec2(1., 0.)) - .5);
+        vec3 iron = vec3(.060, .056, .052) * mix(1., mix(.6, 1.6, smoothstep(.36, .28, max(knob.x, knob.y))), clamp(1.4 - wide * 26., 0., 1.));
+        diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(.115, .112, .105), ring * .7), iron, lid) * (1. - .7 * slit);
+        nightHone *= mix(1., .55, lid);
+        nightPuddle *= 1. - .85 * max(lid, ring);
+        detail.rg = mix(detail.rg, vec2(.5), lid);
+      }
     }`;
 
 /**
@@ -267,19 +299,28 @@ const ASPHALT = (road: boolean, seoul: boolean) => /* glsl */ `
     // 물은 바퀴에 눌려 팬 자리(차로마다 두 줄)와 굴곡을 따라 길쭉하게 고인다. 가장자리는 반쯤 젖은 넓은 띠로 풀린다
     float rut = .5 + .5 * cos((lane.x / 3.2 * 2. + .5) * 6.2832), long_ = noise(vec2(lane.x * .42, lane.y * .045) + 3.) * .55 + noise(vec2(lane.x * .9, lane.y * .13) + 17.) * .30 + noise(at * .8 + 9.) * .15;
     float low = long_ + ${road ? '.085 * rut' : '0.'}${seoul ? '' : ' + .05'} + (.5 - detail.b) * .05;
-    nightPuddle = smoothstep(.545, .72, low) * .94 * smoothstep(.95, .985, vNightNormal.y);
+    // 고인 물은 가장자리가 또렷하다. 물가는 굵은 골재를 따라 들쭉날쭉하고, 그 밖은 젖기만 한 아스팔트다
+    float shore = low + (grit - .5) * .035 * stones + (noise(at * 7.) - .5) * .05, brim = fwidth(low) * 1.5;
+    nightPuddle = smoothstep(.635 - brim, .655 + brim, shore) * .94 * smoothstep(.95, .985, vNightNormal.y);
     float damp = smoothstep(.36, .60, low), dry = smoothstep(.40, .66, noise(lane * vec2(.30, .05) + 20.) * .55 + detail.b * .15 + .15) * (1. - damp);
     // 덧씌운 자국: 차로를 따라 난 네모. 둘레에 역청으로 메운 줄이 남는다
     vec2 yard = lane / vec2(3.2, 13.), lot = floor(yard);
     vec3 pick = hash32(lot + 3.);
     vec2 inside = (abs(fract(yard) - .5) - vec2(.26 + .20 * pick.y, .16 + .26 * pick.z)) * vec2(3.2, 13.);
-    float has = step(.86, pick.x), rim = length(max(inside + .5, 0.)) - .5 + (noise(at * 5.) - .5) * .05, fine = max(fwidth(rim), .004);
-    float mend = has * smoothstep(fine, -fine, rim), tar = has * smoothstep(.022 + fine, .022, abs(rim)) * min(1., .03 / fine);
-    diffuseColor.rgb *= mix(1., ${seoul ? '1.35' : '.72'}, dry) * mix(1., .92 + .05 * pick.y, mend) * (1. - .20 * tar);
+    float has = step(.80, pick.x), rim = length(max(inside + .5, 0.)) - .5 + (noise(at * 1.3 + 7.) - .5) * .34 + (noise(at * 5.) - .5) * .12, fine = max(fwidth(rim), .004), torn = smoothstep(.35, .7, noise(at * .9 + 40.));
+    float mend = has * smoothstep(.05 + .12 * torn + fine, -.05 - .12 * torn - fine, rim), tar = has * smoothstep(.022 + fine, .0, abs(rim)) * min(1., .03 / fine) * (1. - torn);
+    diffuseColor.rgb *= mix(1., ${seoul ? '1.35' : '.72'}, dry) * mix(1., pick.y < .6 ? .82 : 1.16, mend) * (1. - .22 * tar);
     nightWet *= mix(1., .86, dry);
-    nightHone = mix(mix(1., .62, damp), 1.25, dry) * mix(1., 1.10, mend) * mix(1., .7, tar);
+    nightHone = mix(mix(1., .62, damp), 1.25, dry) * mix(1., pick.y < .6 ? .90 : 1.12, mend) * mix(1., .85, tar);
     detail.rg = mix(vec2(.5), detail.rg, mix(1.15, 1.7, dry) * mix(1., .7, mend) * (1. - .7 * tar));
-    ${road ? ruts() : ''}
+    // 역청으로 메운 금: 길을 따라 구불거리며 이어지다 끊긴다. 차로 사이의 포장 이음매는 군데군데만 옅게 드러난다
+    float vein = noise(lane * vec2(.55, .16) + 60.) + (noise(at * 2.3) - .5) * .028, veinWide = max(fwidth(vein), 1e-4), seam_ = (fract(lane.x / 3.2 + .5) - .5) * 3.2 + (noise(vec2(lane.y * .5, 3.)) - .5) * .12, seamWide = max(fwidth(seam_), .004);
+    float crack = smoothstep(.016 + dot_, .008, abs(vein - .5) * dot_ / veinWide) * min(1., .03 / dot_) * smoothstep(.50, .62, noise(lane * vec2(.22, .035) + 81.));
+    float sealed = max(crack, ${road ? 'smoothstep(.024 + seamWide, .012, abs(seam_)) * min(1., .036 / seamWide) * .4 * smoothstep(.45, .65, noise(vec2(lane.y * .05, floor(lane.x / 3.2 + .5) * 7.))) * smoothstep(.35, .6, noise(vec2(lane.y * .45, lane.x * .3 + 13.)))' : '0.'}) * (1. - mend);
+    diffuseColor.rgb *= 1. - .50 * sealed;
+    nightHone *= 1. - .40 * sealed;
+    detail.rg = mix(detail.rg, vec2(.5), .7 * sealed);
+    ${road ? ruts() : ''}${road && !seoul ? MANHOLE : ''}
   }`;
 
 export interface WetMaterials {

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { graphics } from '../core/graphics';
 import { duskDefine, mood } from '../world/dusk';
+import { AmbientOcclusion, OCCLUSION_GLSL } from './ambientOcclusion';
+import { DepthOfField } from './depthOfField';
 import { Haze, HAZE_GLSL } from './haze';
 import { createLut, LUT_GLSL } from './lut';
 import { Motion, MOTION_GLSL } from './motionBlur';
@@ -9,10 +11,12 @@ import { Motion, MOTION_GLSL } from './motionBlur';
 const LEVELS = 6;
 const VERTEX = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
-/** HDR 장면 → 블룸 → 톤매핑과 색 보정. 안티앨리어싱은 장면 타깃의 MSAA가 한다. */
+/** HDR 장면 → 틈새의 그늘 → 블룸 → 톤매핑과 색 보정. 안티앨리어싱은 장면 타깃의 MSAA가 한다. */
 export class Post {
   readonly scene = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) });
   private readonly haze = new Haze(this.scene.depthTexture!);
+  private readonly occlusion = new AmbientOcclusion(this.scene.depthTexture!);
+  private readonly lens = new DepthOfField(this.scene.texture, this.scene.depthTexture!);
   private readonly chain = Array.from({ length: LEVELS }, () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
   private readonly down = new FullScreenQuad(new THREE.ShaderMaterial({
     uniforms: { uMap: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } },
@@ -50,12 +54,13 @@ export class Post {
   readonly motion = new Motion();
   private readonly lut = createLut(mood.dusk);
   private readonly grade = new FullScreenQuad(new THREE.ShaderMaterial({
-    uniforms: { uScene: { value: this.scene.texture }, uBloom: { value: this.chain[0].texture }, uLut: { value: this.lut }, ...this.motion.uniforms, ...this.haze.uniforms },
+    uniforms: { uScene: { value: this.scene.texture }, uBloom: { value: this.chain[0].texture }, uLut: { value: this.lut }, ...this.motion.uniforms, ...this.haze.uniforms, ...this.occlusion.uniforms },
     defines: duskDefine(),
     vertexShader: VERTEX,
     fragmentShader: /* glsl */ `
       varying vec2 vUv; uniform sampler2D uScene, uBloom;
       ${HAZE_GLSL}
+      ${OCCLUSION_GLSL}
       ${MOTION_GLSL}
       ${LUT_GLSL}
       #include <tonemapping_pars_fragment>
@@ -63,6 +68,9 @@ export class Post {
       void main() {
         vec4 s = ${graphics.motionBlur ? 'blurred(uScene, vUv, hash(gl_FragCoord.xy))' : 'max(texture2D(uScene, vUv), 0.)'};
         vec3 c = s.rgb, glow = texture2D(uBloom, vUv).rgb;
+        ${graphics.ambientOcclusion ? `// 1보다 작은 알파는 확산광이 아닌 몫이다(night.ts)
+        float take = saturate(1. - s.a);
+        if (take > .01) c *= mix(1., occlusion(), take);` : ''}
         // 아주 센 등은 가운데가 희게 탄다
         c = mix(c, vec3(max(c.r, max(c.g, c.b))), .8 * smoothstep(.8, 9., s.a - 1.));
         vec4 air = haze();
@@ -82,15 +90,20 @@ export class Post {
     depthTest: false, depthWrite: false,
   }));
 
+  /** 얕은 심도의 타깃은 처음 쓸 때 만든다. */
+  private readonly lensSize = new THREE.Vector2(1, 1);
+
   setSize(width: number, height: number): void {
     this.scene.setSize(width, height);
     this.haze.setSize(width, height);
+    this.occlusion.setSize(width, height);
+    this.lensSize.set(width, height);
     this.chain.forEach((target, i) => target.setSize(Math.max(1, width >> (i + 1)), Math.max(1, height >> (i + 1))));
   }
 
   /** 셰이더 셋을 첫 프레임에 한꺼번에 만들면 화면이 멈춘다. 쓸 타깃에 하나씩 그려 미리 만들고, 그 사이에 pause를 기다린다. */
   async prepare(renderer: THREE.WebGLRenderer, pause: () => Promise<void>): Promise<void> {
-    for (const [quad, target] of [[this.down, this.scene], [this.up, this.scene], ...this.haze.passes.map((quad) => [quad, this.scene] as const), [this.grade, null]] as const) {
+    for (const [quad, target] of [[this.down, this.scene], [this.up, this.scene], ...[...this.haze.passes, ...this.occlusion.passes, this.lens.quad].map((quad) => [quad, this.scene] as const), [this.grade, null]] as const) {
       renderer.setRenderTarget(target);
       quad.render(renderer);
       await pause();
@@ -98,7 +111,15 @@ export class Post {
     renderer.setRenderTarget(null);
   }
 
-  render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera): void {
+  /** blur는 얕은 심도의 세기(0이면 그리지 않는다), focus는 초점까지의 거리(m)다. */
+  render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, blur: number, focus: number): void {
+    const { uScene } = (this.grade.material as THREE.ShaderMaterial).uniforms;
+    uScene.value = blur > 0 ? this.lens.target.texture : this.scene.texture;
+    if (blur > 0) {
+      this.lens.target.setSize(this.lensSize.x, this.lensSize.y);
+      this.lens.render(renderer, camera, focus, blur);
+    }
+    if (graphics.ambientOcclusion) this.occlusion.render(renderer, camera);
     if (graphics.volumetricLight) this.haze.render(renderer, camera);
     const { chain } = this;
     const run = (quad: FullScreenQuad, from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget | null) => {
@@ -123,6 +144,8 @@ export class Post {
 
   dispose(): void {
     this.haze.dispose();
+    this.occlusion.dispose();
+    this.lens.dispose();
     this.lut.dispose();
     this.scene.dispose();
     for (const target of this.chain) target.dispose();

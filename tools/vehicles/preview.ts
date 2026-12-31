@@ -97,6 +97,8 @@ renderer.setAnimationLoop((now) => {
       steerAngle: Number(q.get('steer') ?? 0),
       wheelSpin: [spin, spin, spin, spin],
       brake: Number(q.get('brake') ?? 0),
+      accelForward: 0,
+      accelLeft: 0,
     }),
   );
   renderer.render(scene, camera);

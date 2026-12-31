@@ -1,12 +1,13 @@
 /**
  * 1920×1080 실제 Chrome에서 자동 운전으로 달리며 프레임 성능을 잰다.
- *   npm run perf -- [--seconds 20] [--vehicle <id>] [--headless]
+ *   npm run perf -- [--seconds 20] [--vehicle <id>] [--headless] [--course <id>] [--dist <빌드 폴더>]
  * vsync: 사용자가 보는 그대로. uncapped: 수직 동기와 상한을 꺼 여유를 본다.
  * 종료 코드 1: 소프트웨어 렌더링, 콘솔 오류, 그려지지 않음, 차가 움직이지 않음.
  */
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Page } from 'playwright-core';
-import { launch, machineLoad, openPage, requireGpu, serve, waitForHook, writeResult, VEHICLES, stats } from './lib.ts';
+import { courseOption, launch, machineLoad, openPage, requireGpu, serve, waitForHook, writeResult, VEHICLES, stats } from './lib.ts';
 
 const WIDTH = 1920;
 const HEIGHT = 1080;
@@ -18,8 +19,11 @@ const { values } = parseArgs({
     seconds: { type: 'string', default: '20' },
     vehicle: { type: 'string', default: VEHICLES[0] },
     headless: { type: 'boolean', default: false },
+    course: { type: 'string', default: 'shibuya' },
+    dist: { type: 'string' },
   },
 });
+const course = courseOption(values.course);
 const seconds = Number(values.seconds);
 if (!(seconds > 0)) throw new Error(`--seconds가 잘못되었습니다: ${values.seconds}`);
 
@@ -78,7 +82,7 @@ async function measure(url: string, uncapped: boolean) {
   try {
     const { page, errors } = await openPage(browser, WIDTH, HEIGHT);
     await page.addInitScript(probe);
-    await page.goto(`${url}?qa=1&autopilot=1&start=1&hud=0&seed=1&vehicle=${values.vehicle}`);
+    await page.goto(`${url}?qa=1&autopilot=1&start=1&hud=0&seed=1&vehicle=${values.vehicle}${course.query}`);
     const renderer = await requireGpu(page);
     await waitForHook(page);
     await page.waitForTimeout(WARMUP);
@@ -119,14 +123,14 @@ async function measure(url: string, uncapped: boolean) {
   }
 }
 
-const server = await serve('perf', 5420);
+const server = await serve('perf', 5420, undefined, values.dist && resolve(values.dist));
 try {
   const loadBefore = machineLoad();
   const vsync = await measure(server.url, false);
   const uncapped = await measure(server.url, true);
   const load = { before: loadBefore, after: machineLoad() };
-  const result = { vehicle: values.vehicle, headless: values.headless, seconds, load, vsync, uncapped };
-  const file = writeResult('perf', result);
+  const result = { course: course.id, dist: values.dist ?? null, vehicle: values.vehicle, headless: values.headless, seconds, load, vsync, uncapped };
+  const file = writeResult(`perf${course.suffix}`, result);
   console.log(JSON.stringify(result, null, 2));
   console.log(`→ ${file}`);
   if (load.before.underLoad || load.after.underLoad) console.log('주의: 다른 작업의 부하가 있는 상태에서 잰 값입니다.');

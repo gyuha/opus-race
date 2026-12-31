@@ -140,17 +140,19 @@ export interface Patch {
   vertexNormal?: string;
   vertexMain?: string;
   fragmentHead?: string;
-  /** 바탕색·거칠기·법선·발광을 정한다. diffuseColor, nightRoughness, nightNormal(월드), nightGlow, nightShade를 바꾼다. */
+  /** 바탕색·거칠기·법선·발광을 정한다. diffuseColor, nightRoughness, nightNormal(월드), nightGlow, nightShade와, 화면 깊이로 구한 그늘을 받는 비율 nightCrevice를 바꾼다. */
   surface?: string;
   /** 거리의 빛을 받는 비율. 환경맵에도 같은 간판이 비치는 광택 재질에서 줄인다. */
   street?: number;
+  /** 이 조건(GLSL)이 거짓인 화소는 바닥의 그늘, 거리의 빛, 전조등, 환경 반사를 받지 않는다. 겹쳐 그리는 나뭇잎의 비용을 줄이는 데 쓴다. */
+  near?: string;
   /** 빛을 다 더한 뒤. outgoing 전에 reflectedLight를 바꾼다. */
   light?: string;
 }
 
 /** MeshStandardMaterial에 거리의 빛과 전조등을 더한다. 차량처럼 외부에서 온 재질에는 key만 주면 된다. */
 export function lightByNight<T extends THREE.MeshStandardMaterial>(material: T, patch: Patch): T {
-  const { key, uniforms, vertexHead = '', vertexNormal = '', vertexMain = '', fragmentHead = '', surface = '', light = '', street = 1 } = patch;
+  const { key, uniforms, vertexHead = '', vertexNormal = '', vertexMain = '', fragmentHead = '', surface = '', light = '', street = 1, near } = patch;
   const { dusk } = mood;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, night, uniforms);
@@ -173,13 +175,14 @@ export function lightByNight<T extends THREE.MeshStandardMaterial>(material: T, 
         float nightRoughness = roughnessFactor;
         vec3 nightNormal = inverseTransformDirection(normal, viewMatrix);
         vec3 nightGlow = vec3(0.);
-        float nightShade = 1.;
+        float nightShade = 1., nightCrevice = 1.;
         ${surface}
         roughnessFactor = nightRoughness;
         ${surface.includes('nightNormal') ? 'normal = normalize((viewMatrix * vec4(nightNormal, 0.)).xyz);' : ''}
         totalEmissiveRadiance += nightGlow;`)
+      .replace('#include <lights_fragment_maps>', near ? THREE.ShaderChunk.lights_fragment_maps.replace('vec3 iblRadiance = getIBLRadiance(', `vec3 iblRadiance = !(${near}) ? vec3(0.) : getIBLRadiance(`) : '#include <lights_fragment_maps>')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        {
+        ${near ? `if (${near}) ` : ''}{
           nightShade *= contactShade(vNightPosition, nightNormal);
           vec3 carLight = carIrradiance(vNightPosition, nightNormal, nightShade);
           reflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseColor) * (streetIrradiance(vNightPosition, nightNormal) * ${street.toFixed(2)} + carLight);
@@ -190,7 +193,8 @@ export function lightByNight<T extends THREE.MeshStandardMaterial>(material: T, 
     shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', `
         // MSAA는 톤매핑 전의 값을 평균한다. 흰색을 훌쩍 넘는 빛은 화소의 4분의 1만 덮어도 하얘져 가장자리가 계단지므로, 넘는 만큼 눌러 상한에 가깝게 한다. 빛무리처럼 거의 투명한 것은 더해지는 양으로 잰다.
         // 눌린 세기는 불투명한 것의 알파(1 + 넘친 양)에 실어, 후처리가 번짐에만 쓴다.
-        float nightOver = 0.;
+        // 1보다 작은 알파는 확산광이 아닌 몫이다. 후처리의 틈새 그늘(ambientOcclusion.ts)이 등, 간판, 창, 반사를 어둡게 하지 않는 데 쓴다.
+        float nightOver = 0., nightMatte = nightCrevice * saturate(dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, vec3(.3, .5, .2)) / max(dot(gl_FragColor.rgb, vec3(.3, .5, .2)), 1e-4));
         {
           float peak = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)) * gl_FragColor.a, over = peak - 1.;
           if (over > 0.) { gl_FragColor.rgb *= (1. + over / (1. + over * uShoulder)) / peak; nightOver = min(over, 80.); }
@@ -198,9 +202,10 @@ export function lightByNight<T extends THREE.MeshStandardMaterial>(material: T, 
         #ifdef USE_FOG
           vec3 nightRay = vNightPosition - cameraPosition;
           gl_FragColor.rgb = mix(gl_FragColor.rgb, airFar(nightRay), airFade(length(nightRay)));
+          nightMatte *= 1. - airFade(length(nightRay));
         #endif
         #ifdef OPAQUE
-          gl_FragColor.a = 1. + nightOver;
+          gl_FragColor.a = nightOver > 0. ? 1. + nightOver : 1. - nightMatte;
         #endif`);
   };
   material.customProgramCacheKey = () => `night-${key}${dusk ? '-dusk' : ''}`;

@@ -17,7 +17,8 @@
     "check:city": "node tests/checkCity.ts",
     "check:perf": "node tests/checkPerf.ts",
     "check:blind": "node tests/checkBlind.ts",
-    "check:visual": "node tests/visual/check.ts"
+    "check:visual": "node tests/visual/check.ts",
+    "check:photo": "node tests/checkPhoto.ts"
   },
   "dependencies": {
     "three": "^0.188.0"

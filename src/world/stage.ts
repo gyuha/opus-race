@@ -9,6 +9,7 @@ import { createLightCones } from '../effects/lightCones';
 import { Post } from '../effects/post';
 import { GroundReflection } from '../effects/reflection';
 import { createRain } from '../effects/rain';
+import { createSkidMarks } from '../effects/skidMarks';
 import { createSpray } from '../effects/spray';
 import { loadCity, type CitySurface } from './city';
 import { trackDownloads } from './download';
@@ -80,23 +81,24 @@ const BEADS = /* glsl */ `
     vec2 at = side.y > .75 ? p.xz * vec2(1., -1.) : side.x > side.z ? p.zy : p.xy;
     float blur = length(fwidth(at)), sum = 0.;
     for (int i = 0; i < 3; i++) {
-      float size = i == 0 ? .058 : i == 1 ? .030 : .016, seen = clamp(1.7 - blur / size * 4., 0., 1.);
+      // 방울 속의 반짝임이 두 화소보다 작아지면 점 노이즈가 되므로 그 전에 거둔다. 밝고 어두운 쪽이 비겨 평균은 0이다
+      float size = i == 0 ? .046 : i == 1 ? .026 : .015, seen = clamp(1.5 - blur / size * 8., 0., 1.);
       if (seen <= 0.) continue;
       vec2 q = at / size + float(i) * 7.7;
       vec3 r = hash32(floor(q) + float(i) * 13.);
-      if (fract(r.x * 7. + r.y * 3.) > (i == 0 ? .22 : .5)) continue;
+      if (fract(r.x * 7. + r.y * 3.) > (i == 0 ? .30 : .62)) continue;
       vec2 off = (fract(q) - .5 - (r.xy - .5) * .45) / (.13 + .15 * r.z), glint = off - vec2(-.25, .4);
       float rim = length(off * vec2(1., .85));
-      sum += seen * (smoothstep(1., .75, rim) * (-.30 * off.y - .30 * smoothstep(.55, .95, rim)) + .9 * exp(-dot(glint, glint) * 22.));
+      sum += seen * (smoothstep(1., .75, rim) * (-.30 * off.y - .30 * smoothstep(.55, .95, rim)) + .9 * exp(-dot(glint, glint) * 13.));
     }
     if (side.y < .85) {
       vec2 q = at / vec2(.085, .42);
       vec2 cell = floor(q), f = fract(q);
       vec3 r = hash32(cell + 31.);
       float dx = (f.x - .5 - (r.x - .5) * .6) * .085 + .003 * sin(at.y * 60. + r.y * 6.), low = .1 + .3 * r.y, high = low + .15 + .4 * r.z;
-      if (fract(r.x * 11. + r.z) < .4) sum += clamp(1.9 - blur * 130., 0., 1.) *   .45 * smoothstep(.005, .001, abs(dx)) * smoothstep(low, low + .04, f.y) * smoothstep(high, low, f.y) * sign(dx + .0008);
+      if (fract(r.x * 11. + r.z) < .55) sum += clamp(1.6 - blur * 200., 0., 1.) * .45 * smoothstep(.005, .001, abs(dx)) * smoothstep(low, low + .04, f.y) * smoothstep(high, low, f.y) * sign(dx + .0008);
     }
-    return sum * min(uRain * 1.7, 1.);
+    return max(sum * min(uRain * 1.7, 1.), -.85);
   }
 `;
 
@@ -141,10 +143,12 @@ const CAR_PAINT: Patch = {
       // 은색과 흰색은 색을 그대로 띠므로 더 줄인다. 누런 가로등 아래에서 탁한 갈색이 된다.
       float pale = smoothstep(.3, .6, min(material.diffuseColor.r, min(material.diffuseColor.g, material.diffuseColor.b)));
       float glow = dot(base, vec3(.3, .5, .2));
-      base = mix(vec3(glow), base, mix(.62, .22, pale)) * mix(.95, 1.55, smoothstep(.03, .55, glow));
+      base = mix(vec3(glow), base, mix(.62, .32, pale)) * mix(.95, 1.55, smoothstep(.03, .55, glow));
       // 금속 안료는 마주 보는 면이 밝고 비스듬한 면이 어둡다. 은색이 흰색으로 날아가지 않도록 밝은 무채색은 낮춘다.
-      reflectedLight.indirectSpecular = (base * 1.3 + .016) * mix(1., 1.95, facing) * mix(1., .72, pale) * material.diffuseColor * nightShade * mix(1., .45, fold);
-      reflectedLight.indirectSpecular *= 1. + bead * .85;
+      // 아래를 보는 면일수록 하늘이 아니라 어두운 노면이 비친다
+      base *= mix(.34, 1., smoothstep(-.45, .55, nightNormal.y + (vBody.y - .75) * .55));
+      reflectedLight.indirectSpecular = (base * .84 + .008) * mix(1., 1.95, facing) * mix(1., .72, pale) * material.diffuseColor * nightShade * mix(1., .45, fold);
+      reflectedLight.indirectSpecular *= (1. + bead * .85);
       {
         // 머리 위의 등이 지붕에서 뒤판, 범퍼로 넓은 띠가 되어 흘러내린다. 안료 층은 퍼지고 물막은 가늘게 맺는다
         vec3 away = reflect(normalize(vNightPosition - cameraPosition), nightNormal);
@@ -153,8 +157,8 @@ const CAR_PAINT: Patch = {
       }
       #ifdef USE_CLEARCOAT
         // 색이 섞이지 않은 반사는 클리어코트만 낸다. 간판처럼 밝은 것만 비치고 나머지는 도장 색에 묻힌다.
-        vec3 coat = streetGlow(bounce, mix(.06, .6, max(fold, mist)));
-        clearcoatSpecularIndirect = coat * (.075 + .925 * pow(1. - facing, 4.)) * mix(1.15, 2.2, smoothstep(.15, 1.2, dot(coat, vec3(.3, .5, .2)))) * nightShade * mix(1., .3, fold);
+        vec3 coat = streetGlow(bounce, mix(.025, .6, max(fold, mist))) * (1. + bead * 1.1);
+        clearcoatSpecularIndirect = coat * (.17 + .83 * pow(1. - facing, 4.)) * mix(1.05, 2.7, smoothstep(.15, 1.2, dot(coat, vec3(.3, .5, .2)))) * nightShade * mix(1., .3, fold);
       #endif
     }`,
 };
@@ -177,8 +181,8 @@ const CAR_GLASS: Patch = {
       vec3 bounce = normalize(vBody * vec3(1.5, 1., 1.) - vec3(0., 1.6, 0.) + reflect(normalize(vNightPosition - cameraPosition), nightNormal) * 3.2);
       float facing = saturate(dot(nightNormal, normalize(cameraPosition - vNightPosition)));
       vec3 away = reflect(normalize(vNightPosition - cameraPosition), nightNormal);
-      float mirror_ = .24 + .76 * pow(1. - facing, 4.), wet = min(uRain * 1.7, 1.) * (1. - wiped);
-      reflectedLight.indirectSpecular = (streetGlow(bounce, .07) * mirror_ * (1. + bead * .8) + vec3(.010, .012, .015) * wet + lampBand(away, .85, .055) * mirror_ * 1.1 * (1. + bead)) * nightShade;
+      float mirror_ = .36 + .64 * pow(1. - facing, 4.), wet = min(uRain * 1.7, 1.) * (1. - wiped);
+      reflectedLight.indirectSpecular = (streetGlow(bounce, .035) * mirror_ * (1. + bead * .8) + vec3(.010, .012, .015) * wet + lampBand(away, .85, .055) * mirror_ * 1.1 * (1. + bead)) * nightShade;
     }`,
 };
 
@@ -207,7 +211,7 @@ const TIRE: Patch = {
     nightRoughness = .75;`,
   light: /* glsl */ `
     reflectedLight.indirectSpecular *= .35;
-    reflectedLight.indirectDiffuse += (material.diffuseColor * .4 + .027 * tireEdge) * (vec3(.62, .58, .62) + streetIrradiance(vNightPosition, nightNormal) * .12);`,
+    reflectedLight.indirectDiffuse += (material.diffuseColor * .6 + .042 * tireEdge) * (vec3(.62, .58, .62) + streetIrradiance(vNightPosition, nightNormal) * .12);`,
 };
 
 export async function createStage({ renderer, camera, courseId, course, state, events, onProgress }: StageOptions): Promise<Stage> {
@@ -290,6 +294,8 @@ export async function createStage({ renderer, camera, courseId, course, state, e
   await post.prepare(renderer, () => rest(renderer));
   const spray = createSpray(course, state, events);
   if (graphics.particles) scene.add(spray.mesh);
+  const skids = createSkidMarks(state, events);
+  if (graphics.skidMarks) scene.add(skids.mesh);
   // 시부야의 골목 어귀 몇 곳에서 김이 오른다: [코스 거리, 연석에서의 거리(왼쪽이 음수)]
   const steam = seoul ? [] : [[232, 0.5], [418, -0.6], [596, 2.6], [742, -0.5], [930, 0.6], [1098, -2.4], [1262, 0.5], [1505, -0.5], [2210, 0.6]].map(([s, offset]) => {
     const at = new THREE.Vector3();
@@ -370,6 +376,17 @@ export async function createStage({ renderer, camera, courseId, course, state, e
     }
   }
 
+  let finishedAt = 0;
+  events?.on('phase', ({ phase }) => {
+    if (phase === 'finished') finishedAt = state.time;
+  });
+  /** 얕은 심도의 세기. 메뉴와 결과 화면에서만 0보다 크다. 메뉴 단계에서 추격 카메라로 그리는 캡처(viewAt)는 카메라가 높으므로 가려낸다. */
+  function lensBlur(player: { y: number }): number {
+    if (!graphics.depthOfField) return 0;
+    if (state.phase === 'menu') return camera.position.y - player.y < 1.7 ? 1 : 0;
+    return state.phase === 'finished' ? 0.7 * THREE.MathUtils.smoothstep(state.time - finishedAt, 0, 1.5) : 0;
+  }
+
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const forward = new THREE.Vector3();
   const look = new THREE.Vector3();
@@ -411,6 +428,7 @@ export async function createStage({ renderer, camera, courseId, course, state, e
       dress.update(camera.position, state.time, camera.getWorldDirection(look), camera.aspect, camera.fov);
       // 80km/h부터 220km/h까지 서서히 커지는 속도감
       const rush = calm.matches ? 0 : THREE.MathUtils.smoothstep(Math.hypot(player.velocity.x, player.velocity.z), 22, 61);
+      if (graphics.skidMarks) skids.update();
       if (graphics.particles) {
         spray.update(camera, renderer.domElement.height);
         rain.update(camera, player.velocity, renderer.domElement.height, rush);
@@ -422,7 +440,7 @@ export async function createStage({ renderer, camera, courseId, course, state, e
       renderer.clear();
       renderer.render(scene, camera);
       post.motion.update(camera, state, ghosts.map(({ child }) => child).filter((child) => child.parent === scene), calm.matches);
-      post.render(renderer, camera);
+      post.render(renderer, camera, lensBlur(player.position), camera.position.distanceTo(player.position as THREE.Vector3));
     },
     resize(width, height) {
       const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(MAX_PIXELS / (width * height)));

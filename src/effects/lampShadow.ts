@@ -113,7 +113,7 @@ export class LampShadow {
       camera.position.copy(lamp);
       camera.lookAt(player.x, player.y, player.z);
       camera.updateProjectionMatrix();
-      uniforms.uLampWeight.value[i].set((0.72 * THREE.MathUtils.smoothstep(next - d, 0, 9)) / (1 + (d / 16) ** 3) - 0.05, camera.projectionMatrix.elements[0] / 2);
+      uniforms.uLampWeight.value[i].set((0.5 * THREE.MathUtils.smoothstep(next - d, 0, 9)) / (1 + (d / 16) ** 3) - 0.05, camera.projectionMatrix.elements[0] / 2);
       camera.updateMatrixWorld();
       target.viewport.set(i * SIZE, 0, SIZE, SIZE);
       renderer.setRenderTarget(target);

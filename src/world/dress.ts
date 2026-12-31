@@ -11,7 +11,7 @@ import { BAND, lightByNight, loadTexture, night, REFLECTED, rest } from './night
 import { createRaceKit } from './raceKit';
 import { createTrains } from './trains';
 import { INTERIOR_FIRST, INTERIOR_GLSL, INTERIOR_LIGHT } from './interior';
-import { streetTree, streetTreeMaterial } from './trees';
+import { streetTree, streetTreeMaterial, TREE_FADE, type Species } from './trees';
 
 /** public/data/dress.json. tools/city/dress.py가 만든다. 배열은 모두 한 줄로 편 것이고 yaw는 앞(+Z)이 (sin, cos)을 향하는 각도다. */
 interface Dress {
@@ -156,6 +156,23 @@ ${mood.dusk ? '' : `      // 봉에 건 천 깃발은 봉에서 먼 쪽이 바�
   return new THREE.Mesh(instanced(new THREE.BoxGeometry(1, 1, 1), list.length, { iPlace: place, iSize: extent, iMore: rect }), material);
 }
 
+/**
+ * 진열창 안의 명암. 천장의 스포트라이트가 진열대에 웅덩이를 만들고 그 사이와 구석, 발치는 어둡다. 방마다 켠 등의 수도 다르다.
+ * at은 유리의 점(m), room은 방의 번호, span과 high는 방의 폭과 높이다.
+ */
+const DISPLAY_LIGHT = /* glsl */ `
+vec3 displayLight(vec3 inside, vec2 at, float room, float span, float high, float seed) {
+  vec2 pick = hash32(vec2(room + 3., seed * 91.)).xy;
+  float x = mod(at.x, span), step_ = 1.05 + .7 * pick.x, id = floor(x / step_), aim = (id + .5 + (hash12(vec2(id + room * 7., seed * 53.)) - .5) * .5) * step_;
+  float y = at.y / high, wide = .26 + .30 * (1. - y), pool = exp(-pow((x - aim) / wide, 2.)) * step(.22, hash12(vec2(id + 11., seed * 17. + room)));
+  float shade = mix(.50, 1.30, pool * smoothstep(1.02, .72, y)) * mix(.55, 1., smoothstep(.0, .30, y)) * mix(.62, 1., smoothstep(.0, .5, min(x, span - x)));
+  shade = mix(shade, 1.25, smoothstep(.86, .94, y) * .5);
+  // 밝은 벽이 판처럼 하얗게 차지 않도록 물건과 그늘의 차이를 벌린다
+  float level = dot(inside, vec3(.3, .5, .2));
+  return inside * shade * mix(.62, 1.15, smoothstep(.12, .75, level)) * mix(.72, 1.18, pick.y);
+}
+`;
+
 function createShops(dress: Dress, roomMap: THREE.Texture, lights: Lights, seoul: boolean): THREE.Mesh {
   // 방 그림은 정사각형이다. 서울에서는 방의 폭을 높이에 맞추고 얕게 잡아 그림이 늘어나지 않게 한다.
   const square = seoul ? 'floor(W / H + .5)' : null, shallow = seoul ? '2.6' : null;
@@ -185,7 +202,7 @@ function createShops(dress: Dress, roomMap: THREE.Texture, lights: Lights, seoul
       vShop = vec2(uv.x * iSize.x, uv.y * iSize.y);
       transformed = turned(vec3(position.x * iSize.x, (position.y + .5) * iSize.y, 0.)) + iPlace.xyz;
       vRoom = iSize; vKind = iMore.xyz;`,
-    fragmentHead: `varying vec2 vShop;\nflat varying vec4 vRoom;\nflat varying vec3 vKind;\n${ROOM_GLSL}\n${BAND}${seoul ? INTERIOR_GLSL : ''}`,
+    fragmentHead: `varying vec2 vShop;\nflat varying vec4 vRoom;\nflat varying vec3 vKind;\n${ROOM_GLSL}\n${BAND}${seoul ? INTERIOR_GLSL : ''}\n${DISPLAY_LIGHT}`,
     surface: /* glsl */ `
       vec2 fw = max(fwidth(vShop), 1e-4);
       float W = vRoom.x, H = vRoom.y, seed = vRoom.w;
@@ -229,6 +246,7 @@ function createShops(dress: Dress, roomMap: THREE.Texture, lights: Lights, seoul
         if (mod(floor(vShop.x / span) + floor(seed * 2.), 2.) > .5) { at.x = -at.x; ray.x = -ray.x; }
         vec3 inside = roomColor(${room}, at, dFdx(vShop) / size * 2., dFdy(vShop) / size * 2., ray, size, ${shallow ?? '6.5'});
         ${drawn}
+        if (!lobby) inside = displayLight(inside, vShop, floor(vShop.x / span), span, H, seed);
         vec3 metal = seed < .35 ? vec3(.3, .21, .12) : seed < .7 ? vec3(.05, .052, .056) : vec3(.55, .53, .49);
         nightGlow = inside * ${SHOP_LIGHT.toFixed(2)} * open * (lobby ? .8 : .78)${level};
         ${mirrored}
@@ -251,6 +269,7 @@ function createShops(dress: Dress, roomMap: THREE.Texture, lights: Lights, seoul
         if (mod(floor(vShop.x / span), 2.) > .5) { at.x = -at.x; ray.x = -ray.x; }
         vec3 inside = roomColor(${room}, at, dFdx(vShop) / size * 2., dFdy(vShop) / size * 2., ray, size, ${shallow ?? '5.'});
         ${drawn}
+        inside = displayLight(inside, vShop, floor(vShop.x / span), span, H, seed);
         nightGlow = inside * ${SHOP_LIGHT.toFixed(2)} * open * (vKind.x > 1.5 ? .55 : .8)${level};
         ${mirrored}
         diffuseColor.rgb = mix(vec3(.22, .22, .23) * mix(.25, 1.3, fract(seed * 5.3)), vec3(.01), open);
@@ -437,6 +456,9 @@ class Scatter {
       const distance = (x - camera.x) ** 2 + (z - camera.z) ** 2;
       return distance >= near * near && distance < far * far;
     });
+    // 가까운 것부터 그려야 뒤에 가린 잎을 칠하지 않는다
+    const away = ({ x, z }: Spot) => (x - camera.x) ** 2 + (z - camera.z) ** 2;
+    this.nearby.sort((a, b) => away(a) - away(b));
   }
 
   /** look은 수평 시선, reach는 시야의 절반 각도의 코사인. */
@@ -590,12 +612,12 @@ const clearMaterial = () => lightByNight(new THREE.MeshStandardMaterial({ side: 
 const PERSON_VARYINGS = 'flat varying float vHem;\nvarying vec4 vPaint;\nflat varying vec4 vTint;\nvarying vec4 vRest;';
 const CLOTHES = /* glsl */ `
   ${PERSON_VARYINGS}
-  vec3 pickTop(float t) { float k = floor(t * 13.); return k < 1. ? vec3(.05, .055, .075) : k < 2. ? vec3(.42, .4, .36) : k < 3. ? vec3(.08, .11, .2) : k < 4. ? vec3(.3, .21, .12) : k < 5. ? vec3(.13, .14, .15) : k < 6. ? vec3(.32, .05, .05) : k < 7. ? vec3(.46, .46, .47) : k < 8. ? vec3(.12, .16, .1) : k < 9. ? vec3(.07, .065, .065) : k < 10. ? vec3(.36, .27, .1) : k < 11. ? vec3(.22, .3, .38) : k < 12. ? vec3(.33, .2, .24) : vec3(.2, .19, .17); }
-  vec3 pickBottom(float t) { float k = floor(t * 7.); return k < 1. ? vec3(.05, .052, .062) : k < 2. ? vec3(.05, .075, .14) : k < 3. ? vec3(.2, .17, .13) : k < 4. ? vec3(.07) : k < 5. ? vec3(.13, .19, .28) : k < 6. ? vec3(.17, .17, .18) : vec3(.12, .08, .06); }
+  vec3 pickTop(float t) { float k = floor(t * 13.); return k < 1. ? vec3(.05, .055, .075) : k < 2. ? vec3(.42, .4, .36) : k < 3. ? vec3(.07, .085, .125) : k < 4. ? vec3(.3, .21, .12) : k < 5. ? vec3(.13, .14, .15) : k < 6. ? vec3(.17, .05, .05) : k < 7. ? vec3(.46, .46, .47) : k < 8. ? vec3(.12, .16, .1) : k < 9. ? vec3(.07, .065, .065) : k < 10. ? vec3(.36, .27, .1) : k < 11. ? vec3(.22, .3, .38) : k < 12. ? vec3(.33, .2, .24) : vec3(.2, .19, .17); }
+  vec3 pickBottom(float t) { float k = floor(t * 7.); return k < 1. ? vec3(.04, .042, .05) : k < 2. ? vec3(.05, .062, .09) : k < 3. ? vec3(.15, .13, .10) : k < 4. ? vec3(.05) : k < 5. ? vec3(.095, .12, .155) : k < 6. ? vec3(.17, .17, .18) : vec3(.12, .08, .06); }
   /** 가운데가 0이고 반폭이 w인 줄. 화소보다 가늘면 그만큼 옅어진다. */
   float line_(float d, float w) { float f = fwidth(d) + 1e-4; return smoothstep(w + f, w - f * .3, abs(d)) * min(1., w * 2.2 / f); }
 `;
-const personSurface = () => { const [STRIPED, CHECKED] = mood.dusk ? ['.8', '.68'] : ['.95', '.90']; return /* glsl */ `
+const personSurface = () => { const [STRIPED, CHECKED] = mood.dusk ? ['.95', '.90'] : ['.97', '.93']; return /* glsl */ `
   vec3 at = vRest.xyz;
   float neck = vRest.w, ax = abs(at.x);
   float dice = fract(vTint.x * 57.31 + vTint.y * 31.77), dice2 = fract(vTint.y * 91.7 + vTint.z * 17.3);
@@ -604,8 +626,8 @@ const personSurface = () => { const [STRIPED, CHECKED] = mood.dusk ? ['.8', '.68
   // ── 상의: 여밈, 깃, 주머니, 무늬
   vec3 cloth = pickTop(vTint.x);
   vec3 shirt = dice2 < .4 ? vec3(.45) : dice2 < .7 ? vec3(.06, .065, .08) : vec3(.3, .24, .2);
-  if (dice > ${STRIPED}) cloth = mix(cloth, shirt, .55 * step(.5, fract(at.y / .07)) * step(neck, -.05));
-  else if (dice > ${CHECKED}) cloth *= 1. - .32 * (step(.5, fract(at.x / .06)) + step(.5, fract(at.y / .06)));
+  if (dice > ${STRIPED}) cloth = mix(cloth, shirt, .35 * step(.5, fract(at.y / .035)) * step(neck, -.05));
+  else if (dice > ${CHECKED}) cloth *= 1. - .32 * (step(.5, fract(at.x / .034)) + step(.5, fract(at.y / .034)));
   float mid = step(ax, .13);
   if (ahead && dice < ${CHECKED}) {
     float open = step(neck, .02) * smoothstep(.006, -.006, ax - clamp((neck + .27) * .3, 0., .075));
@@ -622,10 +644,16 @@ const personSurface = () => { const [STRIPED, CHECKED] = mood.dusk ? ['.8', '.68
   cloth *= 1. - .6 * line_(at.y - 1.03, .018) * step(.35, dice) * step(dice, .55) * step(ax, .19); // 허리띠
   // ── 하의: 옆선과 주름선
   vec3 trousers = pickBottom(vTint.y);
-  // 비 오는 밤의 옷: 어둡고 채도가 낮다. 열에 하나만 밝은 옷을 남긴다
-  float level = dot(cloth, vec3(.3, .5, .2));
-  cloth = mix(vec3(level), cloth, .7) * min(1., (dice2 > .9 ? .30 : .12) / max(level, 1e-3));
-  trousers *= .8;
+  // 겨울 거리의 옷: 채도가 낮고, 열에 넷은 어둡고 넷은 중간이고 둘은 베이지나 연회색이다
+  float level = dot(cloth, vec3(.3, .5, .2)), pick = fract(dice2 * 13. + dice * 7.), vary = fract(dice2 * 37.);
+  cloth = mix(vec3(level), cloth, .8) * (pick < .42 ? mix(.045, .085, vary) : pick < .80 ? mix(.11, .21, vary) : mix(.27, .38, vary)) / max(level, .03);
+  // 열에 셋은 패딩이다. 가로로 누빈 칸마다 부풀어 위가 밝고 골이 어둡다
+  float padded = step(dice, .3), quilt = fract(at.y / .085 + .05 * sin(at.x * 9.)), puff = padded * torso * (1. - smoothstep(.01, .03, fwidth(at.y)));
+  cloth *= 1. - puff * (.36 * smoothstep(.16, .0, min(quilt, 1. - quilt)) - .18 * smoothstep(.45, .8, quilt));
+  // 열에 셋은 청바지다. 허벅지와 무릎이 닳아 희끗하고 옆 솔기가 밝다
+  bool denim = fract(dice * 5.3 + dice2) < .32;
+  if (denim) trousers = mix(vec3(.040, .062, .115), vec3(.10, .15, .235), vary) * (1. + .55 * smoothstep(.16, .0, abs(at.y - .62)) * smoothstep(.12, .02, abs(ax - .10)) * step(at.z, .02) + .35 * line_(ax - .155, .004));
+  else trousers *= 1.15;
   // 정점마다 들쭉날쭉한 윗옷의 밑단을 반듯한 높이로 자른다
   if (vHem > .2 && ax < .17 && abs(at.y - vHem) < .07 && torso + legs > .6) {
     float cut = smoothstep(-.004, .004, at.y - vHem - .012 * sin(at.x * 9. + dice * 6.)), sum = torso + legs;
@@ -636,53 +664,62 @@ const personSurface = () => { const [STRIPED, CHECKED] = mood.dusk ? ['.8', '.68
   float drape = noise(vec2(at.x * 26. + at.z * 19. + dice * 40., at.y * 3.2)), crease = noise(vec2(at.x * 11. + at.y * 9. + dice2 * 30., at.y * 17. - at.z * 9.));
   float hang = smoothstep(1.1, .8, at.y), fold = mix(crease, drape, .3 + .6 * hang), covered = clamp(torso + legs, 0., 1.);
   // ── 살갗과 얼굴
-  vec3 skin = mix(vec3(.46, .27, .18), vec3(.66, .43, .32), vTint.z);
+  vec3 skin = mix(vec3(.36, .22, .155), vec3(.50, .34, .26), vTint.z);
   if (neck > .03 && ahead) {
-    float eye = smoothstep(.019, .008, abs(ax - .032)) * smoothstep(.0095, .004, abs(neck - .152));
-    float brow = smoothstep(.024, .013, abs(ax - .033)) * line_(neck - .172, .0035);
-    float socket = smoothstep(.034, .0, length(vec2(ax - .032, (neck - .157) * 1.3)));
-    float mouth = smoothstep(.026, .014, ax) * line_(neck - .088, .0035);
-    float under = smoothstep(.02, .01, ax) * line_(neck - .117, .004);
-    skin *= 1. - ${mood.dusk ? '.3' : 'vec3(.16, .20, .22)'} * socket - .28 * smoothstep(.055, .085, ax) - .35 * under;
-    ${mood.dusk ? '' : 'eye *= clamp(1.5 - fwidth(neck) * 60., .25, 1.); // 화소보다 작아진 눈이 검은 안경처럼 뭉치지 않게 한다'}
-    skin = mix(skin, vec3(.02, .014, .012), max(eye, brow * .75));
-    skin = mix(skin, vec3(.32, .1, .09), mouth * .85);
+    // 얼굴은 화소 몇 개뿐이다. 눈과 입을 선으로 긋지 않고 눈두덩, 코 밑, 턱 밑의 그늘로만 읽히게 한다
+    float close = clamp(1.6 - fwidth(neck) * 150., 0., 1.);
+    float socket = smoothstep(.030, .006, length(vec2(ax - .032, (neck - .158) * 1.5))), eye = smoothstep(.016, .006, abs(ax - .032)) * smoothstep(.008, .003, abs(neck - .152)) * close;
+    float mouth = smoothstep(.026, .012, ax) * smoothstep(.010, .002, abs(neck - .088)), under = smoothstep(.02, .008, ax) * smoothstep(.012, .002, abs(neck - .115));
+    skin *= 1. - vec3(.30, .34, .36) * socket - .30 * smoothstep(.050, .085, ax) - .30 * under - vec3(.15, .30, .28) * mouth - .30 * smoothstep(.075, .050, neck) - .18 * smoothstep(.165, .19, neck);
+    skin = mix(skin, vec3(.03, .022, .02), eye * .8);
     skin *= mix(vec3(1.), ${mood.dusk ? 'vec3(1.12, .92, .9)' : 'vec3(1.03, .98, .97)'}, smoothstep(.03, .0, length(vec2(ax - .045, neck - .115))));
   }
   skin *= 1. - .5 * smoothstep(.055, .03, neck) * step(-.1, neck);
   // ── 머리카락, 신발, 가방
   float strand = noise(vec2(atan(at.x, at.z) * 13., neck * 5.)) * .6 + noise(vec2(atan(at.x, at.z) * 37., neck * 9.)) * .4;
-  vec3 hair = dice2 < .5 ? vec3(.014, .012, .012) : dice2 < .75 ? vec3(.035, .02, .012) : dice2 < .93 ? vec3(.09, .048, .024) : vec3(.2, .19, .18);
-  hair = hair * (.45 + 1.3 * strand) + vec3(.03, .028, .03) * strand * smoothstep(.05, .0, abs(neck - .215));
-  vec3 shoe = dice < .35 ? vec3(.4, .39, .37) : dice < .7 ? vec3(.022, .02, .022) : vec3(.13, .07, .04);
+  vec3 hair = dice2 < .6 ? vec3(.014, .012, .012) : dice2 < .85 ? vec3(.026, .018, .013) : dice2 < .97 ? vec3(.048, .029, .018) : vec3(.12, .115, .11);
+  hair = hair * (.65 + .7 * strand) + vec3(.022, .021, .022) * strand * smoothstep(.05, .0, abs(neck - .215));
+  vec3 shoe = dice < .2 ? vec3(.26, .255, .245) : dice < .7 ? vec3(.022, .02, .022) : vec3(.13, .07, .04);
   shoe = mix(shoe, dice < .7 ? vec3(.42) : vec3(.03), smoothstep(.022, .014, at.y));
   vec3 bag = dice2 < .3 ? vec3(.16, .085, .045) : dice2 < .55 ? vec3(.035, .036, .042) : dice2 < .8 ? vec3(.05, .07, .13) : vec3(.36, .3, .22);
   bag *= 1. - .5 * line_(fract(at.y / .15) * .15 - .075, .005);
   float kind = vPaint.a / max(other, .25);
   vec3 rest = kind < .25 ? hair : kind < .75 ? shoe : bag;
   if (other < .5 && kind > .25) rest = vPaint.a > .75 ? bag : shoe;
-  diffuseColor.rgb = (cloth * torso + trousers * legs) * mix(.62, 1.2, fold) + skin * bare + rest * other;
+  diffuseColor.rgb = (cloth * torso + trousers * legs) * mix(.52, 1.24, smoothstep(.18, .82, fold)) + skin * bare + rest * other;
   // 밑단·소매·허리처럼 두 천이 만나는 곳의 그늘
   diffuseColor.rgb *= 1. - .5 * clamp(4. * torso * (1. - torso), 0., 1.) - .25 * clamp(4. * legs * (1. - legs), 0., 1.);
+  // 팔 밑, 다리 사이, 외투 자락 밑처럼 천이 마주 보는 곳은 어둡다
+  diffuseColor.rgb *= mix(1., .55, legs * smoothstep(.055, .0, ax) * smoothstep(.95, .8, at.y)) * mix(1., .62, torso * smoothstep(.045, .0, abs(ax - .19)) * smoothstep(.85, .95, at.y) * smoothstep(1.3, 1.2, at.y)) * mix(1., .6, legs * smoothstep(.10, .0, vHem - at.y) * step(.2, vHem));
   // 접힌 곳은 법선도 꺾어 빛을 다르게 받게 한다.
   vec3 dx = dFdx(vNightPosition), dy = dFdy(vNightPosition), r1 = cross(dy, nightNormal), r2 = cross(nightNormal, dx);
-  float det = dot(dx, r1), relief = (fold * covered + strand * .5 * step(kind, .25) * other) * .02;
+  float det = dot(dx, r1), relief = (fold * covered + strand * .5 * step(kind, .25) * other) * .034;
   vec3 slope = sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2);
   nightNormal = normalize(nightNormal * abs(det) - clamp(slope, -abs(det), abs(det)));
-  float fabric = dice < .3 ? .42 : dice < .65 ? .95 : .75; // 나일론, 모직, 면
+  nightNormal = normalize(nightNormal + vec3(0., (quilt - .5) * .6 * puff, 0.));
+  float fabric = dice < .3 ? .34 : dice < .65 ? .95 : .75; // 나일론, 모직, 면
+  if (denim) fabric = mix(fabric, .85, legs);
   nightRoughness = mix(mix(.5, kind < .25 ? .38 : .3, other), fabric, covered);`; };
 
 /** 거리의 빛이 오는 쪽을 조명 지도의 기울기에서 구한다. 매장을 향한 면은 밝고 등진 면은 어두우며, 매장에서 멀수록 약하다. */
-const personLight = `{
+const personLight = () => `{
   vec2 at = vNightPosition.xz;
   #define LIT(x, z) dot(textureLod(uLightMap, (at + vec2(x, z) - uLightRect.xy) * uLightRect.zw, 0.).rgb, vec3(.3, .5, .2))
   vec2 slope = vec2(LIT(2.5, 0.) - LIT(-2.5, 0.), LIT(0., 2.5) - LIT(0., -2.5));
   vec3 toward = normalize(vec3(slope.x, LIT(0., 0.) * .22 + .001, slope.y));
   vec3 key = streetIrradiance(vNightPosition + vec3(toward.x, 0., toward.z) * 1.5, vec3(0., 1., 0.));
   key /= 1. + dot(key, vec3(.3, .5, .2)) * .12;
-  float lit = saturate(dot(nightNormal, toward) * .8 + .2);
-  float rim = 1. - saturate(dot(nightNormal, normalize(cameraPosition - vNightPosition)));
-  reflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseColor) * key * (lit * lit * 1.05 + .3 + .16 * nightNormal.y) + material.diffuseColor * vec3(.14, .13, .16) + key * lit * rim * rim * rim * .015;
+  vec3 eye = normalize(cameraPosition - vNightPosition);
+  float lit = saturate(dot(nightNormal, toward) * .85 + .15), up = saturate(nightNormal.y * .5 + .5), rim = 1. - saturate(dot(nightNormal, eye));
+  // 발과 종아리로 갈수록 하늘과 거리가 몸에 가린다
+  float low = mix(.35, 1., smoothstep(.0, .9, vRest.y));
+  // 면마다 제가 보는 쪽 4m의 거리에서 빛을 받는다. 가게를 등진 면도 맞은편 가게, 가로등, 차도의 빛을 받아 옷의 색이 읽힌다
+  vec3 around = streetIrradiance(vNightPosition + vec3(nightNormal.x, 0., nightNormal.z) * 4., vec3(0., 1., 0.));
+  around /= 1. + dot(around, vec3(.3, .5, .2)) * .18;
+  // 젖은 바닥이 되비친 빛은 아래를 보는 면과 다리에 닿는다
+  vec3 wet = (around + key) * .5 * (1. - up) * mix(1., .35, smoothstep(.2, 1.5, vRest.y));
+  reflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseColor) * ((key * (lit * lit * 1.35 + .20 * up * up) + around * .62) * low + wet * .55) + material.diffuseColor * ${mood.dusk ? 'vec3(.20, .24, .31)' : 'vec3(.07, .066, .085)'} * up * low;
+  reflectedLight.indirectDiffuse += key * rim * rim * rim * saturate(dot(-eye, toward) * .6 + .5) * .022 * low;
 }`;
 
 function personMaterial(): THREE.MeshStandardMaterial {
@@ -692,7 +729,7 @@ function personMaterial(): THREE.MeshStandardMaterial {
     vertexMain: 'vPaint = color; vTint = aTint; vRest = vec4(uv, uv1); vHem = aHem;',
     fragmentHead: CLOTHES,
     surface: personSurface(),
-    light: personLight,
+    light: personLight(),
   });
 }
 
@@ -719,7 +756,7 @@ function walkerMaterial(clip: THREE.Texture, frames: number): THREE.MeshStandard
     vertexMain: 'transformed = mix(clip(whole, 0).xyz, clip(whole + 1., 0).xyz, part); vPaint = color; vTint = aTint; vRest = vec4(uv, uv1); vHem = aHem;',
     fragmentHead: CLOTHES,
     surface: personSurface(),
-    light: personLight,
+    light: personLight(),
   });
 }
 
@@ -817,7 +854,33 @@ export async function createDress(id: CourseId, course: CourseData, lettering: T
   for (const [name, [wide, deep, dark, ahead]] of Object.entries(FEET)) {
     for (const [x, , z, yaw] of rows(dress.props[name] ?? [], 5)) contacts.push(x + Math.sin(yaw) * ahead, z + Math.cos(yaw) * ahead, wide, deep, yaw, dark);
   }
-  for (const [x, , z] of rows(dress.people, 6)) contacts.push(x, z, 0.95, 0.95, 0, 0.7);
+  // ── 선 사람의 자리 ──
+  const people = rows(dress.people, 6);
+  const chance = (seed: number, k: number) => Math.abs(Math.sin(seed * 91.7 + k * 47.3) * 43758.5453) % 1;
+  // 비가 오니 선 사람 열에 일곱은 우산을 쓴다
+  for (const p of people) if (p[4] % 2 === 1 && chance(p[5], 11) < 0.35 && !seoul) p[4] -= 1;
+  // 같은 간격으로 줄 선 것을 깬다. 열에 여섯은 가까운 사람 곁에 붙어 마주 보거나 나란히 서고, 남은 사람은 저마다 어긋난 자리에서 다른 쪽을 본다
+  const settled = new Set<number[]>();
+  const clear_ = (x: number, z: number, but: number[]) => people.every((q) => q === but || Math.abs(q[0] - x) > 0.52 || Math.hypot(q[0] - x, q[2] - z) > 0.52);
+  for (const p of people) {
+    if (settled.has(p)) continue;
+    settled.add(p);
+    const seed = p[5], gap = (q: number[]) => Math.hypot(q[0] - p[0], q[2] - p[2]);
+    let mate: number[] | null = null;
+    if (chance(seed, 15) < 0.45) for (const q of people) if (Math.abs(q[0] - p[0]) < 2.4 && !settled.has(q) && gap(q) < (mate ? gap(mate) : 2.4)) mate = q;
+    if (mate) {
+      const toward = Math.atan2(mate[0] - p[0], mate[2] - p[2]), near = 0.62 + chance(seed, 16) * 0.2, x = p[0] + Math.sin(toward) * near, z = p[2] + Math.cos(toward) * near;
+      if (clear_(x, z, mate)) [mate[0], mate[2]] = [x, z];
+      settled.add(mate);
+      if (chance(seed, 17) < 0.6) [p[3], mate[3]] = [toward + (chance(seed, 9) - 0.5) * 1.3, toward + Math.PI + (chance(seed, 10) - 0.5) * 1.3];
+      else mate[3] = p[3] + (chance(seed, 10) - 0.5) * 0.5;
+    } else {
+      const wide = seoul ? 0.5 : 0.7, x = p[0] + (chance(seed, 7) - 0.5) * wide, z = p[2] + (chance(seed, 8) - 0.5) * wide;
+      if (clear_(x, z, p)) [p[0], p[2]] = [x, z];
+      p[3] += (chance(seed, 9) - 0.5) * (seoul ? 1 : 1.7);
+    }
+  }
+  for (const [x, , z] of people) contacts.push(x, z, 0.95, 0.95, 0, 0.7);
   // 나무는 줄기 밑동의 짙은 그늘과 수관이 하늘을 가린 넓고 옅은 그늘
   for (const [list, crown] of [[dress.trees, 4.2], [dress.ginkgos ?? [], 2.7], [dress.pines ?? [], 3]] as const) {
     for (const [x, , z, scale] of rows(list, 4)) contacts.push(x, z, 1.5 * scale, 1.5 * scale, 0, 0.8, x, z, crown * scale, crown * scale, 0, 0.45);
@@ -841,11 +904,11 @@ export async function createDress(id: CourseId, course: CourseData, lettering: T
     return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), turn, new THREE.Vector3(wide * (0.92 + 0.16 * pick(4)), scale * (0.86 + 0.26 * pick(5)), wide));
   };
   // 가까운 것의 노면 반사에는 단순한 모양을 쓴다.
-  const plant = (name: string, list: number[], near: THREE.BufferGeometry, simple: THREE.BufferGeometry) => {
-    const spots = planted(list);
-    scatter(new Scatter(near, leafy, spots, 0, 60), name, false);
-    scatter(new Scatter(simple, leafy, spots, 0, 60), `${name}_mirrored`).layers.set(REFLECTED);
-    scatter(new Scatter(simple, leafy, spots, 60, 450), `${name}_far`);
+  const plant = (name: string, list: number[], species: Species, cards: number, size: number, keep: number) => {
+    const spots = planted(list), simple = streetTree(species, keep, size);
+    scatter(new Scatter(streetTree(species, cards, size, keep), leafy, spots, 0, TREE_FADE.far), name, false).renderOrder = -3;
+    scatter(new Scatter(simple, leafy, spots, 0, TREE_FADE.far), `${name}_mirrored`).layers.set(REFLECTED);
+    scatter(new Scatter(simple, leafy, spots, TREE_FADE.far, 450), `${name}_far`).renderOrder = -2;
   };
   if (dress.pines) {
     // 연석에서 3m 안의 가로수는 보호판 위에 서고, 어린 나무에는 지지대가 있다
@@ -858,13 +921,13 @@ export async function createDress(id: CourseId, course: CourseData, lettering: T
     });
     scatter(new Scatter(props.get('grate')!, material, street, 0, 70), 'grates', false);
     scatter(new Scatter(props.get('stakes')!, material, street.filter((t) => t.scale < 0.86), 0, 110), 'stakes', false);
-    plant('broad', dress.trees, streetTree('broad', 400, 1.25), streetTree('broad', 100, 2.2));
-    plant('ginkgos', dress.ginkgos!, streetTree('ginkgo', 340, 1.05), streetTree('ginkgo', 90, 1.8));
-    plant('pines', dress.pines, streetTree('pine', 300, 0.95), streetTree('pine', 80, 1.6));
+    plant('broad', dress.trees, 'broad', 520, 1.32, 150);
+    plant('ginkgos', dress.ginkgos!, 'ginkgo', 460, 1.16, 130);
+    plant('pines', dress.pines, 'pine', 360, 1.0, 110);
   } else {
-    plant('trees', dress.trees, streetTree('broad', 400, 1.25), streetTree('broad', 100, 2.2));
+    plant('trees', dress.trees, 'broad', 520, 1.32, 150);
     // 느티나무는 1.5배 넘게 키우므로 잎 판을 잘게 나눈다.
-    plant('zelkovas', dress.zelkovas, streetTree('broad', 640, 0.95), streetTree('broad', 100, 2.2));
+    plant('zelkovas', dress.zelkovas, 'broad', 900, 1.0, 230);
   }
 
   const trains = id === 'shibuya' ? createTrains(props.get('train')!, material) : null;
@@ -882,17 +945,11 @@ export async function createDress(id: CourseId, course: CourseData, lettering: T
   // ── 서 있는 사람과 우산 ──
   const bodies = shapes(peopleFile.scene);
   const names = ['man_jacket', 'man_coat', 'man_hood', 'woman_coat', 'woman_skirt', 'woman_jacket'].flatMap((n) => [`${n}_umbrella`, `${n}_idle`]);
-  const people = rows(dress.people, 6);
   const skin = personMaterial();
-  const chance = (seed: number, k: number) => Math.abs(Math.sin(seed * 91.7 + k * 47.3) * 43758.5453) % 1;
-  // 비가 오니 선 사람 열에 일곱은 우산을 쓴다
-  for (const p of people) if (p[4] % 2 === 1 && chance(p[5], 11) < 0.35 && !seoul) p[4] -= 1;
-  // 줄 맞춰 선 사람들을 흐트러뜨린다: 서로 돌아보고 반걸음씩 어긋난다
-  if (!seoul) for (const p of people) { p[0] += (chance(p[5], 7) - 0.5) * 0.4; p[2] += (chance(p[5], 8) - 0.5) * 0.4; p[3] += (chance(p[5], 9) - 0.5) * 1.5; }
   /** 사람의 키. */
-  const standing = (seed: number) => 0.93 + chance(seed, 4) * 0.13;
+  const standing = (seed: number) => 0.91 + chance(seed, 4) * 0.16;
   /** 체격. 키는 두고 몸의 폭만 바꾼다. */
-  const build = (seed: number) => new THREE.Matrix4().makeScale(0.94 + chance(seed, 5) * 0.16, 1, 0.94 + chance(seed, 6) * 0.2);
+  const build = (seed: number) => new THREE.Matrix4().makeScale(0.91 + chance(seed, 5) * 0.19, 1, 0.91 + chance(seed, 6) * 0.27);
   /** 자세한 몸을 쓰는 거리(m). 시부야의 군중은 한 자리에 백 명이 넘는다. */
   const closeUp = seoul ? 24 : 15;
   await MeshoptSimplifier.ready;
@@ -922,7 +979,7 @@ export async function createDress(id: CourseId, course: CourseData, lettering: T
     vertexHead: 'varying vec2 vFoot;\nvarying float vHalo;', fragmentHead: 'varying vec2 vFoot;\nvarying float vHalo;',
     // 크게 키운 것은 가로등의 빛무리다. 늘 카메라를 본다.
     vertexMain: 'vFoot = uv * 2. - 1.; vHalo = step(1.5, instanceMatrix[1].y); if (vHalo > .5) transformed = transpose(mat3(viewMatrix)) * vec3(vFoot, 0.);',
-    surface: `float near = length(vFoot * vec2(1.25, 1.)); diffuseColor.a = .3 * smoothstep(1., .0, length(vFoot)) + .5 * smoothstep(.5, .1, near);
+    surface: `float near = length(vFoot * vec2(1.25, 1.)); diffuseColor.a = .42 * smoothstep(1., .0, length(vFoot)) + .5 * smoothstep(.55, .12, near);
       // 발광면은 소품에 있고 여기서는 그 둘레의 눈부심(거리의 제곱으로 준다)과, 비에 젖은 공기에 아래로 번지는 옅은 빛 원뿔만 더한다.
       // 노면에 비칠 때(카메라가 노면 아래에 있다)는 등 자체의 밝기까지 대신한다.
       if (vHalo > .5) {
@@ -936,7 +993,7 @@ export async function createDress(id: CourseId, course: CourseData, lettering: T
       }`,
     light: 'reflectedLight.indirectDiffuse *= 0.; reflectedLight.indirectSpecular *= 0.;',
   });
-  scatter(new Scatter(footprint, shade, people.map(([x, y, z, yaw]) => ({ x, y, z, matrix: matrixAt(x, y, z, yaw) })), 0, 45), 'shades', false);
+  scatter(new Scatter(footprint, shade, people.map(([x, y, z, yaw]) => ({ x, y, z, matrix: matrixAt(x, y, z, yaw) })), 0, 70), 'shades', false);
   const vinyl = lightByNight(new THREE.MeshStandardMaterial({ color: '#dfe9ee', roughness: 0.12, transparent: true, side: THREE.DoubleSide, depthWrite: false }), {
     key: 'vinyl',
     vertexHead: 'attribute float aSolid;\nattribute vec4 color;\nvarying vec3 vRib;\nvarying vec3 vPaint;\nflat varying float vCloth;',
@@ -971,8 +1028,10 @@ export async function createDress(id: CourseId, course: CourseData, lettering: T
     const tilt = new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(-x, 0.86, 0.02 - z).normalize());
     return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), tilt, new THREE.Vector3(1, 1, 1)).multiply(new THREE.Matrix4().makeTranslation(0, 0.09, 0));
   });
+  // 우산은 사람마다 조금씩 다르게 기운다
+  const slant = (seed: number) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((chance(seed, 12) - 0.35) * 0.34, chance(seed, 14) * 6.3, (chance(seed, 13) - 0.5) * 0.3));
   const covered = people.filter((p) => p[4] % 2 === 0).map(([x, y, z, yaw, variant, seed]) => ({
-    x, y, z, matrix: matrixAt(x, y, z, yaw, standing(seed)).multiply(variant < 6 ? manGrip : womanGrip),
+    x, y, z, matrix: matrixAt(x, y, z, yaw, standing(seed)).multiply(variant < 6 ? manGrip : womanGrip).multiply(slant(seed)),
   }));
   // 천, 살, 대를 한 덩어리로 묶어 언제나 함께 나타나게 한다. 먼 것의 살은 천의 셰이더가 그린다.
   const umbrella = (...parts: string[]) => {
@@ -1087,7 +1146,7 @@ export async function createDress(id: CourseId, course: CourseData, lettering: T
           shades.setMatrixAt(shaded++, matrix);
           if (!grip) continue;
           const far = spot.distanceTo(camera) < UMBRELLA_DETAIL ? 0 : 1;
-          walkUmbrellas[far].setMatrixAt(umbrellas[far]++, matrix.multiply(grip));
+          walkUmbrellas[far].setMatrixAt(umbrellas[far]++, matrix.multiply(grip).multiply(slant(phase)));
         }
         mesh.count = count;
         mesh.instanceMatrix.needsUpdate = tint.needsUpdate = true;
